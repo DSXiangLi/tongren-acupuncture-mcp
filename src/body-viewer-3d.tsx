@@ -1,0 +1,288 @@
+/**
+ * body-viewer-3d.tsx — 3D 人体渲染组件（简化版）
+ * - 使用简化模型（骨骼+皮肤，31万三角形，7.6MB）
+ * - 单文件加载（非分块）
+ * - dirty-flag 渲染（只在变化时渲染）
+ * - 默认只显示皮肤，点击可切换骨骼
+ */
+import { useEffect, useRef } from "react";
+import * as T from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { SYSTEMS, type SystemId } from "./anatomy.ts";
+
+export interface BodyViewer3DProps {
+  modelsDir: string;
+  onReady?: () => void;
+  onError?: (msg: string) => void;
+  onProgress?: (percent: number) => void;
+  sceneRef?: React.MutableRefObject<T.Scene | null>;
+  cameraRef?: React.MutableRefObject<T.PerspectiveCamera | null>;
+  rendererRef?: React.MutableRefObject<T.WebGLRenderer | null>;
+  showSkeleton: boolean;
+  /** External control commands */
+  controlCmd?: { action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight"; nonce: number } | null;
+}
+
+const SYSTEM_COLORS: Record<string, number> = {
+  skeletal: 0xe2d9ba,
+  integumentary: 0xcda78e,
+};
+
+export default function BodyViewer3D({
+  modelsDir,
+  onReady,
+  onError,
+  onProgress,
+  sceneRef,
+  cameraRef,
+  rendererRef,
+  showSkeleton,
+  controlCmd,
+}: BodyViewer3DProps) {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const cameraRefLocal = useRef<T.PerspectiveCamera | null>(null);
+  const dirtyRef = useRef(true);
+  const skinMeshRef = useRef<T.Mesh | null>(null);
+  const boneMeshRef = useRef<T.Mesh | null>(null);
+  const skinMatRef = useRef<T.MeshStandardMaterial | null>(null);
+
+  // React to showSkeleton changes
+  useEffect(() => {
+    const skin = skinMeshRef.current;
+    const bone = boneMeshRef.current;
+    const mat = skinMatRef.current;
+    if (!skin || !mat) return;
+
+    if (showSkeleton) {
+      mat.transparent = true;
+      mat.opacity = 0.15;
+      mat.depthWrite = false;
+      skin.visible = true;
+    } else {
+      mat.transparent = false;
+      mat.opacity = 1;
+      mat.depthWrite = true;
+      skin.visible = true;
+    }
+    mat.needsUpdate = true;
+    if (bone) bone.visible = true;
+    dirtyRef.current = true;
+  }, [showSkeleton]);
+
+  // Handle external control commands
+  useEffect(() => {
+    if (!controlCmd || !controlsRef.current || !cameraRefLocal.current) return;
+    const controls = controlsRef.current;
+    const camera = cameraRefLocal.current;
+    const target = controls.target.clone();
+    const offset = camera.position.clone().sub(target);
+    const distance = offset.length();
+
+    switch (controlCmd.action) {
+      case "zoomIn":
+        offset.multiplyScalar(0.7);
+        camera.position.copy(target).add(offset);
+        break;
+      case "zoomOut":
+        offset.multiplyScalar(1.4);
+        camera.position.copy(target).add(offset);
+        break;
+      case "reset":
+        camera.position.set(0, 1.0, 2.2);
+        controls.target.set(0, 0.95, 0);
+        break;
+      case "rotateLeft": {
+        const angle = -0.3;
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const x = offset.x * cos - offset.z * sin;
+        const z = offset.x * sin + offset.z * cos;
+        camera.position.copy(target).add(new T.Vector3(x, offset.y, z));
+        break;
+      }
+      case "rotateRight": {
+        const angle = 0.3;
+        const cos = Math.cos(angle), sin = Math.sin(angle);
+        const x = offset.x * cos - offset.z * sin;
+        const z = offset.x * sin + offset.z * cos;
+        camera.position.copy(target).add(new T.Vector3(x, offset.y, z));
+        break;
+      }
+    }
+    controls.update();
+    dirtyRef.current = true;
+  }, [controlCmd]);
+
+  useEffect(() => {
+    const el = hostRef.current;
+    if (!el) return;
+
+    let disposed = false;
+    let frame = 0;
+
+    // --- Renderer ---
+    let renderer: T.WebGLRenderer;
+    try {
+      renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    } catch {
+      onError?.("无法启动 3D 视图，请使用支持 WebGL 的浏览器。");
+      return;
+    }
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    renderer.setClearColor("#1a1a2e");
+    renderer.outputColorSpace = T.SRGBColorSpace;
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    el.appendChild(renderer.domElement);
+
+    // --- Scene & Camera ---
+    const scene = new T.Scene();
+    const camera = new T.PerspectiveCamera(45, 1, 0.005, 100);
+    camera.position.set(0, 1.0, 2.2);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controlsRef.current = controls;
+    cameraRefLocal.current = camera;
+    controls.target.set(0, 0.95, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.085;
+    controls.minDistance = 0.3;
+    controls.maxDistance = 10;
+    controls.maxPolarAngle = Math.PI * 0.96;
+    controls.addEventListener("change", () => { dirtyRef.current = true; });
+
+    // --- Environment + Lighting ---
+    const pmrem = new T.PMREMGenerator(renderer);
+    const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04);
+    scene.environment = envTexture.texture;
+    scene.add(new T.HemisphereLight(0xffffff, 0xa7acb2, 1.05));
+    const keyLight = new T.DirectionalLight(0xfffaf4, 2.3);
+    keyLight.position.set(-2, 4, 3);
+    scene.add(keyLight);
+    const rimLight = new T.DirectionalLight(0xe9f0ff, 1.8);
+    rimLight.position.set(2, 2, -3);
+    scene.add(rimLight);
+
+    // --- Ground ---
+    const ground = new T.Mesh(
+      new T.CircleGeometry(30, 64),
+      new T.MeshStandardMaterial({ color: 0x2a2a3e, roughness: 1 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.y = -0.019;
+    scene.add(ground);
+
+    // --- Materials ---
+    const skinMaterial = new T.MeshStandardMaterial({
+      color: 0xcda78e, roughness: 0.7, metalness: 0, side: T.DoubleSide,
+    });
+    const boneMaterial = new T.MeshStandardMaterial({
+      color: 0xe2d9ba, roughness: 0.53, metalness: 0.08, side: T.DoubleSide,
+    });
+
+    const meshGroup = new T.Group();
+    scene.add(meshGroup);
+
+    // --- Load simplified model ---
+    let skinMesh: T.Mesh | null = null;
+    let boneMesh: T.Mesh | null = null;
+
+    (async () => {
+      try {
+        onProgress?.(10);
+        // Load atlas
+        const atlasResp = await fetch(`${modelsDir}/atlas-simple.json`);
+        if (!atlasResp.ok) throw new Error(`atlas-simple.json: ${atlasResp.status}`);
+        const atlas = await atlasResp.json();
+        onProgress?.(30);
+
+        // Load single binary
+        const binResp = await fetch(`${modelsDir}/body-simple.bin`);
+        if (!binResp.ok) throw new Error(`body-simple.bin: ${binResp.status}`);
+        const buffer = await binResp.arrayBuffer();
+        onProgress?.(60);
+
+        if (disposed) return;
+
+        // Build geometries per system
+        const systemGroups = new Map<string, T.BufferGeometry[]>();
+        for (const p of atlas.parts) {
+          const g = new T.BufferGeometry();
+          g.setAttribute("position", new T.BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3));
+          g.setAttribute("normal", new T.BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true));
+          g.setIndex(new T.BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1));
+          g.computeBoundingSphere();
+          const list = systemGroups.get(p.system) ?? [];
+          list.push(g);
+          systemGroups.set(p.system, list);
+        }
+
+        // Merge and create meshes
+        for (const [system, geoms] of systemGroups) {
+          const merged = mergeGeometries(geoms, false);
+          if (!merged) continue;
+          const mat = system === "skeletal" ? boneMaterial : skinMaterial;
+          const mesh = new T.Mesh(merged, mat);
+          mesh.frustumCulled = false;
+          meshGroup.add(mesh);
+          if (system === "skeletal") { boneMesh = mesh; boneMeshRef.current = mesh; }
+          else { skinMesh = mesh; skinMeshRef.current = mesh; skinMatRef.current = skinMaterial; }
+        }
+
+        onProgress?.(100);
+        if (!disposed) { dirtyRef.current = true; onReady?.(); }
+      } catch (e) {
+        if (!disposed) onError?.(e instanceof Error ? e.message : "Failed to load 3D model");
+      }
+    })();
+
+    // --- Resize ---
+    const resize = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      if (w === 0 || h === 0) return;
+      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      dirtyRef.current = true;
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(el);
+
+    // --- Animation loop (dirty-flag only) ---
+    const animate = () => {
+      if (disposed) return;
+      frame = requestAnimationFrame(animate);
+      if (controls.update() || dirtyRef.current) {
+        renderer.render(scene, camera);
+        dirtyRef.current = false;
+      }
+    };
+    animate();
+
+    // --- Expose refs ---
+    if (sceneRef) sceneRef.current = scene;
+    if (cameraRef) cameraRef.current = camera;
+    if (rendererRef) rendererRef.current = renderer;
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      controls.dispose();
+      meshGroup.traverse((o) => {
+        if (o instanceof T.Mesh) { o.geometry.dispose(); }
+      });
+      skinMaterial.dispose();
+      boneMaterial.dispose();
+      envTexture.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    };
+  }, []);
+
+  return <div ref={hostRef} style={{ width: "100%", height: "100%" }} />;
+}

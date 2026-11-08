@@ -1,0 +1,53 @@
+{
+  "name": "tcm-acupuncture-app",
+  "version": "0.1.0",
+  "description": "TCM Acupuncture MCP App — 3D human body with interactive acupuncture points",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "dev": "concurrently \"npm run dev:server\" \"npm run dev:app\"",
+    "dev:server": "tsx watch server/main.ts",
+    "dev:app": "vite build --watch",
+    "build:app": "vite build",
+    "build": "npm run build:app && npm run build:server",
+    "build:server": "tsc",
+    "migrate": "tsx scripts/migrate-all.ts",
+    "init-wiki": "tsx scripts/init-wiki-skeleton.ts",
+    "build-index": "tsx scripts/build-index.ts",
+    "lint-wiki": "tsx scripts/lint-wiki.ts"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "^2.0.0",
+    "@modelcontextprotocol/express": "^2.0.0",
+    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/node": "^2.0.0",
+    "@modelcontextprotocol/server": "^2.0.0",
+    "@vitejs/plugin-react": "^4.7.0",
+    "better-sqlite3": "^9.6.0",
+    "cors": "^2.8.6",
+    "express": "^5.3.0",
+    "glob": "^14.0.4",
+    "marked": "^18.1.3",
+    "meshoptimizer": "^1.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "sql.js": "^1.15.2",
+    "three": "^0.187.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.6",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "concurrently": "^10.0.6",
+    "cross-env": "^10.1.0",
+    "playwright": "^1.65.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.6",
+    "vite-plugin-singlefile": "^2.3.4"
+  }
+}
