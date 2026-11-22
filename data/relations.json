@@ -1,0 +1,3308 @@
+{
+  "symptoms": {
+    "便秘": {
+      "name": "便秘",
+      "points": [
+        "LI11",
+        "ST44",
+        "TE6",
+        "LR3",
+        "ST25",
+        "ST36",
+        "ST37"
+      ]
+    },
+    "失眠": {
+      "name": "失眠",
+      "points": [
+        "HT7",
+        "SP6",
+        "BL20",
+        "KI1",
+        "KI3",
+        "LR3",
+        "GB20",
+        "EX-HN1",
+        "N-HN54",
+        "GV20"
+      ]
+    },
+    "头痛": {
+      "name": "头痛",
+      "points": [
+        "LI4",
+        "GV24+",
+        "BL2",
+        "GB20",
+        "EX-HN5",
+        "GB8",
+        "BL10",
+        "BL60",
+        "GV20",
+        "LR3"
+      ]
+    },
+    "感冒": {
+      "name": "感冒",
+      "points": [
+        "GV14",
+        "BL12",
+        "LU7",
+        "LI4",
+        "LI11"
+      ]
+    },
+    "牙痛": {
+      "name": "牙痛",
+      "points": [
+        "ST7",
+        "ST44",
+        "LI4",
+        "ST6"
+      ]
+    },
+    "胃痛": {
+      "name": "胃痛",
+      "points": [
+        "ST36",
+        "CV12",
+        "SP4",
+        "LR3",
+        "PC6",
+        "ST44",
+        "ST21"
+      ]
+    },
+    "腰痛": {
+      "name": "腰痛",
+      "points": [
+        "GV26",
+        "SI3",
+        "BL40",
+        "BL23",
+        "KI3"
+      ]
+    }
+  },
+  "principles": {
+    "俞募配穴": {
+      "name": "俞募配穴",
+      "points": [
+        "BL13",
+        "LU1",
+        "BL15",
+        "CV14",
+        "BL18",
+        "LR14",
+        "BL20",
+        "LR13",
+        "BL23",
+        "GB25",
+        "BL21",
+        "CV12",
+        "BL25",
+        "ST25",
+        "BL28",
+        "CV3"
+      ],
+      "category": "配穴法"
+    },
+    "八脉交会穴": {
+      "name": "八脉交会穴",
+      "points": [
+        "PC6",
+        "SP4",
+        "TE5",
+        "GB41",
+        "SI3",
+        "BL62",
+        "LU7",
+        "KI6"
+      ],
+      "category": "配穴法"
+    },
+    "原络配穴": {
+      "name": "原络配穴",
+      "points": [
+        "LU9",
+        "LI4",
+        "ST42",
+        "SP3",
+        "HT7",
+        "SI4",
+        "BL64",
+        "KI3",
+        "PC7",
+        "TE4",
+        "GB40",
+        "LR3"
+      ],
+      "category": "配穴法"
+    },
+    "四关穴": {
+      "name": "四关穴",
+      "points": [
+        "LI4",
+        "LR3"
+      ],
+      "category": "配穴法"
+    },
+    "四总穴歌": {
+      "name": "四总穴歌",
+      "points": [
+        "ST36",
+        "BL40",
+        "LU7",
+        "LI4"
+      ],
+      "category": "配穴法"
+    },
+    "面口合谷收": {
+      "name": "面口合谷收",
+      "points": [
+        "LI4",
+        "LI20"
+      ],
+      "category": "四总穴歌"
+    }
+  },
+  "pointRelations": {
+    "BL13": {
+      "meridian": "BL",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [
+        {
+          "name": "消渴病基础配穴",
+          "points": [
+            "BL20",
+            "BL23",
+            "EX-B3",
+            "KI3",
+            "SP6"
+          ]
+        }
+      ],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "LU1": {
+      "meridian": "LU",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "BL15": {
+      "meridian": "BL",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "CV14": {
+      "meridian": "CV",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": []
+    },
+    "BL18": {
+      "meridian": "BL",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "LR14": {
+      "meridian": "LR",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "BL20": {
+      "meridian": "BL",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [
+        {
+          "name": "消渴病基础配穴",
+          "points": [
+            "BL13",
+            "BL23",
+            "EX-B3",
+            "KI3",
+            "SP6"
+          ]
+        }
+      ],
+      "indications": [
+        "失眠"
+      ],
+      "pairedMeridian": "KI"
+    },
+    "LR13": {
+      "meridian": "LR",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "BL23": {
+      "meridian": "BL",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [
+        {
+          "name": "消渴病基础配穴",
+          "points": [
+            "BL13",
+            "BL20",
+            "EX-B3",
+            "KI3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "消渴·《针灸大成》",
+          "points": [
+            "GV26",
+            "KI3",
+            "SP6"
+          ]
+        }
+      ],
+      "indications": [
+        "腰痛"
+      ],
+      "pairedMeridian": "KI"
+    },
+    "GB25": {
+      "meridian": "GB",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "BL21": {
+      "meridian": "BL",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "CV12": {
+      "meridian": "CV",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [
+        "胃痛"
+      ]
+    },
+    "BL25": {
+      "meridian": "BL",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "ST25": {
+      "meridian": "ST",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [
+        "便秘"
+      ],
+      "pairedMeridian": "SP"
+    },
+    "BL28": {
+      "meridian": "BL",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "CV3": {
+      "meridian": "CV",
+      "principles": [
+        "俞募配穴"
+      ],
+      "combinations": [],
+      "indications": []
+    },
+    "PC6": {
+      "meridian": "PC",
+      "principles": [
+        "八脉交会穴"
+      ],
+      "combinations": [],
+      "indications": [
+        "胃痛"
+      ],
+      "pairedMeridian": "TE"
+    },
+    "SP4": {
+      "meridian": "SP",
+      "principles": [
+        "八脉交会穴"
+      ],
+      "combinations": [],
+      "indications": [
+        "胃痛"
+      ],
+      "pairedMeridian": "ST"
+    },
+    "TE5": {
+      "meridian": "TE",
+      "principles": [
+        "八脉交会穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "GB41": {
+      "meridian": "GB",
+      "principles": [
+        "八脉交会穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "SI3": {
+      "meridian": "SI",
+      "principles": [
+        "八脉交会穴"
+      ],
+      "combinations": [],
+      "indications": [
+        "腰痛"
+      ],
+      "pairedMeridian": "HT"
+    },
+    "BL62": {
+      "meridian": "BL",
+      "principles": [
+        "八脉交会穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "LU7": {
+      "meridian": "LU",
+      "principles": [
+        "八脉交会穴",
+        "四总穴歌"
+      ],
+      "combinations": [],
+      "indications": [
+        "感冒"
+      ],
+      "pairedMeridian": "LI"
+    },
+    "KI6": {
+      "meridian": "KI",
+      "principles": [
+        "八脉交会穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "LU9": {
+      "meridian": "LU",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [
+        {
+          "name": "消渴病·上消",
+          "points": [
+            "HT8"
+          ]
+        }
+      ],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LI4": {
+      "meridian": "LI",
+      "principles": [
+        "原络配穴",
+        "四关穴",
+        "四总穴歌",
+        "面口合谷收"
+      ],
+      "combinations": [],
+      "indications": [
+        "头痛",
+        "感冒",
+        "牙痛"
+      ],
+      "pairedMeridian": "LU"
+    },
+    "ST42": {
+      "meridian": "ST",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "SP3": {
+      "meridian": "SP",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "HT7": {
+      "meridian": "HT",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [],
+      "indications": [
+        "失眠"
+      ],
+      "pairedMeridian": "SI"
+    },
+    "SI4": {
+      "meridian": "SI",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "BL64": {
+      "meridian": "BL",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "KI3": {
+      "meridian": "KI",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [
+        {
+          "name": "消渴病基础配穴",
+          "points": [
+            "BL13",
+            "BL20",
+            "BL23",
+            "EX-B3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "消渴·《针灸大成》",
+          "points": [
+            "BL23",
+            "GV26",
+            "SP6"
+          ]
+        }
+      ],
+      "indications": [
+        "失眠",
+        "腰痛"
+      ],
+      "pairedMeridian": "BL"
+    },
+    "PC7": {
+      "meridian": "PC",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "TE"
+    },
+    "TE4": {
+      "meridian": "TE",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "GB40": {
+      "meridian": "GB",
+      "principles": [
+        "原络配穴"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "LR3": {
+      "meridian": "LR",
+      "principles": [
+        "原络配穴",
+        "四关穴"
+      ],
+      "combinations": [
+        {
+          "name": "消渴病·下消",
+          "points": [
+            "KI7"
+          ]
+        }
+      ],
+      "indications": [
+        "便秘",
+        "失眠",
+        "头痛",
+        "胃痛"
+      ],
+      "pairedMeridian": "GB"
+    },
+    "ST36": {
+      "meridian": "ST",
+      "principles": [
+        "四总穴歌"
+      ],
+      "combinations": [],
+      "indications": [
+        "便秘",
+        "胃痛"
+      ],
+      "pairedMeridian": "SP"
+    },
+    "BL40": {
+      "meridian": "BL",
+      "principles": [
+        "四总穴歌"
+      ],
+      "combinations": [],
+      "indications": [
+        "腰痛"
+      ],
+      "pairedMeridian": "KI"
+    },
+    "LI20": {
+      "meridian": "LI",
+      "principles": [
+        "面口合谷收"
+      ],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI11": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "便秘",
+        "感冒"
+      ],
+      "pairedMeridian": "LU"
+    },
+    "ST44": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [
+        {
+          "name": "消渴病·中消",
+          "points": [
+            "SP8"
+          ]
+        }
+      ],
+      "indications": [
+        "便秘",
+        "牙痛",
+        "胃痛"
+      ],
+      "pairedMeridian": "SP"
+    },
+    "TE6": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "便秘"
+      ],
+      "pairedMeridian": "PC"
+    },
+    "ST37": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "便秘"
+      ],
+      "pairedMeridian": "SP"
+    },
+    "SP6": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [
+        {
+          "name": "消渴病基础配穴",
+          "points": [
+            "BL13",
+            "BL20",
+            "BL23",
+            "EX-B3",
+            "KI3"
+          ]
+        },
+        {
+          "name": "消渴·《针灸大成》",
+          "points": [
+            "BL23",
+            "GV26",
+            "KI3"
+          ]
+        }
+      ],
+      "indications": [
+        "失眠"
+      ],
+      "pairedMeridian": "ST"
+    },
+    "KI1": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "失眠"
+      ],
+      "pairedMeridian": "BL"
+    },
+    "GB20": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "失眠",
+        "头痛"
+      ],
+      "pairedMeridian": "LR"
+    },
+    "EX-HN1": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "失眠"
+      ]
+    },
+    "N-HN54": {
+      "meridian": "EX",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "失眠"
+      ]
+    },
+    "GV20": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "失眠",
+        "头痛"
+      ]
+    },
+    "GV24+": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "头痛"
+      ]
+    },
+    "BL2": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "头痛"
+      ],
+      "pairedMeridian": "KI"
+    },
+    "EX-HN5": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "头痛"
+      ]
+    },
+    "GB8": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "头痛"
+      ],
+      "pairedMeridian": "LR"
+    },
+    "BL10": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "头痛"
+      ],
+      "pairedMeridian": "KI"
+    },
+    "BL60": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "头痛"
+      ],
+      "pairedMeridian": "KI"
+    },
+    "GV14": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "感冒"
+      ]
+    },
+    "BL12": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "感冒"
+      ],
+      "pairedMeridian": "KI"
+    },
+    "ST7": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "牙痛"
+      ],
+      "pairedMeridian": "SP"
+    },
+    "ST6": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "牙痛"
+      ],
+      "pairedMeridian": "SP"
+    },
+    "ST21": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [
+        "胃痛"
+      ],
+      "pairedMeridian": "SP"
+    },
+    "GV26": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [
+        {
+          "name": "消渴·《针灸大成》",
+          "points": [
+            "BL23",
+            "KI3",
+            "SP6"
+          ]
+        }
+      ],
+      "indications": [
+        "腰痛"
+      ]
+    },
+    "LU2": {
+      "meridian": "LU",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LU3": {
+      "meridian": "LU",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LU4": {
+      "meridian": "LU",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LU5": {
+      "meridian": "LU",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LU6": {
+      "meridian": "LU",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LU8": {
+      "meridian": "LU",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LU10": {
+      "meridian": "LU",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LU11": {
+      "meridian": "LU",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LI"
+    },
+    "LI1": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI2": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI3": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI5": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI6": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI7": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI8": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI9": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI10": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI12": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI13": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI14": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI15": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI16": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI17": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI18": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "LI19": {
+      "meridian": "LI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LU"
+    },
+    "ST1": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST2": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST3": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST4": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST5": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST8": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST9": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST10": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST11": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST12": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST13": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST14": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST15": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST16": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST17": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST18": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST19": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST20": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST22": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST23": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST24": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST26": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST27": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST28": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST29": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST30": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST31": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST32": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST33": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST34": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST35": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST38": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST39": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST40": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST41": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST43": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "ST45": {
+      "meridian": "ST",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SP"
+    },
+    "SP1": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP2": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP5": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP7": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP8": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [
+        {
+          "name": "消渴病·中消",
+          "points": [
+            "ST44"
+          ]
+        }
+      ],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP9": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP10": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP11": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP12": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP13": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP14": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP15": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP16": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP17": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP18": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP19": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP20": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "SP21": {
+      "meridian": "SP",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "ST"
+    },
+    "HT1": {
+      "meridian": "HT",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SI"
+    },
+    "HT2": {
+      "meridian": "HT",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SI"
+    },
+    "HT3": {
+      "meridian": "HT",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SI"
+    },
+    "HT4": {
+      "meridian": "HT",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SI"
+    },
+    "HT5": {
+      "meridian": "HT",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SI"
+    },
+    "HT6": {
+      "meridian": "HT",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SI"
+    },
+    "HT8": {
+      "meridian": "HT",
+      "principles": [],
+      "combinations": [
+        {
+          "name": "消渴病·上消",
+          "points": [
+            "LU9"
+          ]
+        }
+      ],
+      "indications": [],
+      "pairedMeridian": "SI"
+    },
+    "HT9": {
+      "meridian": "HT",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "SI"
+    },
+    "SI1": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI2": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI5": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI6": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI7": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI8": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI9": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI10": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI11": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI12": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI13": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI14": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI15": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI16": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI17": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI18": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "SI19": {
+      "meridian": "SI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "HT"
+    },
+    "BL1": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL3": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL4": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL5": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL6": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL7": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL8": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL9": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL11": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL14": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL16": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL17": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL19": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL22": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL24": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL26": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL27": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL29": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL30": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL31": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL32": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL33": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL34": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL35": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL36": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL37": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL38": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL39": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL41": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL42": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL43": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL44": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL45": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL46": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL47": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL48": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL49": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL50": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL51": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL52": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL53": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL54": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL55": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL56": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL57": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL58": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL59": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL61": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL63": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL65": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL66": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "BL67": {
+      "meridian": "BL",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "KI"
+    },
+    "KI2": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI4": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI5": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI7": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [
+        {
+          "name": "消渴病·下消",
+          "points": [
+            "LR3"
+          ]
+        }
+      ],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI8": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI9": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI10": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI11": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI12": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI13": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI14": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI15": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI16": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI17": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI18": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI19": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI20": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI21": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI22": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI23": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI24": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI25": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI26": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "KI27": {
+      "meridian": "KI",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "BL"
+    },
+    "PC1": {
+      "meridian": "PC",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "TE"
+    },
+    "PC2": {
+      "meridian": "PC",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "TE"
+    },
+    "PC3": {
+      "meridian": "PC",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "TE"
+    },
+    "PC4": {
+      "meridian": "PC",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "TE"
+    },
+    "PC5": {
+      "meridian": "PC",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "TE"
+    },
+    "PC8": {
+      "meridian": "PC",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "TE"
+    },
+    "PC9": {
+      "meridian": "PC",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "TE"
+    },
+    "TE1": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE2": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE3": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE7": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE8": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE9": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE10": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE11": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE12": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE13": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE14": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE15": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE16": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE17": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE18": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE19": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE20": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE21": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE22": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "TE23": {
+      "meridian": "TE",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "PC"
+    },
+    "GB1": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB2": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB3": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB4": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB5": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB6": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB7": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB9": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB10": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB11": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB12": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB13": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB14": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB15": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB16": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB17": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB18": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB19": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB21": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB22": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB23": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB24": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB26": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB27": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB28": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB29": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB30": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB31": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB32": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB33": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB34": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB35": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB36": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB37": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB38": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB39": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB42": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB43": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "GB44": {
+      "meridian": "GB",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "LR"
+    },
+    "LR1": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR2": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR4": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR5": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR6": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR7": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR8": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR9": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR10": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR11": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "LR12": {
+      "meridian": "LR",
+      "principles": [],
+      "combinations": [],
+      "indications": [],
+      "pairedMeridian": "GB"
+    },
+    "GV1": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV2": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV3": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV4": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV5": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV6": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV7": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV8": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV9": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV10": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV11": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV12": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV13": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV15": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV16": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV17": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV18": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV19": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV21": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV22": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV23": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV24": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV25": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV27": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "GV28": {
+      "meridian": "GV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV1": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV2": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV4": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV5": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV6": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV7": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV8": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV9": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV10": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV11": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV13": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV15": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV16": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV17": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV18": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV19": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV20": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV21": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV22": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV23": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "CV24": {
+      "meridian": "CV",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN2": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN4": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN6": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN7": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN8": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN9": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN10": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN11": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN12": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN14": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "N-HN20": {
+      "meridian": "EX",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EXTRA-XINSHE": {
+      "meridian": "EX",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN15": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EXTRA-XUEYADIAN": {
+      "meridian": "EX",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EXTRA-TITUO": {
+      "meridian": "EX",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-CA1": {
+      "meridian": "EX",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-B1": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-B2": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-B3": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [
+        {
+          "name": "消渴病基础配穴",
+          "points": [
+            "BL13",
+            "BL20",
+            "BL23",
+            "KI3",
+            "SP6"
+          ]
+        }
+      ],
+      "indications": []
+    },
+    "EXTRA-JIEJI": {
+      "meridian": "EX",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-B4": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-B6": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-B7": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-B8": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "M-UE48": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE1": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE2": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE3": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE4": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE5": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE6": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE7": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE8": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE9": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE10": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-UE11": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE1": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE2": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE3": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE4": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE6": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE7": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE8": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE9": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE10": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EXTRA-LINEITING": {
+      "meridian": "EX",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE11": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE12": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-HN3": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "M-HN21": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "M-HN18": {
+      "meridian": "EX-HN",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-B9": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "M-UE30": {
+      "meridian": "EX-UE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "M-BW34": {
+      "meridian": "EX-B",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    },
+    "EX-LE5": {
+      "meridian": "EX-LE",
+      "principles": [],
+      "combinations": [],
+      "indications": []
+    }
+  }
+}

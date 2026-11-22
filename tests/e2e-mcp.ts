@@ -1,0 +1,146 @@
+/**
+ * e2e-mcp.ts — MCP 协议端到端测试（自包含，stdio 传输）
+ *
+ * 自动 spawn 服务器子进程（stdio），验证：
+ *   - 工具/资源注册
+ *   - 核心工具调用（query_point / query_by_meridian / get_classic_text）
+ *   - UI 资源读取（mcp-app.html + 服务器源注入）
+ *   - 古籍内容（奇经八脉考）
+ *
+ * Usage: npm run test:e2e   或   npx tsx tests/e2e-mcp.ts
+ */
+import { Client } from "@modelcontextprotocol/client";
+import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+let passed = 0;
+let failed = 0;
+function check(name: string, cond: boolean, detail = ""): void {
+  if (cond) {
+    passed++;
+    console.log(`  ✅ ${name}${detail ? " — " + detail : ""}`);
+  } else {
+    failed++;
+    console.log(`  ❌ ${name}${detail ? " — " + detail : ""}`);
+  }
+}
+
+async function main(): Promise<void> {
+  console.log("=== TCM Acupuncture MCP E2E (stdio) ===\n");
+
+  const transport = new StdioClientTransport({
+    command: "node",
+    args: [
+      join(ROOT, "node_modules", "tsx", "dist", "cli.mjs"),
+      join(ROOT, "server", "main.ts"),
+      "--stdio",
+    ],
+  });
+  const client = new Client({ name: "e2e-test", version: "1.0.0" });
+  await client.connect(transport);
+
+  // 1. 工具注册（数据通道已改走 resource，工具数 = 12）
+  const tools = await client.listTools();
+  const names = new Set(tools.tools.map((t) => t.name));
+  check("tools listed (>=12)", tools.tools.length >= 12, `${tools.tools.length} tools`);
+  for (const t of ["open_acupuncture_app", "query_point", "query_by_meridian", "get_classic_text", "start_quiz"]) {
+    check(`tool ${t}`, names.has(t));
+  }
+  // 工具定义里也必须带 _meta.ui.resourceUri（宿主在 tools/list 时据此预取 widget HTML）
+  const oaaTool = tools.tools.find((t) => t.name === "open_acupuncture_app") as any;
+  check(
+    "open_acupuncture_app tool definition carries _meta.ui.resourceUri",
+    oaaTool?._meta?.ui?.resourceUri === "ui://tcm-acupuncture/mcp-app.html",
+    oaaTool?._meta?.ui?.resourceUri ?? "missing",
+  );
+
+  // 2. 资源注册
+  const resources = await client.listResources();
+  check(
+    "ui resource registered",
+    resources.resources.some((r) => r.uri === "ui://tcm-acupuncture/mcp-app.html"),
+  );
+
+  // 2b. open_acupuncture_app 调用结果必须带 _meta.ui.resourceUri（宿主据此渲染 widget）
+  const oaa = await client.callTool({ name: "open_acupuncture_app", arguments: { initial_view: "front" } });
+  const oaaMeta = (oaa as any)?._meta as any;
+  check(
+    "open_acupuncture_app CallToolResult carries _meta.ui.resourceUri",
+    oaaMeta?.ui?.resourceUri === "ui://tcm-acupuncture/mcp-app.html",
+    oaaMeta?.ui?.resourceUri ?? "missing",
+  );
+
+  // 3. query_point
+  const qp = await client.callTool({ name: "query_point", arguments: { code: "LI4" } });
+  const qpSc = qp.structuredContent as any;
+  check("query_point LI4 → 合谷", qpSc?.name === "合谷" && qpSc?.categories?.includes("原"), qpSc?.name);
+
+  // 4. query_by_meridian
+  const qm = await client.callTool({ name: "query_by_meridian", arguments: { meridian_id: "LU" } });
+  const qmSc = qm.structuredContent as any;
+  check("query_by_meridian LU → 11 穴", (qmSc?.points?.length ?? 0) >= 11, `${qmSc?.points?.length ?? 0} 穴`);
+
+  // 5. get_classic_text（古籍内容）
+  const gc = await client.callTool({ name: "get_classic_text", arguments: { point_code: "ST36" } });
+  const gcSc = gc.structuredContent as any;
+  check("get_classic_text ST36", (gcSc?.entries?.length ?? 0) > 0, `${gcSc?.entries?.length ?? 0} 条`);
+
+  // 6. 新增穴位（印堂 EX-HN3）存在
+  const qp2 = await client.callTool({ name: "query_point", arguments: { code: "EX-HN3" } });
+  check("query_point EX-HN3 → 印堂", (qp2.structuredContent as any)?.name === "印堂");
+
+  // 7. UI 资源读取
+  const rr = await client.readResource({ uri: "ui://tcm-acupuncture/mcp-app.html" });
+  const content = rr.contents?.[0];
+  const html = content && "text" in content ? content.text : "";
+  check("resource html loaded (>10KB)", html.length > 10000, `${Math.round(html.length / 1024)}KB`);
+  check("no server origin injected (data via resources)", !html.includes("__MCP_SERVER_ORIGIN__"));
+  check("three.js inlined", /three|WebGL/i.test(html));
+
+  // 8. 数据资源（经 resources/read 免授权读取）
+  const manifestRes = await client.readResource({ uri: "data://manifest" });
+  const manifest = JSON.parse(manifestRes.contents?.[0] && "text" in manifestRes.contents[0] ? manifestRes.contents[0].text : "{}");
+  check("data://manifest (body totalChunks + classics)", manifest.body?.totalChunks > 0 && Array.isArray(manifest.classics), `totalChunks=${manifest.body?.totalChunks}, classics=${manifest.classics?.length}`);
+
+  const atlasRes = await client.readResource({ uri: "data://atlas" });
+  const atlas = JSON.parse(atlasRes.contents?.[0] && "text" in atlasRes.contents[0] ? atlasRes.contents[0].text : "{}");
+  check("data://atlas", atlas.parts?.length > 0, `${atlas.parts?.length} parts`);
+
+  let binBytes = 0;
+  for (let c = 0; c < (manifest.body?.totalChunks ?? 0); c++) {
+    const br = await client.readResource({ uri: `data://body/${c}` });
+    const b = br.contents?.[0];
+    if (b && "text" in b) {
+      const parsed = JSON.parse(b.text);
+      binBytes += Math.ceil((parsed.base64 ?? "").length * 0.75);
+    }
+  }
+  check("data://body/* chunks sum to full size", binBytes > 5_000_000, `${manifest.body?.totalChunks} chunks, ~${Math.round(binBytes / 1024 / 1024)}MB`);
+
+  const surfRes = await client.readResource({ uri: "data://meridian-surface" });
+  const surf = JSON.parse(surfRes.contents?.[0] && "text" in surfRes.contents[0] ? surfRes.contents[0].text : '{"points":[]}');
+  const extraRes = await client.readResource({ uri: "data://extra-surface" });
+  const extra = JSON.parse(extraRes.contents?.[0] && "text" in extraRes.contents[0] ? extraRes.contents[0].text : '{"points":[]}');
+  check("data://meridian-surface + extra-surface", Array.isArray(surf.points) && Array.isArray(extra.points), `standard=${surf.points?.length} + extra=${extra.points?.length}`);
+
+  const ptsRes = await client.readResource({ uri: "data://points" });
+  const pts = JSON.parse(ptsRes.contents?.[0] && "text" in ptsRes.contents[0] ? ptsRes.contents[0].text : '{"points":[]}');
+  check("data://points", pts.count > 400, `${pts.count} points`);
+
+  const bookRes = await client.readResource({ uri: "data://book/zhenjiu_dajeng" });
+  const book = JSON.parse(bookRes.contents?.[0] && "text" in bookRes.contents[0] ? bookRes.contents[0].text : "{}");
+  check("data://book/zhenjiu_dajeng", book.content?.length > 1000, `${Math.round((book.content?.length ?? 0) / 1024)}KB`);
+
+  await client.close();
+
+  console.log(`\n=== ${passed} passed, ${failed} failed ===`);
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+main().catch((e) => {
+  console.error("E2E failed:", e);
+  process.exit(1);
+});

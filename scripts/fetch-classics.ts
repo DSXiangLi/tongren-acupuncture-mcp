@@ -4,6 +4,7 @@
  * 2. classics.ts 歌诀 → wiki/sources/classics_songs.md
  * 3. luo-data.ts 原文节选 → wiki/sources/lingshu/luo-vessels.md
  * 4. jingmai.ts 经脉循行 → wiki/sources/lingshu/jingmai.md
+ * 5. *-source.json 八脉原文 → wiki/sources/qijing-bamai.md
  *
  * Usage: npx tsx scripts/fetch-classics.ts
  */
@@ -79,7 +80,7 @@ export function fetchClassics(): void {
   console.log(`[classics] zhenjiu_dajeng/vol6.md: ${indicationCount} entries across ${Object.keys(byMeridian).length} meridians`);
 
   // 2. 穴序歌 — 从 classics.ts 提取
-  const classicsSource = readFileSync(join(ROOT, "docs/source/meridian-atlas/lib/classics.ts"), "utf-8");
+  const classicsSource = readFileSync(join(ROOT, "docs/source/meridian-atlas/lib/classics.ts"), "utf-8").replace(/\r\n/g, "\n");
   const songs = parseClassicSongs(classicsSource);
 
   let songsContent = `<!-- wiki/sources/classics_songs.md -->
@@ -102,7 +103,7 @@ export function fetchClassics(): void {
   console.log(`[classics] classics_songs.md: ${Object.keys(songs).length} songs`);
 
   // 3. 灵枢·经脉 — 络脉原文
-  const luoSource = readFileSync(join(ROOT, "docs/source/meridian-atlas/lib/luo-data.ts"), "utf-8");
+  const luoSource = readFileSync(join(ROOT, "docs/source/meridian-atlas/lib/luo-data.ts"), "utf-8").replace(/\r\n/g, "\n");
   const luoStudies = parseLuoStudies(luoSource);
 
   mkdirSync(join(WIKI_SOURCES, "lingshu"), { recursive: true });
@@ -128,7 +129,7 @@ export function fetchClassics(): void {
   console.log(`[classics] lingshu/luo-vessels.md: ${luoStudies.length} entries`);
 
   // 4. 灵枢·经脉 — 经脉循行（从 jingmai.ts 提取的结构化数据）
-  const jingmaiSource = readFileSync(join(ROOT, "docs/source/meridian-atlas/lib/jingmai.ts"), "utf-8");
+  const jingmaiSource = readFileSync(join(ROOT, "docs/source/meridian-atlas/lib/jingmai.ts"), "utf-8").replace(/\r\n/g, "\n");
   const jingmaiStudies = parseJingmaiStudies(jingmaiSource);
 
   let jingmaiContent = `<!-- wiki/sources/lingshu/jingmai.md -->
@@ -162,6 +163,38 @@ export function fetchClassics(): void {
 
   writeFileSync(join(WIKI_SOURCES, "lingshu", "jingmai.md"), jingmaiContent);
   console.log(`[classics] lingshu/jingmai.md: ${Object.keys(jingmaiStudies).length} meridians`);
+
+  // 5. 《奇经八脉考》— 八脉循行原文（李时珍）
+  const qijingFiles: { id: string; name: string; file: string }[] = [
+    { id: "renmai", name: "任脉", file: "renmai-source.json" },
+    { id: "dumai", name: "督脉", file: "dumai-source.json" },
+    { id: "chongmai", name: "冲脉", file: "chongmai-source.json" },
+    { id: "daimai", name: "带脉", file: "daimai-source.json" },
+    { id: "yangqiao", name: "阳跷脉", file: "yangqiao-source.json" },
+    { id: "yinqiao", name: "阴跷脉", file: "yinqiao-source.json" },
+    { id: "yangwei", name: "阳维脉", file: "yangwei-source.json" },
+    { id: "yinwei", name: "阴维脉", file: "yinwei-source.json" },
+  ];
+
+  let qijingContent = `<!-- wiki/sources/qijing-bamai.md -->
+<!-- 不可变：原文摘录自李时珍《奇经八脉考》，公有领域 -->
+<!-- 来源：Wikisource 奇經八脈考 -->
+
+# 奇经八脉考 · 李时珍
+
+> 八脉循行原文，来自《奇经八脉考》（李时珍），公有领域。每脉标注 \`<!-- anchor: ID -->\` 供跳转。
+
+`;
+
+  for (const q of qijingFiles) {
+    const d = JSON.parse(readFileSync(join(ROOT, "docs/source/meridian-atlas/lib", q.file), "utf-8"));
+    qijingContent += `\n<!-- anchor: ${q.id} -->\n## ${q.name}\n\n`;
+    qijingContent += `> ${d.passage}\n\n`;
+    if (d.url) qijingContent += `出处：${d.url}\n\n`;
+  }
+
+  writeFileSync(join(WIKI_SOURCES, "qijing-bamai.md"), qijingContent);
+  console.log(`[classics] qijing-bamai.md: ${qijingFiles.length} vessels`);
 
   console.log("\n=== Classics fetch complete ===");
 }

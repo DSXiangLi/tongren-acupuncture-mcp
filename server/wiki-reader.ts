@@ -5,6 +5,19 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, basename } from "node:path";
 import { globSync } from "glob";
 
+/** 古籍目录：classic_id → 名称 + 相对 wiki/sources/ 的文件列表 */
+export const CLASSIC_CATALOG: Record<string, { name: string; files: string[] }> = {
+  zhenjiu_dajeng: { name: "针灸大成", files: ["zhenjiu_dajeng/vol6.md"] },
+  lingshu: { name: "灵枢经", files: ["lingshu/jingmai.md", "lingshu/luo-vessels.md"] },
+  qijing_bamai: { name: "奇经八脉考", files: ["qijing-bamai.md"] },
+  classics_songs: { name: "经典歌诀", files: ["classics_songs.md"] },
+};
+
+/** 列出可用古籍 */
+export function listClassics(): { id: string; name: string; files: string[] }[] {
+  return Object.entries(CLASSIC_CATALOG).map(([id, c]) => ({ id, name: c.name, files: c.files }));
+}
+
 export class WikiReader {
   constructor(private wikiRoot: string) {}
 
@@ -12,7 +25,7 @@ export class WikiReader {
   readPage(relativePath: string): string | null {
     const filePath = join(this.wikiRoot, relativePath);
     if (!existsSync(filePath)) return null;
-    return readFileSync(filePath, "utf-8");
+    return readFileSync(filePath, "utf-8").replace(/\r\n/g, "\n");
   }
 
   /** Read a point page by code (e.g., "LI4") */
@@ -71,7 +84,7 @@ export class WikiReader {
 
     const files = globSync("**/*.md", { cwd: sourceDir });
     for (const file of files) {
-      const content = readFileSync(join(sourceDir, file), "utf-8");
+      const content = readFileSync(join(sourceDir, file), "utf-8").replace(/\r\n/g, "\n");
       const regex = new RegExp(`<!-- anchor: ${anchor}.*?-->([\\s\\S]*?)(?=<!-- anchor:|$)`);
       const match = content.match(regex);
       if (match) return match[1].trim();
@@ -79,15 +92,17 @@ export class WikiReader {
     return null;
   }
 
-  /** Search sources for a point code anchor */
-  searchSourcesForCode(code: string): { source: string; excerpt: string; summary: string }[] {
+  /** Search sources for a point code anchor, optionally scoped to one classic */
+  searchSourcesForCode(code: string, classicId?: string): { source: string; excerpt: string; summary: string }[] {
     const results: { source: string; excerpt: string; summary: string }[] = [];
     const sourcesDir = join(this.wikiRoot, "sources");
     if (!existsSync(sourcesDir)) return results;
 
-    const files = globSync("**/*.md", { cwd: sourcesDir });
+    const files = classicId
+      ? (CLASSIC_CATALOG[classicId]?.files ?? [])
+      : globSync("**/*.md", { cwd: sourcesDir });
     for (const file of files) {
-      const content = readFileSync(join(sourcesDir, file), "utf-8");
+      const content = readFileSync(join(sourcesDir, file), "utf-8").replace(/\r\n/g, "\n");
       const regex = new RegExp(
         `<!-- anchor: ${code}[^>]*-->\\n###\\s*\\S+（([^）]+)）\\n\\n>\\s*([^\\n]+)\\n\\n白话摘要：([^\\n]+)`
       );
@@ -101,6 +116,19 @@ export class WikiReader {
       }
     }
     return results;
+  }
+
+  /** Read a whole classic (multi-file joined) */
+  readClassic(classicId: string): { name: string; files: string[]; content: string } | null {
+    const entry = CLASSIC_CATALOG[classicId];
+    if (!entry) return null;
+    const parts: string[] = [];
+    for (const f of entry.files) {
+      const p = this.readPage(join("sources", f));
+      if (p) parts.push(p);
+    }
+    if (parts.length === 0) return null;
+    return { name: entry.name, files: entry.files, content: parts.join("\n\n---\n\n") };
   }
 
   /** Get all point files */

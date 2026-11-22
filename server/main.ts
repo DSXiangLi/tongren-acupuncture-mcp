@@ -12,9 +12,9 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { StdioServerTransport } from "@modelcontextprotocol/server/stdio";
 import cors from "cors";
 import express from "express";
-import { join } from "node:path";
 import type { Request, Response } from "express";
 import { createServer } from "./server.ts";
+import { DATA_DIR, WIKI_DIR } from "./paths.ts";
 
 async function startStreamableHTTPServer(): Promise<void> {
   const port = parseInt(process.env.PORT ?? "3001", 10);
@@ -23,8 +23,8 @@ async function startStreamableHTTPServer(): Promise<void> {
   app.use(express.json());
 
   // Serve static files: data/models/* and wiki/sources/* for App iframe
-  app.use("/data", express.static(join(process.cwd(), "data")));
-  app.use("/wiki", express.static(join(process.cwd(), "wiki")));
+  app.use("/data", express.static(DATA_DIR));
+  app.use("/wiki", express.static(WIKI_DIR));
 
   app.all("/mcp", async (req: Request, res: Response) => {
     const server = createServer();

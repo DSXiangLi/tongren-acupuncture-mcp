@@ -12,6 +12,8 @@ export interface BottomBarProps {
   onQuiz: () => void;
   onLibrary: () => void;
   onAsk: () => void;
+  onSymptoms: () => void;
+  symptomsOpen: boolean;
   showPoints: boolean;
   showMeridians: boolean;
   onTogglePoints: () => void;
@@ -39,6 +41,7 @@ export function BottomBar(props: BottomBarProps) {
       <button onClick={props.onTogglePoints} style={props.showPoints ? activeBtn : btn}>穴位</button>
       <button onClick={props.onToggleMeridians} style={props.showMeridians ? activeBtn : btn}>经络</button>
       <div style={{ width: 1, background: "rgba(255,255,255,0.1)", margin: "4px 2px" }} />
+      <button onClick={props.onSymptoms} style={props.symptomsOpen ? activeBtn : btn}>症状</button>
       {props.selectedType === "point" && <button onClick={props.onDetail} style={btn}>详情</button>}
       {props.selectedType === "meridian" && <button onClick={props.onTrace} style={btn}>循行</button>}
       <button onClick={props.onLibrary} style={btn}>典籍</button>

@@ -11,6 +11,7 @@ export interface BookDrawerProps {
   app: App | null;
   content: string;
   classicId: string;
+  classicName?: string;
   anchor: string | null;
   highlightTerms: string[];
   pointNames: [string, string][];
@@ -18,13 +19,14 @@ export interface BookDrawerProps {
   onClose: () => void;
   onPointLink: (code: string) => void;
   onMeridianLink: (id: string) => void;
+  annotation?: string | null;
+  onRequestAnnotation?: (text: string) => void;
 }
 
 export function BookDrawer(props: BookDrawerProps) {
-  const { visible, content, anchor, highlightTerms, pointNames, meridianNames } = props;
+  const { visible, content, anchor, highlightTerms, pointNames, meridianNames, classicName, annotation, onRequestAnnotation } = props;
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0.35);
-  const [annotation, setAnnotation] = useState<string | null>(null);
   const [selectedText, setSelectedText] = useState("");
 
   // Update name maps
@@ -103,21 +105,10 @@ export function BookDrawer(props: BookDrawerProps) {
     document.addEventListener("mouseup", onUp);
   };
 
-  // Request AI annotation
-  async function requestAnnotation() {
-    if (!selectedText || !props.app) return;
-    try {
-      const result = await props.app.callServerTool({
-        name: "write_analysis_cards",
-        arguments: {
-          analysis_type: "annotation",
-          cards: [{ title: "AI 注释", content: `注释：${selectedText}` }],
-        },
-      });
-      setAnnotation(`AI 注释：${selectedText}\n\n（注释功能待接入 LLM）`);
-    } catch (e) {
-      setAnnotation("注释请求失败");
-    }
+  // Request AI annotation（请求宿主 LLM 注释，回填经 write_analysis_cards 由 annotation prop 传入）
+  function requestAnnotation() {
+    if (!selectedText) return;
+    onRequestAnnotation?.(selectedText);
   }
 
   return (
@@ -143,7 +134,7 @@ export function BookDrawer(props: BookDrawerProps) {
         padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)",
         flexShrink: 0,
       }}>
-        <span style={{ color: "#65d9eb", fontSize: 14, fontWeight: 600 }}>古籍</span>
+        <span style={{ color: "#65d9eb", fontSize: 14, fontWeight: 600 }}>{classicName || "古籍"}</span>
         <button onClick={props.onClose} style={{
           border: "none", background: "transparent", color: "#888",
           cursor: "pointer", fontSize: 18,

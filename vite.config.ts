@@ -8,7 +8,7 @@ export default defineConfig({
     outDir: "server/dist",
     emptyOutDir: false,
     rollupOptions: {
-      input: "index.html",
+      input: "mcp-app.html",
     },
   },
 });

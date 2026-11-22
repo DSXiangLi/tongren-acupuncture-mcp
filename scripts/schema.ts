@@ -34,7 +34,7 @@ export async function saveDatabase(db: SqlJsDatabase, dbPath: string = DB_PATH):
 }
 
 const SCHEMA_SQL = `
-  -- points: 穴位主表（362 标准穴 + 57 奇穴 = 419）
+  -- points: 穴位主表（362 标准穴 + 51 国标奇穴 + 7 补充 = 420）
   CREATE TABLE IF NOT EXISTS points (
       code            TEXT PRIMARY KEY,
       name            TEXT NOT NULL,

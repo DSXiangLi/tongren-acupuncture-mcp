@@ -13,7 +13,10 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { SYSTEMS, type SystemId } from "./anatomy.ts";
 
 export interface BodyViewer3DProps {
-  modelsDir: string;
+  /** Atlas 索引（atlas-simple.json 内容），由父组件经 MCP 工具获取 */
+  atlas: any | null;
+  /** body 二进制数据（ArrayBuffer），由父组件经 MCP 工具分块获取后拼接 */
+  bodyData: ArrayBuffer | null;
   onReady?: () => void;
   onError?: (msg: string) => void;
   onProgress?: (percent: number) => void;
@@ -22,7 +25,7 @@ export interface BodyViewer3DProps {
   rendererRef?: React.MutableRefObject<T.WebGLRenderer | null>;
   showSkeleton: boolean;
   /** External control commands */
-  controlCmd?: { action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight"; nonce: number } | null;
+  controlCmd?: { action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus"; nonce: number; target?: [number, number, number] } | null;
 }
 
 const SYSTEM_COLORS: Record<string, number> = {
@@ -31,7 +34,8 @@ const SYSTEM_COLORS: Record<string, number> = {
 };
 
 export default function BodyViewer3D({
-  modelsDir,
+  atlas,
+  bodyData,
   onReady,
   onError,
   onProgress,
@@ -48,6 +52,9 @@ export default function BodyViewer3D({
   const skinMeshRef = useRef<T.Mesh | null>(null);
   const boneMeshRef = useRef<T.Mesh | null>(null);
   const skinMatRef = useRef<T.MeshStandardMaterial | null>(null);
+  const boneMatRef = useRef<T.MeshStandardMaterial | null>(null);
+  const meshGroupRef = useRef<T.Group | null>(null);
+  const builtRef = useRef(false);
 
   // React to showSkeleton changes
   useEffect(() => {
@@ -108,6 +115,15 @@ export default function BodyViewer3D({
         const x = offset.x * cos - offset.z * sin;
         const z = offset.x * sin + offset.z * cos;
         camera.position.copy(target).add(new T.Vector3(x, offset.y, z));
+        break;
+      }
+      case "focus": {
+        if (!controlCmd.target) break;
+        const t = new T.Vector3(controlCmd.target[0], controlCmd.target[1], controlCmd.target[2]);
+        // 保持当前观察方向，把目标点移到穴位并拉近
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        controls.target.copy(t);
+        camera.position.copy(t).add(dir.multiplyScalar(0.6));
         break;
       }
     }
@@ -181,62 +197,15 @@ export default function BodyViewer3D({
     const boneMaterial = new T.MeshStandardMaterial({
       color: 0xe2d9ba, roughness: 0.53, metalness: 0.08, side: T.DoubleSide,
     });
+    skinMatRef.current = skinMaterial;
+    boneMatRef.current = boneMaterial;
 
     const meshGroup = new T.Group();
     scene.add(meshGroup);
+    meshGroupRef.current = meshGroup;
 
-    // --- Load simplified model ---
-    let skinMesh: T.Mesh | null = null;
-    let boneMesh: T.Mesh | null = null;
-
-    (async () => {
-      try {
-        onProgress?.(10);
-        // Load atlas
-        const atlasResp = await fetch(`${modelsDir}/atlas-simple.json`);
-        if (!atlasResp.ok) throw new Error(`atlas-simple.json: ${atlasResp.status}`);
-        const atlas = await atlasResp.json();
-        onProgress?.(30);
-
-        // Load single binary
-        const binResp = await fetch(`${modelsDir}/body-simple.bin`);
-        if (!binResp.ok) throw new Error(`body-simple.bin: ${binResp.status}`);
-        const buffer = await binResp.arrayBuffer();
-        onProgress?.(60);
-
-        if (disposed) return;
-
-        // Build geometries per system
-        const systemGroups = new Map<string, T.BufferGeometry[]>();
-        for (const p of atlas.parts) {
-          const g = new T.BufferGeometry();
-          g.setAttribute("position", new T.BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3));
-          g.setAttribute("normal", new T.BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true));
-          g.setIndex(new T.BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1));
-          g.computeBoundingSphere();
-          const list = systemGroups.get(p.system) ?? [];
-          list.push(g);
-          systemGroups.set(p.system, list);
-        }
-
-        // Merge and create meshes
-        for (const [system, geoms] of systemGroups) {
-          const merged = mergeGeometries(geoms, false);
-          if (!merged) continue;
-          const mat = system === "skeletal" ? boneMaterial : skinMaterial;
-          const mesh = new T.Mesh(merged, mat);
-          mesh.frustumCulled = false;
-          meshGroup.add(mesh);
-          if (system === "skeletal") { boneMesh = mesh; boneMeshRef.current = mesh; }
-          else { skinMesh = mesh; skinMeshRef.current = mesh; skinMatRef.current = skinMaterial; }
-        }
-
-        onProgress?.(100);
-        if (!disposed) { dirtyRef.current = true; onReady?.(); }
-      } catch (e) {
-        if (!disposed) onError?.(e instanceof Error ? e.message : "Failed to load 3D model");
-      }
-    })();
+    // --- Load model from props (atlas + bodyData) ---
+    // 模型数据由父组件经 MCP 工具分块获取，此处不再 fetch。
 
     // --- Resize ---
     const resize = () => {
@@ -283,6 +252,50 @@ export default function BodyViewer3D({
       renderer.domElement.remove();
     };
   }, []);
+
+  // Build geometries when atlas + bodyData become available (via MCP tools)
+  useEffect(() => {
+    if (builtRef.current || !atlas || !bodyData) return;
+    const meshGroup = meshGroupRef.current;
+    const skinMaterial = skinMatRef.current;
+    const boneMaterial = boneMatRef.current;
+    if (!meshGroup || !skinMaterial || !boneMaterial) return;
+
+    try {
+      const buffer = bodyData;
+
+      // Build geometries per system
+      const systemGroups = new Map<string, T.BufferGeometry[]>();
+      for (const p of atlas.parts) {
+        const g = new T.BufferGeometry();
+        g.setAttribute("position", new T.BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3));
+        g.setAttribute("normal", new T.BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true));
+        g.setIndex(new T.BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1));
+        g.computeBoundingSphere();
+        const list = systemGroups.get(p.system) ?? [];
+        list.push(g);
+        systemGroups.set(p.system, list);
+      }
+
+      // Merge and create meshes
+      for (const [system, geoms] of systemGroups) {
+        const merged = mergeGeometries(geoms, false);
+        if (!merged) continue;
+        const mat = system === "skeletal" ? boneMaterial : skinMaterial;
+        const mesh = new T.Mesh(merged, mat);
+        mesh.frustumCulled = false;
+        meshGroup.add(mesh);
+        if (system === "skeletal") { boneMeshRef.current = mesh; }
+        else { skinMeshRef.current = mesh; }
+      }
+
+      builtRef.current = true;
+      dirtyRef.current = true;
+      onReady?.();
+    } catch (e) {
+      onError?.(e instanceof Error ? e.message : "Failed to build 3D model");
+    }
+  }, [atlas, bodyData]);
 
   return <div ref={hostRef} style={{ width: "100%", height: "100%" }} />;
 }

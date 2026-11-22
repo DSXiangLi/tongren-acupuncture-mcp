@@ -4,9 +4,7 @@
  */
 import initSqlJs, { type Database as SqlJsDatabase } from "sql.js";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-
-const DB_PATH = join(process.cwd(), "data", "tcm.db");
+import { DB_PATH } from "./paths.ts";
 
 let SQL: Awaited<ReturnType<typeof initSqlJs>> | null = null;
 let dbInstance: SqlJsDatabase | null = null;

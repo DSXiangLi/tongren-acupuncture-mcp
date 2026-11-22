@@ -1,11 +1,14 @@
 /**
  * linkage-engine.ts — 联动引擎核心
  * 统一分发三栏（3D ↔ 标注卡 ↔ 古籍抽屉）联动事件
- * 六种联动事件 + isPropagating 防循环
+ *
+ * 数据策略：穴位信息（名称/定位/主治/穴类）由 data://points resource 本地加载，
+ * 点击穴位时直接从本地 pointDetails 构建标注卡，不再反向 callServerTool，
+ * 因此不会触发 WorkBuddy 授权弹窗，也不会在对话里产生工具调用记录。
  */
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { ToolId } from "./bottom-bar.tsx";
-import type { PointCalloutData } from "./point-callout.tsx";
+import type { PointCalloutData, PointDetail } from "./point-callout.tsx";
 
 const MERIDIAN_NAMES: Record<string, string> = {
   LU: "手太阴肺经", LI: "手阳明大肠经", ST: "足阳明胃经", SP: "足太阴脾经",
@@ -29,23 +32,25 @@ export interface LinkageCallbacks {
   showCallout: (data: Partial<PointCalloutData> & { code: string }) => void;
   closeCallout: (code: string) => void;
   setCalloutMode: (code: string, mode: "compact" | "expanded") => void;
-  setCalloutTab: (code: string, tab: "basic" | "ai" | "innervation") => void;
+  setCalloutTab: (code: string, tab: "basic" | "ai" | "innervation" | "relations") => void;
   openBookDrawer: (data?: any) => void;
   scrollBookToPoint: (code: string) => void;
   scrollBookToMeridian: (id: string) => void;
   isBookOpen: () => boolean;
   traceMeridian: (id: string) => void;
-  writeAnalysisCards: (cards: any[]) => void;
+  writeAnalysisCards: (cards: any[], analysisType?: string) => void;
 }
 
 export class LinkageEngine {
   private app: App | null;
   private callbacks: LinkageCallbacks;
+  private pointDetails: Map<string, PointDetail>;
   private isPropagating = false;
 
-  constructor(app: App | null, callbacks: LinkageCallbacks) {
+  constructor(app: App | null, callbacks: LinkageCallbacks, pointDetails: Map<string, PointDetail>) {
     this.app = app;
     this.callbacks = callbacks;
+    this.pointDetails = pointDetails;
   }
 
   async dispatch(event: LinkageEvent): Promise<void> {
@@ -60,53 +65,44 @@ export class LinkageEngine {
           await this.handleMeridianSelected(event.id, event.source);
           break;
         case "points_selected":
-          await this.handlePointsSelected(event.codes);
+          this.handlePointsSelected(event.codes);
           break;
         case "book_requested":
           await this.handleBookRequested(event.pointCode, event.meridianId);
           break;
         case "tool_applied":
-          // Tool applied to point — just notify AI
           break;
       }
     } finally {
       this.isPropagating = false;
     }
-    this.notifyAI(event);
   }
 
   private async handlePointSelected(code: string, source: string): Promise<void> {
-    // 1. 3D highlight (unless 3D triggered)
+    // 1. 3D highlight（3D 自身触发的点击不再重复高亮）
     if (source !== "3d") {
       this.callbacks.highlightPoint(code);
       this.callbacks.focusCamera(code);
     }
 
-    // 2. Callout via UI2UI tool call
-    if (this.app) {
-      try {
-        const result = await this.app.callServerTool({ name: "query_point", arguments: { code } });
-        const sc = result.structuredContent as any;
-        if (sc) {
-          this.callbacks.showCallout({
-            code: sc.code,
-            name: sc.name,
-            meridianId: sc.meridian,
-            meridianName: MERIDIAN_NAMES[sc.meridian] ?? sc.meridian,
-            categories: sc.categories || [],
-            keyIndications: sc.wiki || "",
-            location: sc.location?.region || "",
-            position: sc.position ? [sc.position.x, sc.position.y, sc.position.z] : [0, 0, 0],
-            mode: "compact",
-            activeTab: "basic",
-          });
-        }
-      } catch (e) {
-        console.error("query_point failed:", e);
-      }
+    // 2. 从本地数据构建标注卡（零网络往返）
+    const d = this.pointDetails.get(code);
+    if (d) {
+      this.callbacks.showCallout({
+        code: d.code,
+        name: d.name,
+        meridianId: d.meridianId,
+        meridianName: MERIDIAN_NAMES[d.meridianId] ?? d.meridianId,
+        categories: d.categories || [],
+        keyIndications: d.keyIndications || "",
+        location: d.location || d.region || "",
+        position: d.position,
+        mode: "compact",
+        activeTab: "basic",
+      });
     }
 
-    // 3. Book auto-scroll if open
+    // 3. 古籍抽屉打开时自动跟随
     if (this.callbacks.isBookOpen()) {
       this.callbacks.scrollBookToPoint(code);
     }
@@ -121,70 +117,15 @@ export class LinkageEngine {
     }
   }
 
-  private async handlePointsSelected(codes: string[]): Promise<void> {
+  private handlePointsSelected(codes: string[]): void {
+    // 批量点亮（症状/配伍/原理跳转）：只高亮 3D，不弹卡片（避免几十张卡片堆叠）
     this.callbacks.highlightPoints(codes);
-    if (this.app) {
-      const results = await Promise.all(
-        codes.map((code) =>
-          this.app!.callServerTool({ name: "query_point", arguments: { code } })
-            .catch(() => null)
-        )
-      );
-      for (const result of results) {
-        if (!result) continue;
-        const sc = (result as any).structuredContent;
-        if (sc) {
-          this.callbacks.showCallout({
-            code: sc.code, name: sc.name, meridianId: sc.meridian,
-            meridianName: MERIDIAN_NAMES[sc.meridian] ?? sc.meridian,
-            categories: sc.categories || [], keyIndications: sc.wiki || "",
-            location: sc.location?.region || "",
-            position: sc.position ? [sc.position.x, sc.position.y, sc.position.z] : [0, 0, 0],
-            mode: "compact", activeTab: "basic",
-          });
-        }
-      }
-    }
   }
 
   private async handleBookRequested(pointCode?: string, meridianId?: string): Promise<void> {
-    if (pointCode && this.app) {
-      try {
-        const result = await this.app.callServerTool({
-          name: "get_classic_text", arguments: { point_code: pointCode },
-        });
-        this.callbacks.openBookDrawer((result as any).structuredContent);
-        this.callbacks.scrollBookToPoint(pointCode);
-      } catch (e) {
-        console.error("get_classic_text failed:", e);
-      }
-    } else {
-      this.callbacks.openBookDrawer();
-    }
-  }
-
-  private notifyAI(event: LinkageEvent): void {
-    if (!this.app) return;
-    let context = "";
-    switch (event.type) {
-      case "point_selected":
-        context = `用户选中穴位: ${event.code} (来源: ${event.source})`;
-        break;
-      case "meridian_selected":
-        context = `用户选中经络: ${event.id} (来源: ${event.source})`;
-        break;
-      case "points_selected":
-        context = `用户选中穴位组: ${event.codes.join(", ")}`;
-        break;
-      case "book_requested":
-        context = `用户打开古籍: ${event.pointCode || event.meridianId}`;
-        break;
-      case "tool_applied":
-        context = `用户使用工具 ${event.tool} 于穴位 ${event.pointCode}`;
-        break;
-    }
-    this.app.updateModelContext({
-      content: [{ type: "text", text: context }],
-    }).catch(() => {});
+    // 古籍内容已由 data://book/{id} resource 加载，这里只负责打开抽屉 + 定位锚点
+    this.callbacks.openBookDrawer();
+    if (pointCode) this.callbacks.scrollBookToPoint(pointCode);
+    else if (meridianId) this.callbacks.scrollBookToMeridian(meridianId);
   }
 }

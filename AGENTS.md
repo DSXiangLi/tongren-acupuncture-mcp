@@ -11,7 +11,7 @@
 | MCP Server | TypeScript (Node.js + tsx) |
 | App 前端 | React + Three.js（原生） |
 | 3D 模型 | BodyParts3D 4.0（CC BY 4.0） |
-| 固定数据 | SQLite（穴位坐标/经络/解剖等结构化事实） |
+| 固定数据 | SQLite（sql.js / WASM，穴位坐标/经络/解剖等结构化事实） |
 | 知识库 | 纯 Markdown wiki（LLM 编译式，无向量库） |
 | 构建 | Vite + vite-plugin-singlefile |
 | 许可证 | MIT |
@@ -40,25 +40,29 @@ tcm-acupuncture-app/
 │   └── source/                    # 开源参考项目（已 clone）
 │       ├── tcm-3d/                # 技术底座（MIT + CC BY 4.0）
 │       └── meridian-atlas/        # 知识蓝本（AGPL-3.0）
-├── server/                        # MCP Server（待实现）
+├── server/                        # MCP Server（已实现）
 │   ├── server.ts                  # 工具/资源注册
 │   ├── main.ts                    # 启动入口
-│   ├── db.ts                      # SQLite 查询层
-│   └── wiki-reader.ts             # Wiki 文件读取 + grep
-├── src/                           # App 前端（待实现）
+│   ├── db.ts                      # SQLite 查询层（sql.js）
+│   ├── wiki-reader.ts             # Wiki 文件读取 + grep
+│   └── paths.ts                   # cwd 无关路径解析
+├── src/                           # App 前端（已实现）
 │   ├── mcp-app.tsx                # 入口（useApp hook）
 │   ├── body-viewer-3d.tsx         # 3D 渲染（移植 tcm-3d）
+│   ├── model-loader.ts            # 3D 模型分块加载
+│   ├── anatomy.ts                 # 解剖系统定义
 │   ├── teaching-overlay.tsx       # 穴位/经络覆盖层
-│   ├── instruments.tsx            # 六工具交互
 │   ├── callout-layer.tsx          # 标注卡浮层
+│   ├── point-callout.tsx          # 单张标注卡
 │   ├── book-drawer.tsx            # 古籍抽屉
+│   ├── markdown-renderer.ts       # Markdown 渲染
 │   ├── linkage-engine.ts          # 联动引擎
 │   ├── bottom-bar.tsx             # 底部工具栏
 │   └── dialog-float.tsx           # 对话浮层
-├── wiki/                          # 知识库（待创建，纯 Markdown）
+├── wiki/                          # 知识库（纯 Markdown）
 │   ├── AGENTS.md                  # LLM 维护 wiki 的规则
 │   ├── INDEX.md                   # 全量索引
-│   ├── points/                    # 穴位页面（419）
+│   ├── points/                    # 穴位页面（420）
 │   ├── meridians/                 # 经络页面（14）
 │   ├── categories/                # 穴类页面（9）
 │   ├── principles/                # 配穴原理页面（★核心）
@@ -68,9 +72,9 @@ tcm-acupuncture-app/
 │   ├── sources/                   # 古籍原文（不可变）
 │   └── explorations/              # AI 分析记录
 ├── data/
-│   ├── tcm.db                     # SQLite 固定数据（待创建）
+│   ├── tcm.db                     # SQLite 固定数据
 │   └── models/                    # 3D 模型（body-*.bin，从 tcm-3d 复制）
-├── scripts/                       # 数据迁移/编译脚本（待实现）
+├── scripts/                       # 数据迁移/编译脚本
 │   ├── migrate-points.ts
 │   ├── migrate-meridians.ts
 │   ├── migrate-all.ts
@@ -116,7 +120,7 @@ tcm-acupuncture-app/
 - TypeScript 严格模式
 - Server 用 tsx 运行（开发时热重载）
 - 前端用 Vite + vite-plugin-singlefile 打包为单 HTML
-- SQLite 用 better-sqlite3（同步，简单）
+- SQLite 用 sql.js（WASM，无原生编译依赖）
 - 古籍原文不可变（sources/ 目录一旦写入不修改）
 - wiki/ 页面可由 LLM 编译和人工编辑，用 git 版本管理
 - 不引入向量数据库、不引入 ORM、不引入 Redux

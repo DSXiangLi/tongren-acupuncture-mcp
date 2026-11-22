@@ -9,20 +9,24 @@
  */
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
-import { StrictMode, useEffect, useRef, useState } from "react";
+import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as T from "three";
 import BodyViewer3D from "./body-viewer-3d.tsx";
 import { useTeachingOverlay, type PointData, type MeridianData } from "./teaching-overlay.tsx";
 import { CalloutLayer } from "./callout-layer.tsx";
-import type { PointCalloutData } from "./point-callout.tsx";
+import type { PointCalloutData, PointDetail } from "./point-callout.tsx";
 import { BottomBar, type ToolId } from "./bottom-bar.tsx";
 import { DialogFloat } from "./dialog-float.tsx";
 import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
 import { BookDrawer } from "./book-drawer.tsx";
+import { SymptomPanel } from "./symptom-panel.tsx";
+import type { RelationsData } from "./relations.ts";
 
-const MERIDIAN_DATA: MeridianData[] = [
-  { id: "LU", name: "手太阴肺经", color: "#65d9eb" },
+// 构建标记：确认宿主加载的是否为最新前端代码（界面右下角小字显示）
+const BUILD_TAG = "2026-11-20T16:30";
+
+const MERIDIAN_DATA: MeridianData[] = [  { id: "LU", name: "手太阴肺经", color: "#65d9eb" },
   { id: "LI", name: "手阳明大肠经", color: "#efb36a" },
   { id: "ST", name: "足阳明胃经", color: "#e8c264" },
   { id: "SP", name: "足太阴脾经", color: "#e49a72" },
@@ -48,45 +52,88 @@ function TcmApp() {
   const [showMeridians, setShowMeridians] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(false);
   const [dialogVisible, setDialogVisible] = useState(false);
+  const [symptomPanelOpen, setSymptomPanelOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
+  const [classicId, setClassicId] = useState("zhenjiu_dajeng");
+  const [classicName, setClassicName] = useState("针灸大成");
+  const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [loadingProgress, setLoadingProgress] = useState(0);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [points, setPoints] = useState<PointData[]>([]);
   const [meridianSurface, setMeridianSurface] = useState<any>(null);
   const [bookContent, setBookContent] = useState("");
   const [bookAnchor, setBookAnchor] = useState<string | null>(null);
+  const [bookAnnotation, setBookAnnotation] = useState<string | null>(null);
   const [pointNames, setPointNames] = useState<[string, string][]>([]);
-  const [controlCmd, setControlCmd] = useState<{ action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight"; nonce: number } | null>(null);
+  const [pointDetails, setPointDetails] = useState<Map<string, PointDetail>>(new Map());
+  const [displayMode, setDisplayMode] = useState<string>("inline");
+  const [controlCmd, setControlCmd] = useState<{ action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus"; nonce: number; target?: [number, number, number] } | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
 
-  const sendControl = (action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight") => {
-    setControlCmd({ action, nonce: Date.now() });
+  const pointNameMap = useMemo(() => new Map(pointNames), [pointNames]);
+
+  const toastTimerRef = useRef<number | null>(null);
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
+  }, []);
+
+  const sendControl = (action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus", target?: [number, number, number]) => {
+    setControlCmd({ action, target, nonce: Date.now() });
   };
+
+  // 稳定引用，避免教学覆盖层在每次渲染时被销毁重建
+  const onPointClick = useCallback((code: string) => {
+    linkageRef.current?.dispatch({ type: "point_selected", code, source: "3d" });
+  }, []);
+
+  const onEmptyClick = useCallback(() => {
+    setCallouts([]);
+    setHighlightedPoints([]);
+    setHighlightedMeridian(null);
+  }, []);
 
   const linkageRef = useRef<LinkageEngine | null>(null);
   const sceneRef = useRef<T.Scene | null>(null);
   const cameraRef = useRef<T.PerspectiveCamera | null>(null);
   const rendererRef = useRef<T.WebGLRenderer | null>(null);
 
-  const SERVER_ORIGIN = (typeof window !== "undefined" && (window as any).__MCP_SERVER_ORIGIN__) || "";
-  const modelsDir = SERVER_ORIGIN ? `${SERVER_ORIGIN}/data/models` : "data/models";
+  const [atlas, setAtlas] = useState<any>(null);
+  const [bodyData, setBodyData] = useState<ArrayBuffer | null>(null);
+  const [relations, setRelations] = useState<RelationsData | null>(null);
+  // AI 回答回填（answer_question 工具经 ontoolinput 回填，供对话浮层显示 + 联动点亮）
+  const [aiAnswer, setAiAnswer] = useState<{ question: string; answer: string; points: string[] } | null>(null);
+
+  // 进度单调递增：模型构建完成（100）后，后续数据加载（surface/points）
+  // 不得把进度回退，否则会一直卡在「加载中... 95%」。
+  const updateProgress = useCallback((p: number) => {
+    setLoadingProgress((prev) => (prev >= 100 ? prev : Math.max(prev, p)));
+  }, []);
 
   const callbacks: LinkageCallbacks = {
     highlightPoint: (code) => setHighlightedPoints([code]),
-    highlightPoints: (codes) => setHighlightedPoints(codes),
+    highlightPoints: (codes) => {
+      setHighlightedPoints(codes);
+      if (codes.length > 1) showToast(`已点亮 ${codes.length} 个穴位`);
+    },
     highlightMeridian: (id) => setHighlightedMeridian(id),
-    focusCamera: () => {},
+    focusCamera: (code) => {
+      const d = pointDetails.get(code);
+      if (d?.position) sendControl("focus", d.position);
+    },
     showCallout: (data) => {
-      setCallouts((prev) => {
-        const existing = prev.find((c) => c.code === data.code);
-        if (existing) return prev.map((c) => c.code === data.code ? { ...c, ...data } as PointCalloutData : c);
-        return [...prev, {
-          code: data.code, name: data.name || "", meridianId: data.meridianId || "",
-          meridianName: MERIDIAN_NAMES[data.meridianId || ""] || data.meridianName || "",
-          categories: data.categories || [], keyIndications: data.keyIndications || "",
-          location: data.location || "", position: data.position || [0, 0, 0],
-          mode: data.mode || "compact", activeTab: data.activeTab || "basic",
-          screenX: 0, screenY: 0, anchorX: 0, anchorY: 0, visible: true, opacity: 1,
-        }];
-      });
+      // 只保留一张卡片：点新穴位时，旧穴位卡片自动关闭
+      const rel = relations?.pointRelations?.[data.code] ?? null;
+      setCallouts([{
+        code: data.code, name: data.name || "", meridianId: data.meridianId || "",
+        meridianName: MERIDIAN_NAMES[data.meridianId || ""] || data.meridianName || "",
+        categories: data.categories || [], keyIndications: data.keyIndications || "",
+        location: data.location || "", position: data.position || [0, 0, 0],
+        mode: data.mode || "compact", activeTab: data.activeTab || "basic",
+        relations: rel,
+        screenX: 0, screenY: 0, anchorX: 0, anchorY: 0, visible: true, opacity: 1,
+      }]);
     },
     closeCallout: (code) => setCallouts((prev) => prev.filter((c) => c.code !== code)),
     setCalloutMode: (code, mode) => setCallouts((prev) => prev.map((c) => c.code === code ? { ...c, mode } : c)),
@@ -96,7 +143,11 @@ function TcmApp() {
     scrollBookToMeridian: (id) => setBookAnchor(`meridian-${id}`),
     isBookOpen: () => bookOpen,
     traceMeridian: (id) => setHighlightedMeridian(id),
-    writeAnalysisCards: (cards) => {
+    writeAnalysisCards: (cards, analysisType) => {
+      if (analysisType === "annotation") {
+        if (cards.length > 0) setBookAnnotation(cards[0].content ?? cards[0].title ?? "");
+        return;
+      }
       if (cards.length > 0 && callouts[0])
         setCallouts((prev) => prev.map((c, i) => i === 0 ? { ...c, aiContent: cards[0], activeTab: "ai" as const } : c));
     },
@@ -107,8 +158,11 @@ function TcmApp() {
     capabilities: {},
     onAppCreated: (app: App) => {
       app.ontoolinput = async (input: any) => {
-        const name = input.toolCall?.name ?? input.name ?? input.toolName;
-        const args = (input.toolCall?.arguments ?? input.arguments ?? {}) as Record<string, any>;
+        // 工具名来自 hostContext.toolInfo.tool.name（规范：实例化 View 的工具）
+        // tool-input 通知本身只带 arguments，不带工具名
+        const name = app.getHostContext()?.toolInfo?.tool?.name
+          ?? input.toolCall?.name ?? input.name ?? input.toolName;
+        const args = (input.arguments ?? input.toolCall?.arguments ?? {}) as Record<string, any>;
         const linkage = linkageRef.current;
         if (!linkage) return;
         switch (name) {
@@ -117,52 +171,265 @@ function TcmApp() {
           case "query_point": linkage.dispatch({ type: "point_selected", code: args.code, source: "ai" }); break;
           case "query_by_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
           case "open_acupuncture_app": if (args.initial_points) linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" }); break;
-          case "write_analysis_cards": callbacks.writeAnalysisCards(args.cards || []); break;
-          case "open_book": callbacks.openBookDrawer(args); break;
+          case "write_analysis_cards": callbacks.writeAnalysisCards(args.cards || [], args.analysis_type); break;
+          case "open_book": if (args.classic_id) { setClassicId(args.classic_id); } callbacks.openBookDrawer(args); break;
+          case "answer_question": {
+            // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍
+            setAiAnswer({ question: args.question || "", answer: args.answer || "", points: args.points || [] });
+            setDialogVisible(true);
+            if (args.points?.length) {
+              linkage.dispatch({ type: "points_selected", codes: args.points, source: "ai" });
+            }
+            if (args.meridians?.length) {
+              linkage.dispatch({ type: "meridian_selected", id: args.meridians[0], source: "ai" });
+            }
+            break;
+          }
         }
       };
       app.ontoolresult = async () => {};
       app.onerror = console.error;
+      // 宿主切换布局 / displayMode 变化时同步（如全屏、pip、用户手动切换）
+      app.onhostcontextchanged = (ctx: any) => {
+        if (ctx?.displayMode) setDisplayMode(ctx.displayMode);
+      };
     },
   });
 
-  useEffect(() => { linkageRef.current = new LinkageEngine(app, callbacks); }, [app, bookOpen]);
+  useEffect(() => { linkageRef.current = new LinkageEngine(app, callbacks, pointDetails); }, [app, bookOpen, relations, pointDetails]);
 
-  // Load data
+  // 响应式：窗口 resize 时更新浮层尺寸
   useEffect(() => {
-    if (!app) return;
-    // Load points via callServerTool
-    app.callServerTool({ name: "load_all_points", arguments: {} })
-      .then((r: any) => {
-        const sc = r?.structuredContent;
-        if (sc?.points) {
-          setPoints(sc.points.map((p: any) => ({
-            code: p.code, name: p.name, meridianId: p.meridianId,
-            position: p.position, normal: p.normal, midline: p.midline,
-          })));
-          setPointNames(sc.points.map((p: any) => [p.code, p.name]));
-        }
-      }).catch(() => {});
-    // Load meridian surface
-    app.callServerTool({ name: "load_meridian_surface", arguments: {} })
-      .then(() => fetch(`${modelsDir}/meridian-surface.json`).then((r) => r.json()).then(setMeridianSurface).catch(() => {}))
-      .catch(() => {});
+    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight });
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  // 读取宿主当前显示模式（inline / fullscreen）
+  useEffect(() => {
+    if (app) {
+      const mode = app.getHostContext()?.displayMode;
+      if (mode) setDisplayMode(mode);
+    }
   }, [app]);
 
-  // Load book content
+  // —— 全屏 ——
+  // 根因：WorkBuddy 桌面版对 ui/request-display-mode 是「回声式」实现——宿主只把
+  // 当前 hostContext.displayMode 原样返回（恒为 inline / 面板模式），并不会真正切换
+  // 容器布局；因此 requestDisplayMode 既不报错也不生效，界面上就是「点了没反应」。
+  // 但宿主 sandbox iframe 的 allow 白名单里放行了 fullscreen（专供 App 内
+  // Element.requestFullscreen），所以这里改为「浏览器原生全屏优先、协议请求兜底」。
+  const [isDomFullscreen, setIsDomFullscreen] = useState(false);
+  // 宿主既不支持协议全屏、浏览器全屏又被拒时的兜底：App 内沉浸布局（隐藏多余 chrome）
+  const [immersive, setImmersive] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setIsDomFullscreen(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+
+  const toggleDisplayMode = async () => {
+    const isFull = isDomFullscreen || displayMode === "fullscreen";
+
+    // ---- 退出 ----
+    if (isFull) {
+      let exited = false;
+      if (document.fullscreenElement) {
+        try { await document.exitFullscreen(); exited = true; } catch (e) { console.warn("[fullscreen] exit failed:", e); }
+      }
+      if (displayMode === "fullscreen" && app) {
+        try {
+          const res = await app.requestDisplayMode({ mode: "inline" }, { timeout: 1500 });
+          setDisplayMode(res.mode);
+          if (res.mode === "inline") exited = true;
+        } catch (e) { console.warn("[fullscreen] host restore inline failed:", e); }
+      }
+      showToast(exited ? "已退出全屏" : "退出全屏失败，请按 Esc 重试");
+      return;
+    }
+    if (immersive) {
+      setImmersive(false);
+      showToast("已退出沉浸模式");
+      return;
+    }
+
+    // ---- 进入 ----
+    // ① 宿主协议（Claude Desktop 等真实现的宿主会返回 fullscreen）
+    let hostMode: string | undefined;
+    if (app) {
+      const available = app.getHostContext()?.availableDisplayModes ?? [];
+      if (available.length === 0 || available.includes("fullscreen")) {
+        try {
+          const res = await app.requestDisplayMode({ mode: "fullscreen" }, { timeout: 1500 });
+          hostMode = res?.mode;
+          if (res?.mode === "fullscreen") {
+            setDisplayMode("fullscreen");
+            showToast("已进入全屏");
+            return;
+          }
+        } catch (e) {
+          hostMode = "err";
+          console.info("[fullscreen] host requestDisplayMode unavailable:", e);
+        }
+      }
+    }
+
+    // ② 浏览器原生全屏（WorkBuddy 桌面版走这条；宿主 iframe 的 allow 已放行 fullscreen）
+    let fsError = "";
+    if (document.fullscreenEnabled) {
+      try {
+        await (document.documentElement as any).requestFullscreen({ navigationUI: "hide" });
+        if (document.fullscreenElement) {
+          showToast("已进入全屏（按 Esc 退出）");
+          return;
+        }
+        fsError = "noElement";
+      } catch (e: any) {
+        fsError = `${e?.name ?? "Error"}`;
+        console.warn("[fullscreen] requestFullscreen rejected:", e);
+      }
+    } else {
+      fsError = "disabled";
+    }
+
+    // ③ 兜底：沉浸布局（至少把界面 chrome 收起来，露出最大视野）
+    setImmersive(true);
+    showToast(`窗口全屏不可用（fs=${document.fullscreenEnabled ? 1 : 0} host=${hostMode ?? "-"} ${fsError}），已切换沉浸模式`);
+    console.warn("[fullscreen] fallback immersive", { hostMode, fsError, enabled: document.fullscreenEnabled });
+  };
+
+  // 当前选中上下文（仅在用户提问时随 sendMessage 一并提交给模型）
+  const selectionContext = useMemo(() => {
+    const c = callouts[0];
+    if (c) return `当前选中穴位：${c.name}（${c.code}，${c.meridianName}）。`;
+    if (highlightedMeridian) return `当前选中经络：${MERIDIAN_NAMES[highlightedMeridian] ?? highlightedMeridian}。`;
+    return "";
+  }, [callouts, highlightedMeridian]);
+
+  // Load data via readServerResource（免授权；callServerTool 会触发 WorkBuddy 授权弹窗）
+  // body 分块串行加载（服务端已 512KB 分块 + base64 预编码缓存，块数由 31 降至 16）
+  useEffect(() => {
+    if (!app) return;
+    let cancelled = false;
+
+    const base64ToBytes = (base64: string): Uint8Array =>
+      Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+
+    (async () => {
+      try {
+        // manifest：body 分块数 + 古籍列表
+        updateProgress(5);
+        const manifestRes: any = await app.readServerResource({ uri: "data://manifest" });
+        const manifest = JSON.parse(manifestRes?.contents?.[0]?.text ?? "{}");
+        updateProgress(10);
+
+        // atlas 索引
+        const atlasRes: any = await app.readServerResource({ uri: "data://atlas" });
+        if (!cancelled) setAtlas(JSON.parse(atlasRes?.contents?.[0]?.text ?? "{}"));
+        updateProgress(15);
+
+        // body 二进制分块拼接（text 字段 JSON 包裹 base64，逐块解码后按字节合并）
+        const totalChunks: number = manifest.body?.totalChunks ?? 0;
+        const chunkBytes: Uint8Array[] = [];
+        let totalBytes = 0;
+        for (let c = 0; c < totalChunks; c++) {
+          const r: any = await app.readServerResource({ uri: `data://body/${c}` });
+          let base64: string | null = null;
+          const raw = r?.contents?.[0]?.text;
+          if (typeof raw === "string") {
+            try { base64 = JSON.parse(raw).base64; } catch { base64 = raw; }
+          }
+          if (base64) {
+            const arr = base64ToBytes(base64);
+            chunkBytes.push(arr);
+            totalBytes += arr.length;
+          }
+          updateProgress(15 + Math.round(((c + 1) / totalChunks) * 45));
+        }
+        const bytes = new Uint8Array(totalBytes);
+        let offset = 0;
+        for (const chunk of chunkBytes) {
+          bytes.set(chunk, offset);
+          offset += chunk.length;
+        }
+        if (!cancelled) setBodyData(bytes.buffer);
+        updateProgress(70);
+
+        // 表面投影（标准 + 奇穴）
+        const [msRes, esRes]: any[] = await Promise.all([
+          app.readServerResource({ uri: "data://meridian-surface" }),
+          app.readServerResource({ uri: "data://extra-surface" }),
+        ]);
+        if (!cancelled) {
+          const ms = JSON.parse(msRes?.contents?.[0]?.text ?? '{"points":[],"paths":[]}');
+          const es = JSON.parse(esRes?.contents?.[0]?.text ?? '{"points":[]}');
+          setMeridianSurface({
+            points: [...(ms.points || []), ...(es.points || [])],
+            paths: ms.paths || [],
+          });
+        }
+        updateProgress(85);
+
+        // 穴位坐标 + 完整信息（名称/穴类/定位/主治，本地一次性加载）
+        const ptsRes: any = await app.readServerResource({ uri: "data://points" });
+        if (!cancelled) {
+          const ptsData = JSON.parse(ptsRes?.contents?.[0]?.text ?? '{"points":[]}');
+          if (ptsData.points) {
+            setPoints(ptsData.points);
+            setPointNames(ptsData.points.map((p: any) => [p.code, p.name]));
+            const details = new Map<string, PointDetail>();
+            for (const p of ptsData.points) {
+              details.set(p.code, {
+                code: p.code,
+                name: p.name,
+                pinyin: p.pinyin,
+                meridianId: p.meridianId,
+                categories: p.categories ?? [],
+                region: p.region,
+                location: p.location,
+                keyIndications: p.keyIndications ?? "",
+                position: p.position,
+              });
+            }
+            setPointDetails(details);
+          }
+        }
+        updateProgress(95);
+
+        // 知识关系图（症状/原理/配伍/表里经），关系跳转零网络往返
+        const relRes: any = await app.readServerResource({ uri: "data://relations" });
+        if (!cancelled) setRelations(JSON.parse(relRes?.contents?.[0]?.text ?? '{"symptoms":{},"principles":{},"pointRelations":{}}'));
+        updateProgress(98);
+      } catch (e) {
+        console.error("load data via resource failed:", e);
+        setLoadError(e instanceof Error ? `${e.message}` : String(e));
+        setLoadingProgress(-1); // 出错标记
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [app]);
+
+  // Load book content via resource（免授权）
   useEffect(() => {
     if (!bookOpen || !app) return;
-    app.callServerTool({ name: "load_book_markdown", arguments: { path: "zhenjiu_dajeng/vol6.md" } })
-      .then((r: any) => { setBookContent(r?.structuredContent?.content || "# 古籍\n\n加载失败"); })
-      .catch(() => fetch(`${SERVER_ORIGIN}/wiki/sources/zhenjiu_dajeng/vol6.md`).then((r) => r.text()).then(setBookContent).catch(() => setBookContent("# 古籍\n\n加载失败")));
-  }, [bookOpen, app]);
+    app.readServerResource({ uri: `data://book/${classicId}` })
+      .then((r: any) => {
+        const data = JSON.parse(r?.contents?.[0]?.text ?? "{}");
+        setBookContent(data.content || "# 古籍\n\n加载失败");
+        if (data.name) setClassicName(data.name);
+      })
+      .catch(() => setBookContent("# 古籍\n\n加载失败"));
+  }, [bookOpen, app, classicId]);
 
   // Teaching overlay
   useTeachingOverlay({
     scene: sceneRef.current!, camera: cameraRef.current!, renderer: rendererRef.current!,
     points, meridians: MERIDIAN_DATA, meridianSurfaceData: meridianSurface,
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    onPointClick: (code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "3d" }),
+    onPointClick: onPointClick,
+    onEmptyClick: onEmptyClick,
   });
 
   if (error) return <div style={{ padding: 20, color: "#ff6b6b" }}>错误: {error.message}</div>;
@@ -172,10 +439,36 @@ function TcmApp() {
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#1a1a2e", position: "relative" }}>
+      {/* Markdown 渲染样式（标注卡 parchment 浅色 + 对话浮层 dark 深色） */}
+      <style>{`
+        .md { line-height: 1.7; word-break: break-word; }
+        .md p { margin: 0 0 6px; }
+        .md h1, .md h2, .md h3, .md h4 { margin: 0 0 4px; font-weight: 700; color: #8b2500; }
+        .md h2 { font-size: 15px; } .md h3 { font-size: 14px; }
+        .md ul, .md ol { margin: 0 0 6px; padding-left: 18px; }
+        .md li { margin: 2px 0; }
+        .md blockquote { margin: 0 0 6px; padding: 3px 10px; border-left: 3px solid #b8860b; background: rgba(184,134,11,0.06); color: #5a4a30; }
+        .md strong { color: #8b2500; font-weight: 700; }
+        .md a { color: #8b6a20; text-decoration: underline; cursor: pointer; }
+        .md code { font-family: ui-monospace, SFMono-Regular, monospace; background: rgba(0,0,0,0.06); padding: 0 3px; border-radius: 3px; }
+        .md hr { border: none; border-top: 1px solid rgba(184,134,11,0.25); margin: 8px 0; }
+        .md table { border-collapse: collapse; margin: 0 0 6px; }
+        .md th, .md td { border: 1px solid rgba(184,134,11,0.25); padding: 3px 8px; font-size: 12px; }
+
+        .md-dark { line-height: 1.7; word-break: break-word; color: #ddd; }
+        .md-dark p { margin: 0 0 6px; }
+        .md-dark h1, .md-dark h2, .md-dark h3, .md-dark h4 { margin: 0 0 4px; font-weight: 700; color: #65d9eb; }
+        .md-dark ul, .md-dark ol { margin: 0 0 6px; padding-left: 18px; }
+        .md-dark li { margin: 2px 0; }
+        .md-dark blockquote { margin: 0 0 6px; padding: 3px 10px; border-left: 3px solid #65d9eb; background: rgba(101,217,235,0.06); color: #9fe8f5; }
+        .md-dark strong { color: #9fe8f5; font-weight: 700; }
+        .md-dark a { color: #65d9eb; text-decoration: underline; }
+        .md-dark code { font-family: ui-monospace, SFMono-Regular, monospace; background: rgba(255,255,255,0.08); padding: 0 3px; border-radius: 3px; }
+      `}</style>
       <BodyViewer3D
-        modelsDir={modelsDir}
-        onProgress={setLoadingProgress}
-        onReady={() => setLoadingProgress(100)}
+        atlas={atlas}
+        bodyData={bodyData}
+        onReady={() => updateProgress(100)}
         onError={(msg) => console.error(msg)}
         sceneRef={sceneRef} cameraRef={cameraRef} rendererRef={rendererRef}
         showSkeleton={showSkeleton}
@@ -185,21 +478,49 @@ function TcmApp() {
       <CalloutLayer
         callouts={callouts}
         camera={cameraRef.current}
-        canvasWidth={window.innerWidth}
-        canvasHeight={window.innerHeight}
+        canvasWidth={viewport.width}
+        canvasHeight={viewport.height}
+        pointNames={pointNameMap}
         onDetail={(code) => callbacks.setCalloutMode(code, "expanded")}
         onClose={(code) => callbacks.closeCallout(code)}
         onClassic={(code) => linkageRef.current?.dispatch({ type: "book_requested", pointCode: code })}
         onTabChange={(code, tab) => callbacks.setCalloutTab(code, tab)}
+        onRelationPoint={(code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" })}
+        onRelationSymptom={(symptom) => {
+          const pts = relations?.symptoms?.[symptom]?.points ?? [];
+          if (pts.length) linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
+        }}
+        onRelationMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
+        onRelationPrinciple={(principle) => {
+          const pts = relations?.principles?.[principle]?.points ?? [];
+          if (pts.length) linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
+        }}
       />
 
-      {loadingProgress < 100 && (
+      {loadingProgress >= 0 && loadingProgress < 100 && (
         <div style={{ position: "absolute", top: 10, left: 10, padding: "8px 16px", background: "rgba(0,0,0,0.7)", color: "#65d9eb", borderRadius: 4, fontSize: 14 }}>
           加载中... {loadingProgress}%
         </div>
       )}
+      {loadingProgress < 0 && (
+        <div style={{ position: "absolute", top: 10, left: 10, padding: "8px 16px", background: "rgba(120,30,30,0.85)", color: "#ff8a8a", borderRadius: 4, fontSize: 13, maxWidth: "80%" }}>
+          数据加载失败：{loadError || "未知错误"}
+        </div>
+      )}
 
-      <BottomBar
+      {/* 批量点亮提示 toast */}
+      {toast && (
+        <div style={{
+          position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)",
+          padding: "8px 18px", background: "rgba(20,20,36,0.92)", color: "#efb36a",
+          borderRadius: 8, fontSize: 13, pointerEvents: "none", zIndex: 30,
+          border: "1px solid rgba(233,174,88,0.4)", backdropFilter: "blur(8px)",
+        }}>
+          {toast}
+        </div>
+      )}
+
+      {!immersive && <BottomBar
         tool={"none" as ToolId}
         onToolChange={() => {}}
         selectedType={selectedType as "point" | "meridian" | "none"}
@@ -208,29 +529,59 @@ function TcmApp() {
         onQuiz={() => {}}
         onLibrary={() => linkageRef.current?.dispatch({ type: "book_requested" })}
         onAsk={() => setDialogVisible(true)}
+        onSymptoms={() => setSymptomPanelOpen(!symptomPanelOpen)}
+        symptomsOpen={symptomPanelOpen}
         showPoints={showPoints}
         showMeridians={showMeridians}
         onTogglePoints={() => setShowPoints(!showPoints)}
         onToggleMeridians={() => setShowMeridians(!showMeridians)}
+      />}
+
+      {/* 症状面板（一级入口，点「症状」按钮滑入） */}
+      <SymptomPanel
+        visible={symptomPanelOpen}
+        relations={relations}
+        pointNames={pointNameMap}
+        onClose={() => setSymptomPanelOpen(false)}
+        onSelectSymptom={(symptom) => {
+          const pts = relations?.symptoms?.[symptom]?.points ?? [];
+          if (pts.length) {
+            setHighlightedPoints(pts);
+            linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
+          }
+        }}
+        onPointClick={(code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "ai" })}
       />
 
-      {/* 骨骼切换按钮 */}
-      <button
-        onClick={() => setShowSkeleton(!showSkeleton)}
-        style={{
-          position: "absolute", top: 10, right: 10,
-          padding: "6px 14px", border: "1px solid rgba(101,217,235,0.3)",
-          borderRadius: 6, background: showSkeleton ? "rgba(101,217,235,0.2)" : "rgba(30,30,46,0.9)",
-          color: showSkeleton ? "#65d9eb" : "#aaa", cursor: "pointer", fontSize: 13,
-          backdropFilter: "blur(8px)",
-        }}
-      >
-        {showSkeleton ? "🦴 骨骼模式" : "皮肤模式"}
-      </button>
+      {/* 右上角：骨骼切换 + 全屏切换 */}
+      <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 8, zIndex: 5 }}>
+        <button
+          onClick={() => setShowSkeleton(!showSkeleton)}
+          style={{
+            padding: "6px 14px", border: "1px solid rgba(101,217,235,0.3)",
+            borderRadius: 6, background: showSkeleton ? "rgba(101,217,235,0.2)" : "rgba(30,30,46,0.9)",
+            color: showSkeleton ? "#65d9eb" : "#aaa", cursor: "pointer", fontSize: 13,
+            backdropFilter: "blur(8px)",
+          }}
+        >
+          {showSkeleton ? "🦴 骨骼模式" : "皮肤模式"}
+        </button>
+        <button
+          onClick={toggleDisplayMode}
+          style={{
+            padding: "6px 14px", border: "1px solid rgba(101,217,235,0.3)",
+            borderRadius: 6, background: "rgba(30,30,46,0.9)",
+            color: "#65d9eb", cursor: "pointer", fontSize: 13,
+            backdropFilter: "blur(8px)",
+          }}
+        >
+          {isDomFullscreen || immersive || displayMode === "fullscreen" ? "⤢ 退出全屏" : "⤢ 全屏"}
+        </button>
+      </div>
 
       {/* 左下角视角控制按钮 */}
       <div style={{
-        position: "absolute", bottom: 60, left: 12,
+        position: "absolute", bottom: immersive ? 16 : 60, left: 12,
         display: "flex", flexDirection: "column", gap: 4,
         background: "rgba(20,20,36,0.8)", borderRadius: 8, padding: 6,
         backdropFilter: "blur(12px)",
@@ -243,12 +594,43 @@ function TcmApp() {
         <button onClick={() => sendControl("rotateRight")} style={ctrlBtn}>↻</button>
       </div>
 
-      <DialogFloat app={app} visible={dialogVisible} onClose={() => setDialogVisible(false)} />
+      {/* 构建标记（排查「是否加载到最新前端代码」用；确认后可删） */}
+      <div style={{
+        position: "absolute", right: 8, bottom: 4, zIndex: 6, pointerEvents: "none",
+        fontSize: 10, letterSpacing: 0.3, color: "rgba(150,220,235,0.75)",
+        fontFamily: "ui-monospace, SFMono-Regular, monospace",
+      }}>
+        build {BUILD_TAG} · fs{document.fullscreenEnabled ? 1 : 0} · {displayMode}{isDomFullscreen ? " · full" : ""}{immersive ? " · imm" : ""}
+      </div>
+
+      <DialogFloat app={app} visible={dialogVisible} onClose={() => setDialogVisible(false)}
+        relations={relations} aiAnswer={aiAnswer}
+        pointNames={pointNameMap}
+        selectionContext={selectionContext}
+        onSymptomSelect={(symptom) => {
+          // 点症状 chip → 批量点亮该症状的全部穴位
+          const pts = relations?.symptoms?.[symptom]?.points ?? [];
+          if (pts.length) {
+            setHighlightedPoints(pts);
+            linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
+          }
+        }}
+        onAnswerPointClick={(code) => {
+          linkageRef.current?.dispatch({ type: "point_selected", code, source: "ai" });
+        }}
+      />
 
       <BookDrawer
-        visible={bookOpen} app={app} content={bookContent} classicId="zhenjiu_dajeng"
+        visible={bookOpen} app={app} content={bookContent} classicId={classicId} classicName={classicName}
         anchor={bookAnchor} highlightTerms={[]} pointNames={pointNames}
         meridianNames={MERIDIAN_DATA.map((m) => [m.id, m.name])}
+        annotation={bookAnnotation}
+        onRequestAnnotation={(text) => {
+          setBookAnnotation("正在请求 AI 注释...");
+          app?.updateModelContext({
+            content: [{ type: "text", text: `用户选中古籍文字，请求白话注释：\n「${text}」` }],
+          }).catch(() => setBookAnnotation("注释请求失败"));
+        }}
         onClose={() => setBookOpen(false)}
         onPointLink={(code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "book" })}
         onMeridianLink={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "book" })}

@@ -26,3 +26,9 @@ npm-debug.log*
 
 # TypeScript build info
 *.tsbuildinfo
+
+# Screenshots / debug captures at project root
+/*.png
+
+# Local agent workspace data
+.workbuddy/
