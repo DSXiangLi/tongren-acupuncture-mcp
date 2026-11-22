@@ -51,6 +51,9 @@ function TcmApp() {
   const [showPoints, setShowPoints] = useState(true);
   const [showMeridians, setShowMeridians] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(false);
+  // 视图状态（P0）：只显示朝向镜头一侧的穴位 / 聚焦经络时独显
+  const [facingOnly, setFacingOnly] = useState(true);
+  const [soloMeridian, setSoloMeridian] = useState(true);
   const [dialogVisible, setDialogVisible] = useState(false);
   const [symptomPanelOpen, setSymptomPanelOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
@@ -98,6 +101,8 @@ function TcmApp() {
   const sceneRef = useRef<T.Scene | null>(null);
   const cameraRef = useRef<T.PerspectiveCamera | null>(null);
   const rendererRef = useRef<T.WebGLRenderer | null>(null);
+  // 按需重绘入口：覆盖层改完 Three 对象后请求补画一帧（渲染是 dirty-flag）
+  const invalidateRef = useRef<(() => void) | null>(null);
 
   const [atlas, setAtlas] = useState<any>(null);
   const [bodyData, setBodyData] = useState<ArrayBuffer | null>(null);
@@ -428,6 +433,7 @@ function TcmApp() {
     scene: sceneRef.current!, camera: cameraRef.current!, renderer: rendererRef.current!,
     points, meridians: MERIDIAN_DATA, meridianSurfaceData: meridianSurface,
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
+    facingOnly, soloMeridian, invalidateRef,
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
   });
@@ -473,6 +479,7 @@ function TcmApp() {
         sceneRef={sceneRef} cameraRef={cameraRef} rendererRef={rendererRef}
         showSkeleton={showSkeleton}
         controlCmd={controlCmd}
+        invalidateRef={invalidateRef}
       />
 
       <CalloutLayer
@@ -535,6 +542,10 @@ function TcmApp() {
         showMeridians={showMeridians}
         onTogglePoints={() => setShowPoints(!showPoints)}
         onToggleMeridians={() => setShowMeridians(!showMeridians)}
+        soloMeridian={soloMeridian}
+        onToggleSolo={() => setSoloMeridian(!soloMeridian)}
+        facingOnly={facingOnly}
+        onToggleFacing={() => setFacingOnly(!facingOnly)}
       />}
 
       {/* 症状面板（一级入口，点「症状」按钮滑入） */}

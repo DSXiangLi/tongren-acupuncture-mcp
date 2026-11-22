@@ -1,14 +1,33 @@
 /**
- * callout-layer.tsx — 标注卡浮层容器
- * 只在有标注卡时才启动 rAF 跟随循环
+ * callout-layer.tsx — 标注卡浮层容器（停靠式）
+ *
+ * P0 改动：卡片不再贴在穴位旁，而是停靠到「锚点对侧」的屏幕边缘，
+ * 用一条引导线连回穴位。好处：
+ * - 被选中的穴位 100% 可见（卡片永远不会压在它上面）
+ * - 卡片位置稳定，旋转人体时不抖动
+ * - 只在该卡存在时才跑 rAF 跟随循环
  */
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { PointCallout, type PointCalloutData } from "./point-callout.tsx";
 
-/** 标注卡估算尺寸（用于视口贴边 clamp 与连接线定位） */
+/** 标注卡尺寸（必须与 point-callout.tsx 里的真实宽高一致） */
 function cardSize(mode: "compact" | "expanded"): { w: number; h: number } {
-  return mode === "expanded" ? { w: 340, h: 480 } : { w: 220, h: 150 };
+  return mode === "expanded" ? { w: 340, h: 480 } : { w: 220, h: 190 };
+}
+
+/** 停靠边距 */
+const DOCK_MARGIN = 12;
+
+interface Placed {
+  x: number;
+  y: number;
+  ax: number;
+  ay: number;
+  visible: boolean;
+  opacity: number;
+  /** -1 = 卡片在左，1 = 卡片在右 */
+  dock: -1 | 1;
 }
 
 export interface CalloutLayerProps {
@@ -31,9 +50,8 @@ export function CalloutLayer(props: CalloutLayerProps) {
   const { callouts, camera, canvasWidth, canvasHeight, pointNames } = props;
   const [, forceUpdate] = useState(0);
   const frameRef = useRef(0);
-  const positionsRef = useRef<Map<string, { x: number; y: number; ax: number; ay: number; visible: boolean; opacity: number }>>(new Map());
+  const positionsRef = useRef<Map<string, Placed>>(new Map());
 
-  // Only run rAF when there are callouts AND a camera
   useEffect(() => {
     if (!camera || callouts.length === 0) return;
     let active = true;
@@ -49,24 +67,21 @@ export function CalloutLayer(props: CalloutLayerProps) {
 
         const ax = (screenPos.x * 0.5 + 0.5) * canvasWidth;
         const ay = (-screenPos.y * 0.5 + 0.5) * canvasHeight;
-        const isRight = ax > canvasWidth * 0.5;
-        const isBottom = ay > canvasHeight * 0.5;
 
-        // 卡片始终放在锚点的"屏幕内侧"，并按卡片尺寸做视口贴边 clamp
+        // 停靠到锚点的对侧：锚点在右半边 → 卡片停左边，保证卡片不压住穴位
+        const dock: -1 | 1 = ax > canvasWidth * 0.55 ? -1 : 1;
         const { w: cardW, h: cardH } = cardSize(c.mode);
-        const gap = 24;
-        let x = isRight ? ax - cardW - gap : ax + gap;
-        let y = isBottom ? ay - cardH - gap : ay + gap;
-        x = Math.max(8, Math.min(canvasWidth - cardW - 8, x));
-        y = Math.max(8, Math.min(canvasHeight - cardH - 8, y));
+        const x = dock === -1 ? DOCK_MARGIN : canvasWidth - cardW - DOCK_MARGIN;
+        const y = Math.max(DOCK_MARGIN, Math.min(canvasHeight - cardH - DOCK_MARGIN, ay - cardH / 2));
 
-        const visible = screenPos.z < 1 && screenPos.x > -1.1 && screenPos.x < 1.1 && screenPos.y > -1.1 && screenPos.y < 1.1;
-        // 卡片始终高不透明度（背面 0.92、正面 1.0），确保文字清晰可读
-        const opacity = screenPos.z > 0.5 ? 0.92 : 1.0;
+        const visible = screenPos.z < 1
+          && screenPos.x > -1.2 && screenPos.x < 1.2
+          && screenPos.y > -1.2 && screenPos.y < 1.2;
 
         const prev = positionsRef.current.get(c.code);
-        if (!prev || prev.ax !== ax || prev.ay !== ay || prev.visible !== visible || prev.opacity !== opacity) {
-          positionsRef.current.set(c.code, { x, y, ax, ay, visible, opacity });
+        if (!prev || prev.ax !== ax || prev.ay !== ay || prev.x !== x || prev.y !== y
+          || prev.visible !== visible || prev.dock !== dock) {
+          positionsRef.current.set(c.code, { x, y, ax, ay, visible, opacity: 1, dock });
           changed = true;
         }
       }
@@ -77,11 +92,15 @@ export function CalloutLayer(props: CalloutLayerProps) {
     return () => { active = false; cancelAnimationFrame(frameRef.current); };
   }, [camera, callouts, canvasWidth, canvasHeight]);
 
-  // Merge computed positions into callout data
   const calloutsWithPos = callouts.map((c) => {
     const pos = positionsRef.current.get(c.code);
     if (pos) {
-      return { ...c, screenX: pos.x, screenY: pos.y, anchorX: pos.ax, anchorY: pos.ay, visible: pos.visible, opacity: pos.opacity };
+      return {
+        ...c,
+        screenX: pos.x, screenY: pos.y,
+        anchorX: pos.ax, anchorY: pos.ay,
+        visible: pos.visible, opacity: pos.opacity,
+      };
     }
     return c;
   });
@@ -92,14 +111,24 @@ export function CalloutLayer(props: CalloutLayerProps) {
     <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
       <svg style={{ position: "absolute", inset: 0, pointerEvents: "none", width: "100%", height: "100%" }}>
         {calloutsWithPos.filter((c) => c.visible).map((c) => {
-          const isRight = c.anchorX > canvasWidth * 0.5;
-          const { w: cardW } = cardSize(c.mode);
+          const placed = positionsRef.current.get(c.code);
+          const dock = placed?.dock ?? (c.anchorX > canvasWidth * 0.55 ? -1 : 1);
+          const { w: cardW, h: cardH } = cardSize(c.mode);
+
+          // 引导线起点：卡片朝向穴位那条边的中部（垂直夹在卡片高度内）
+          const sy = Math.max(c.screenY + 16, Math.min(c.screenY + cardH - 16, c.anchorY));
+          const sx = dock === -1 ? c.screenX + cardW : c.screenX;
+          const cx = (sx + c.anchorX) / 2;
+
           return (
-            <line key={c.code}
-              x1={c.screenX + (isRight ? cardW : 0)} y1={c.screenY + 20}
-              x2={c.anchorX} y2={c.anchorY}
-              stroke="rgba(184,134,11,0.3)" strokeWidth="1" strokeDasharray="4,3"
-            />
+            <g key={c.code}>
+              <path
+                d={`M ${sx} ${sy} Q ${cx} ${sy} ${c.anchorX} ${c.anchorY}`}
+                fill="none" stroke="rgba(184,134,11,0.45)" strokeWidth="1" strokeDasharray="4,3"
+              />
+              <circle cx={c.anchorX} cy={c.anchorY} r="3.5" fill="#b8860b" />
+              <circle cx={c.anchorX} cy={c.anchorY} r="7" fill="none" stroke="rgba(184,134,11,0.5)" strokeWidth="1" />
+            </g>
           );
         })}
       </svg>

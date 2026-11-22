@@ -26,6 +26,12 @@ export interface BodyViewer3DProps {
   showSkeleton: boolean;
   /** External control commands */
   controlCmd?: { action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus"; nonce: number; target?: [number, number, number] } | null;
+  /**
+   * 按需重绘入口：覆盖层（穴位可见性、经络动点流）改了 Three 对象后，
+   * 调用 invalidateRef.current?.() 让渲染循环补画一帧。
+   * 当前渲染是 dirty-flag，不主动置脏的话改动要等下一次拖拽才会显示。
+   */
+  invalidateRef?: React.MutableRefObject<(() => void) | null>;
 }
 
 const SYSTEM_COLORS: Record<string, number> = {
@@ -44,6 +50,7 @@ export default function BodyViewer3D({
   rendererRef,
   showSkeleton,
   controlCmd,
+  invalidateRef,
 }: BodyViewer3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -236,12 +243,14 @@ export default function BodyViewer3D({
     if (sceneRef) sceneRef.current = scene;
     if (cameraRef) cameraRef.current = camera;
     if (rendererRef) rendererRef.current = renderer;
+    if (invalidateRef) invalidateRef.current = () => { dirtyRef.current = true; };
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
       controls.dispose();
+      if (invalidateRef) invalidateRef.current = null;
       meshGroup.traverse((o) => {
         if (o instanceof T.Mesh) { o.geometry.dispose(); }
       });
@@ -283,6 +292,8 @@ export default function BodyViewer3D({
         if (!merged) continue;
         const mat = system === "skeletal" ? boneMaterial : skinMaterial;
         const mesh = new T.Mesh(merged, mat);
+        // 命名供覆盖层取用：射线拾取时作为遮挡物（否则能隔着身体点中背面穴位）
+        mesh.name = system === "skeletal" ? "body-bone" : "body-skin";
         mesh.frustumCulled = false;
         meshGroup.add(mesh);
         if (system === "skeletal") { boneMeshRef.current = mesh; }

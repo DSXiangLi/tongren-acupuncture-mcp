@@ -131,3 +131,4 @@ tcm-acupuncture-app/
 - tcm-3d 源码: `docs/source/tcm-3d/`
 - meridian-atlas 源码: `docs/source/meridian-atlas/`
 - 设计文档: `docs/design/00-总览.md` 到 `08-数据编译.md`
+- 全屏与排查: `docs/MCP-App全屏展示与排查指南.md`（displayMode 协议、四级降级、宿主权限链、排查四步）

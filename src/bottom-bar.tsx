@@ -18,6 +18,12 @@ export interface BottomBarProps {
   showMeridians: boolean;
   onTogglePoints: () => void;
   onToggleMeridians: () => void;
+  /** 聚焦经络时只显示这一条经 */
+  soloMeridian: boolean;
+  onToggleSolo: () => void;
+  /** 只显示朝向镜头一侧的穴位 */
+  facingOnly: boolean;
+  onToggleFacing: () => void;
 }
 
 const btn: React.CSSProperties = {
@@ -40,6 +46,18 @@ export function BottomBar(props: BottomBarProps) {
     }}>
       <button onClick={props.onTogglePoints} style={props.showPoints ? activeBtn : btn}>穴位</button>
       <button onClick={props.onToggleMeridians} style={props.showMeridians ? activeBtn : btn}>经络</button>
+      {props.selectedType === "meridian" && (
+        <button
+          onClick={props.onToggleSolo}
+          title={props.soloMeridian ? "当前只显示这条经络，点击恢复全部" : "只显示当前经络"}
+          style={props.soloMeridian ? activeBtn : btn}
+        >独显</button>
+      )}
+      <button
+        onClick={props.onToggleFacing}
+        title="只显示朝向镜头一侧的穴位，隐藏背面穴位"
+        style={props.facingOnly ? activeBtn : btn}
+      >朝前</button>
       <div style={{ width: 1, background: "rgba(255,255,255,0.1)", margin: "4px 2px" }} />
       <button onClick={props.onSymptoms} style={props.symptomsOpen ? activeBtn : btn}>症状</button>
       {props.selectedType === "point" && <button onClick={props.onDetail} style={btn}>详情</button>}
