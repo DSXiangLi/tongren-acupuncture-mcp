@@ -106,6 +106,9 @@ const cardText = (f: Frame): Promise<string> =>
 const isVisible = (f: Frame, code: string): Promise<boolean> =>
   f.evaluate((c) => (window as any).__tcm?.isVisible(c) ?? false, code).catch(() => false);
 
+const screenOf = (f: Frame, code: string): Promise<{ x: number; y: number } | null> =>
+  f.evaluate((c) => (window as any).__tcm?.screenOf(c) ?? null, code).catch(() => null);
+
 async function findAppFrame(page: Page, timeoutMs = 60000): Promise<Frame | null> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
@@ -346,8 +349,63 @@ async function main(): Promise<void> {
     await page.waitForTimeout(400);
     check("Esc 关闭抽屉", (await frame.locator("[data-nav-panel]").count()) === 0);
 
-    // ---------- 6. 古籍与问答 ----------
-    console.log("\n[6] 古籍抽屉 / AI 回答浮层");
+    // ---------- 6. 定位自测 ----------
+    console.log("\n[6] 定位自测");
+    await frame.locator("button", { hasText: "自测" }).first().click();
+    await page.waitForTimeout(1200); // 等相机复位 + 出题
+    const quiz = frame.locator("[data-quiz-target]");
+    check("点「自测」开始答题", (await quiz.count()) === 1);
+
+    const target = await quiz.first().getAttribute("data-quiz-target");
+    check("题目给出目标穴位", !!target, `target=${target}`);
+
+    const pos = target ? await screenOf(frame, target) : null;
+    check("目标穴位在屏幕上可定位", !!pos, pos ? `@${Math.round(pos.x)},${Math.round(pos.y)}` : "screenOf 返回 null");
+
+    if (pos) {
+      await page.mouse.click(pos.x, pos.y);
+      await page.waitForTimeout(600);
+      const t = await bodyText(frame);
+      check("点中目标穴 → 判定答对", t.includes("答对了"), t.split("\n").find((l) => l.includes("答")) ?? "");
+      check("答对计入成绩 1/1", /1\/1\s*正确/.test(t.replace(/\s+/g, " ")), "");
+      check("答题时不弹穴位卡（不泄题）", (await cardCount(frame)) === 0);
+    }
+
+    // 下一题后故意点错
+    await frame.locator("button", { hasText: "下一题" }).first().click();
+    await page.waitForTimeout(500);
+    const target2 = await frame.locator("[data-quiz-target]").getAttribute("data-quiz-target");
+    check("「下一题」换了新目标", !!target2 && target2 !== target, `${target} → ${target2}`);
+
+    // 点空白：自测里也要有反馈（不能像卡死）
+    await page.mouse.click(box.x + box.width - 30, box.y + box.height - 30);
+    await page.waitForTimeout(500);
+    let t2 = await bodyText(frame);
+    check("自测中点空白给出反馈", t2.includes("没点中"), t2.split("\n").find((l) => l.includes("没点中")) ?? "");
+
+    // 误点一个别的穴位：逐个候选试，直到命中一个真实存在的穴位
+    let wrongLine = "";
+    for (const code of ["ST36", "LI4", "GB20", "SP6", "CV4", "PC6", "LR3"]) {
+      if (code === target2) continue;
+      const p = await frame.evaluate((c) => {
+        if (!(window as any).__tcm.isVisible(c)) return null;
+        return (window as any).__tcm.screenOf(c);
+      }, code);
+      if (!p) continue;
+      await page.mouse.click(p.x, p.y);
+      await page.waitForTimeout(500);
+      const txt = await bodyText(frame);
+      const line = txt.split("\n").find((l) => l.includes("点到了")) ?? "";
+      if (line) { wrongLine = line; break; }
+    }
+    check("点错穴位 → 提示点到了哪个穴", /点到了.+（[A-Z]/.test(wrongLine), wrongLine || "没有出现提示");
+
+    await frame.locator("button", { hasText: "结束" }).first().click();
+    await page.waitForTimeout(400);
+    check("「结束」退出自测", (await frame.locator("[data-quiz-target]").count()) === 0);
+
+    // ---------- 7. 古籍与问答 ----------
+    console.log("\n[7] 古籍抽屉 / AI 回答浮层");
     await page.evaluate(() => (window as any).__host.callTool("open_book", { classic_id: "zhenjiu_dajeng" }));
     await page.waitForTimeout(1200);
     t = await bodyText(frame);

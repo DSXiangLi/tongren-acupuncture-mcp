@@ -22,6 +22,7 @@ import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
 import { BookDrawer } from "./book-drawer.tsx";
 import { SymptomPanel } from "./symptom-panel.tsx";
 import { NavPanel, type NavPoint } from "./nav-panel.tsx";
+import { QuizBar, type QuizState } from "./quiz-bar.tsx";
 import type { RelationsData } from "./relations.ts";
 
 // 构建标记：确认宿主加载的是否为最新前端代码（界面右下角小字显示）
@@ -58,6 +59,7 @@ function TcmApp() {
   const [dialogVisible, setDialogVisible] = useState(false);
   const [symptomPanelOpen, setSymptomPanelOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [quiz, setQuiz] = useState<QuizState | null>(null);
   const [bookOpen, setBookOpen] = useState(false);
   const [classicId, setClassicId] = useState("zhenjiu_dajeng");
   const [classicName, setClassicName] = useState("针灸大成");
@@ -133,12 +135,79 @@ function TcmApp() {
     return () => window.clearTimeout(t);
   }, [loadingProgress]);
 
+  // ---- 定位自测：出题与判分 ----
+  const QUIZ_POOL = useMemo(
+    () => ["LI4", "LI11", "ST36", "ST44", "SP6", "SP3", "HT7", "SI3", "BL40", "BL60", "KI1", "KI3",
+      "PC6", "PC7", "TE5", "GB20", "GB34", "LR3", "LR14", "GV20", "GV14", "CV4", "CV12", "CV17",
+      "LU7", "LU5", "BL23", "ST25", "SP9", "GB39"],
+    [],
+  );
+
+  const nextQuizTarget = useCallback((prevCode?: string) => {
+    // 只出「屏幕内、看得见、点得到」的穴：否则用户得先转模型/缩放才能作答
+    const pickable = new Set(pickableCodesRef.current?.() ?? []);
+    const visible = new Set(visibleCodesRef.current?.() ?? []);
+    const base = QUIZ_POOL.filter((c) => pointDetails.has(c) && c !== prevCode);
+    const inView = base.filter((c) => pickable.has(c));
+    const pool = inView.length > 0 ? inView
+      : base.filter((c) => visible.has(c)).length > 0 ? base.filter((c) => visible.has(c))
+      : base;
+    const pick = pool[Math.floor(Math.random() * pool.length)] ?? "LI4";
+    const d = pointDetails.get(pick);
+    setQuiz((old) => ({
+      targetCode: pick,
+      targetName: d?.name ?? pick,
+      asked: old?.asked ?? 0,
+      correct: old?.correct ?? 0,
+      last: null,
+    }));
+    // 出题时清掉一切高亮，避免「靠名字标签直接看答案」
+    setCallouts([]);
+    setHighlightedPoints([]);
+    setHighlightedMeridian(null);
+  }, [pointDetails, QUIZ_POOL]);
+
+  // code 为空串 = 点到空白处（quiz 里也要给反馈，否则像卡住了）
+  const answerQuiz = useCallback((code: string) => {
+    setQuiz((old) => {
+      if (!old) return old;
+      const d = pointDetails.get(code);
+      const target = pointDetails.get(old.targetCode);
+      const ok = code === old.targetCode;
+      let dist = 0;
+      if (!ok && d?.position && target?.position) {
+        const dx = d.position[0] - target.position[0];
+        const dy = d.position[1] - target.position[1];
+        const dz = d.position[2] - target.position[2];
+        dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      }
+      const firstAnswer = old.last === null;
+      return {
+        ...old,
+        asked: old.asked + (firstAnswer ? 1 : 0),
+        correct: old.correct + (firstAnswer && ok ? 1 : 0),
+        last: { code, name: d?.name ?? (code ? code : "空白处"), ok, dist },
+      };
+    });
+  }, [pointDetails]);
+
+  // 供稳定回调读取最新 quiz / 判分函数
+  const visibleCodesRef = useRef<(() => string[]) | null>(null);
+  const pickableCodesRef = useRef<(() => string[]) | null>(null);
+  const quizRef = useRef<QuizState | null>(null);
+  quizRef.current = quiz;
+  const answerQuizRef = useRef(answerQuiz);
+  answerQuizRef.current = answerQuiz;
+
   // 稳定引用，避免教学覆盖层在每次渲染时被销毁重建
   const onPointClick = useCallback((code: string) => {
+    // 自测中点击 = 作答，不弹卡片（否则卡片上有穴名，等于给答案）
+    if (quizRef.current) { answerQuizRef.current(code); return; }
     linkageRef.current?.dispatch({ type: "point_selected", code, source: "3d" });
   }, []);
 
   const onEmptyClick = useCallback(() => {
+    if (quizRef.current) { answerQuizRef.current(""); return; }
     setCallouts([]);
     setHighlightedPoints([]);
     setHighlightedMeridian(null);
@@ -480,7 +549,7 @@ function TcmApp() {
   }, [bookOpen, app, classicId]);
 
   // Teaching overlay
-  useTeachingOverlay({
+  const overlayApi = useTeachingOverlay({
     scene: sceneRef.current!, camera: cameraRef.current!, renderer: rendererRef.current!,
     points, meridians: MERIDIAN_DATA, meridianSurfaceData: meridianSurface,
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
@@ -489,6 +558,8 @@ function TcmApp() {
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
   });
+  visibleCodesRef.current = overlayApi.getVisibleCodes;
+  pickableCodesRef.current = overlayApi.getPickableCodes;
 
   if (error) return <div style={{ padding: 20, color: "#ff6b6b" }}>错误: {error.message}</div>;
   if (!app) return <div style={{ color: "#65d9eb", padding: 20 }}>Connecting...</div>;
@@ -581,6 +652,8 @@ function TcmApp() {
         </div>
       )}
 
+      {quiz && <QuizBar quiz={quiz} onNext={() => nextQuizTarget(quiz.targetCode)} onExit={() => setQuiz(null)} />}
+
       {/* 批量点亮提示 toast */}
       {toast && (
         <div style={{
@@ -600,7 +673,13 @@ function TcmApp() {
         meridianFocused={!!highlightedMeridian}
         onDetail={() => callouts[0] && callbacks.setCalloutMode(callouts[0].code, "expanded")}
         onTrace={() => highlightedMeridian && linkageRef.current?.dispatch({ type: "meridian_selected", id: highlightedMeridian, source: "card" })}
-        onQuiz={() => {}}
+        onQuiz={() => {
+          if (quiz) { setQuiz(null); return; }
+          // 先复位到整体正视，再出题：否则相机还贴着上一个穴位，题目可能落在屏幕外
+          sendControl("reset");
+          window.setTimeout(() => nextQuizTarget(), 420);
+        }}
+        quizActive={!!quiz}
         onLibrary={() => linkageRef.current?.dispatch({ type: "book_requested" })}
         onAsk={() => setDialogVisible(true)}
         onSymptoms={() => { setSymptomPanelOpen(!symptomPanelOpen); setNavOpen(false); }}

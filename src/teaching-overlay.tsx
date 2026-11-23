@@ -435,6 +435,22 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         }
         return false;
       },
+      /** 某穴（取第一个可见实例）在屏幕上的像素坐标，供测试点击用；不可见返回 null */
+      screenOf: (code: string) => {
+        const vis = visRef.current;
+        const list = infoRef.current;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].code !== code || !vis[i]) continue;
+          const v = list[i].pos.clone().project(camera);
+          const rect = renderer.domElement.getBoundingClientRect();
+          return {
+            x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+            y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+            z: v.z,
+          };
+        }
+        return null;
+      },
     };
 
     // ---- 射线拾取（皮肤/骨骼参与遮挡）+ hover ----
@@ -698,5 +714,36 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     invalidate();
   }, [highlightedMeridian, showMeridians, meridians, points, meridianSurfaceData]);
 
-  return { rootRef, instRef };
+  /** 当前视角下可见（且可点）的穴位 code 列表 —— 自测出题只从这里选，避免出到背面点不到的穴 */
+  const getVisibleCodes = (): string[] => {
+    const vis = visRef.current;
+    const list = infoRef.current;
+    const out: string[] = [];
+    for (let i = 0; i < list.length; i++) if (vis[i]) out.push(list[i].code);
+    return out;
+  };
+
+  /**
+   * 当前「可见且在屏幕安全区内」的穴位 code。
+   * 自测出题用：避开顶栏/底栏遮挡区和屏幕外，保证用户真的点得到。
+   */
+  const getPickableCodes = (): string[] => {
+    const vis = visRef.current;
+    const list = infoRef.current;
+    const rect = renderer.domElement.getBoundingClientRect();
+    const v = new T.Vector3();
+    const out: string[] = [];
+    for (let i = 0; i < list.length; i++) {
+      if (!vis[i]) continue;
+      v.copy(list[i].pos).project(camera);
+      if (v.z >= 1) continue;
+      const x = (v.x * 0.5 + 0.5) * rect.width;
+      const y = (-v.y * 0.5 + 0.5) * rect.height;
+      if (x < 28 || x > rect.width - 28 || y < 74 || y > rect.height - 110) continue;
+      out.push(list[i].code);
+    }
+    return out;
+  };
+
+  return { rootRef, instRef, getVisibleCodes, getPickableCodes };
 }

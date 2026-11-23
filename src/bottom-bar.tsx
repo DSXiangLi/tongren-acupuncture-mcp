@@ -12,6 +12,8 @@ export interface BottomBarProps {
   onDetail: () => void;
   onTrace: () => void;
   onQuiz: () => void;
+  /** 自测进行中（按钮高亮） */
+  quizActive?: boolean;
   onLibrary: () => void;
   onAsk: () => void;
   onSymptoms: () => void;
@@ -72,6 +74,7 @@ export function BottomBar(props: BottomBarProps) {
       <button onClick={props.onSymptoms} style={props.symptomsOpen ? activeBtn : btn}>症状</button>
       {props.selectedType === "point" && <button onClick={props.onDetail} style={btn}>详情</button>}
       {props.selectedType === "meridian" && <button onClick={props.onTrace} style={btn}>循行</button>}
+      <button onClick={props.onQuiz} style={props.quizActive ? activeBtn : btn} title="给穴名，在 3D 上点出位置">自测</button>
       <button onClick={props.onLibrary} style={btn}>典籍</button>
       <button onClick={props.onAsk} style={{ ...btn, background: "rgba(101,217,235,0.15)", color: "#65d9eb" }}>提问</button>
     </div>
