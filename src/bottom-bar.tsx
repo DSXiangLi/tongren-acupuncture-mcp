@@ -25,9 +25,6 @@ export interface BottomBarProps {
   /** 聚焦经络时只显示这一条经 */
   soloMeridian: boolean;
   onToggleSolo: () => void;
-  /** 只显示朝向镜头一侧的穴位 */
-  facingOnly: boolean;
-  onToggleFacing: () => void;
   /** 区域过滤入口 */
   regionActive: boolean;
   onToggleRegion: () => void;
@@ -60,11 +57,6 @@ export function BottomBar(props: BottomBarProps) {
           style={props.soloMeridian ? activeBtn : btn}
         >独显</button>
       )}
-      <button
-        onClick={props.onToggleFacing}
-        title="只显示朝向镜头一侧的穴位，隐藏背面穴位"
-        style={props.facingOnly ? activeBtn : btn}
-      >朝前</button>
       <button
         onClick={props.onToggleRegion}
         title="只看某个身体部位"

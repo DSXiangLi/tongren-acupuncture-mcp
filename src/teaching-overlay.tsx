@@ -36,8 +36,6 @@ export interface TeachingOverlayProps {
   highlightedMeridian: string | null;
   showPoints: boolean;
   showMeridians: boolean;
-  /** 只显示朝向相机一侧的穴位（默认 true） */
-  facingOnly?: boolean;
   /** 聚焦某经时独显，其余经络与穴位淡出/隐藏（默认 true） */
   soloMeridian?: boolean;
   /** 区域过滤：仅显示集合内的穴位；null = 不过滤 */
@@ -61,6 +59,11 @@ function roundRectPath(c: CanvasRenderingContext2D, x: number, y: number, w: num
   c.quadraticCurveTo(x, y, x + r, y);
   c.closePath();
 }
+
+/** 标签门控：法线与视线夹角要比标记更严（标记可靠深度测试兜底，标签是浮起来的） */
+const LABEL_MIN_DOT = 0.15;
+/** 模型大致中心，用于判断相机远近（标签缩放、后续可能的剔除策略） */
+const BODY_CENTER = new T.Vector3(0, 0.95, 0);
 
 const LABEL_FONT = `56px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
 
@@ -162,7 +165,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   const {
     scene, camera, renderer, points, meridians,
     meridianSurfaceData, highlightedPoints, highlightedMeridian,
-    showPoints, showMeridians, facingOnly = true, soloMeridian = true,
+    showPoints, showMeridians, soloMeridian = true,
     scopeCodes = null, invalidateRef, onPointClick, onEmptyClick,
   } = props;
 
@@ -172,6 +175,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   const visRef = useRef<Uint8Array>(new Uint8Array(0));
   const hoveredRef = useRef<number>(-1);
   const labelGroupRef = useRef<T.Group | null>(null);
+  const labelMapRef = useRef<Map<string, T.Sprite>>(new Map());
   const meridianRootRef = useRef<T.Group | null>(null);
   const curveMapRef = useRef<Map<string, T.CatmullRomCurve3[]>>(new Map());
   const applyRef = useRef<(() => void) | null>(null);
@@ -184,11 +188,11 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
 
   const stateRef = useRef({
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    facingOnly, soloMeridian, scopeCodes,
+    soloMeridian, scopeCodes,
   });
   stateRef.current = {
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    facingOnly, soloMeridian, scopeCodes,
+    soloMeridian, scopeCodes,
   };
 
   const invalidate = () => invalidateRef?.current?.();
@@ -320,6 +324,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       const vis = visRef.current;
       const highlighted = new Set(s.highlightedPoints);
       const hovered = hoveredRef.current;
+      const dotArr = new Float32Array(info.length);
 
       for (let i = 0; i < info.length; i++) {
         const m = info[i];
@@ -328,14 +333,18 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         const hiddenBySolo = !!s.highlightedMeridian && s.soloMeridian && !isFocusedMeridian;
         const hiddenByScope = !!s.scopeCodes && !s.scopeCodes.has(m.code);
 
+        // 法线 · 视线：标记用宽松阈值，标签用更严的阈值
+        tmpCam.copy(camera.position).sub(m.pos).normalize();
+        const dot = m.normal.dot(tmpCam);
+        dotArr[i] = dot;
+
         let facing = true;
-        // 朝向剔除只在「未聚焦经络」时生效（聚焦要看整条经的走向）
-        if (s.facingOnly && !s.highlightedMeridian) {
-          tmpCam.copy(camera.position).sub(m.pos).normalize();
-          // 阈值取 -0.35 而不是 0.12：法线朝上的穴位（百会 GV20 等头顶穴）
-          // 在水平机位下法线·视线约 -0.3，严格按 0.12 会被误判成背面而消失。
-          // 真正被身体挡住的点由深度测试兜底，这里只负责剪掉明显背面的噪点。
-          facing = m.normal.dot(tmpCam) > -0.35;
+        // 朝向剔除恒开（不再提供手动开关）：默认就是「人体哪面朝相机，就显示哪面的穴位」。
+        // 聚焦经络时不剔除——要看整条经的走向。
+        if (!s.highlightedMeridian) {
+          // -0.35 而不是 0.12：头顶穴（GV20）法线朝上，水平机位点积约 -0.25，
+          // 严格按 0.12 会被误判成背面而消失。真正被挡住的点由深度测试兜底。
+          facing = dot > -0.35;
         }
 
         const shown = s.showPoints && !hiddenBySolo && !hiddenByScope && (facing || isSelected);
@@ -353,25 +362,51 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       inst.instanceMatrix.needsUpdate = true;
       if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
 
-      // 选中穴位的名字标签：只在成员变化时重建
-      const wanted = new Set<string>();
-      for (let i = 0; i < info.length; i++) {
-        if (vis[i] && highlighted.has(info[i].code)) wanted.add(info[i].code);
-      }
-      const sig = Array.from(wanted).sort().join(",");
-      if (sig !== labelSigRef.current) {
-        labelSigRef.current = sig;
-        disposeSpriteGroup(labelGroup);
-        if (s.showPoints) {
-          for (let i = 0; i < info.length; i++) {
-            const m = info[i];
-            if (!vis[i] || !wanted.has(m.code)) continue;
-            const sprite = makeLabelSprite(m.name);
-            sprite.position.copy(m.pos);
-            sprite.position.y += 0.07;
-            labelGroup.add(sprite);
-          }
+      // 选中穴位的名字标签
+      // 1) 一个穴只养一个 sprite：位置指到「当前可见实例里最正对相机」的那一个，
+      //    否则双侧穴转 180° 后标签会留在旧的正面坐标（这正是「背面穿透」的来源）
+      // 2) 沿法线外移而不是世界 +Y：胸口/肩部法线接近水平，竖直偏移等于贴着皮肤，
+      //    会被自己的三角面切掉（用户报的「标签被人体遮挡」）
+      // 3) 门控比标记更严（LABEL_MIN_DOT）：标记可以靠深度测试兜底，标签是浮起来的
+      const labels = labelMapRef.current;
+      const bestIdx = new Map<string, number>();
+      if (s.showPoints) {
+        for (let i = 0; i < info.length; i++) {
+          const code = info[i].code;
+          if (!highlighted.has(code) || !vis[i]) continue;
+          // 被选中的穴强制出标签（背面会被深度测试挡住，不会穿透）；其余要求正对相机
+          if (dotArr[i] <= LABEL_MIN_DOT && !highlighted.has(code)) continue;
+          const cur = bestIdx.get(code);
+          if (cur === undefined || dotArr[i] > dotArr[cur]) bestIdx.set(code, i);
         }
+      }
+
+      for (const [code, sprite] of Array.from(labels)) {
+        if (!bestIdx.has(code)) {
+          labelGroup.remove(sprite);
+          (sprite.material as T.SpriteMaterial).map?.dispose();
+          (sprite.material as T.SpriteMaterial).dispose();
+          labels.delete(code);
+        }
+      }
+
+      const camDist = camera.position.distanceTo(BODY_CENTER);
+      const k = Math.min(1, Math.max(0.55, camDist / 2.2)); // focus 拉近时别让标签糊满屏
+
+      for (const [code, idx] of bestIdx) {
+        const m = info[idx];
+        let sprite = labels.get(code);
+        if (!sprite) {
+          sprite = makeLabelSprite(m.name);
+          const base = sprite.scale.clone();
+          sprite.userData.base = base;
+          labelGroup.add(sprite);
+          labels.set(code, sprite);
+        }
+        const base = (sprite.userData.base as T.Vector3 | undefined) ?? new T.Vector3(0.09, 0.09, 1);
+        sprite.position.copy(m.pos).addScaledVector(m.normal, 0.025);
+        sprite.scale.set(base.x * k, base.y * k, 1);
+        sprite.visible = true;
       }
     };
 
@@ -421,7 +456,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           particles: flowEntriesRef.current.reduce((n, e) => n + e.count, 0),
           showPoints: s.showPoints,
           showMeridians: s.showMeridians,
-          facingOnly: s.facingOnly,
           soloMeridian: s.soloMeridian,
           camera: camera.position.toArray().map((n) => +n.toFixed(2)),
         };
@@ -435,6 +469,10 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         }
         return false;
       },
+      /** 当前可见的穴位名标签（code 列表），用于断言「双侧穴不会建两个标签」 */
+      labels: () => Array.from(labelMapRef.current.entries())
+        .filter(([, sp]) => sp.visible)
+        .map(([code]) => code),
       /** 某穴（取第一个可见实例）在屏幕上的像素坐标，供测试点击用；不可见返回 null */
       screenOf: (code: string) => {
         const vis = visRef.current;
@@ -468,13 +506,22 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       raycaster.setFromCamera(pointer, camera);
     };
 
-    /** 命中最近的「可见」实例；被藏在身体后面的点不算命中 */
+    /**
+     * 命中最近的「可见」实例；先撞到皮肤就算没命中。
+     * hover 与 click 必须用同一套判据，否则会出现「光标变手型、点下去却是空白」。
+     */
     const pickInstance = (): number => {
-      const hits = raycaster.intersectObject(inst, false);
+      const candidates: T.Object3D[] = [inst];
+      const skin = scene.getObjectByName("body-skin");
+      const bone = scene.getObjectByName("body-bone");
+      if (skin) candidates.push(skin);
+      if (bone) candidates.push(bone);
+
+      const hits = raycaster.intersectObjects(candidates, false);
       for (const h of hits) {
-        const id = h.instanceId;
-        if (id == null) continue;
-        if (visRef.current[id]) return id;
+        if (h.object !== inst) return -1; // 先撞到身体 → 视为没命中
+        const id = h.instanceId ?? -1;
+        if (id >= 0 && visRef.current[id]) return id;
       }
       return -1;
     };
@@ -515,7 +562,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
 
     const onPointerMove = (e: PointerEvent) => {
       const now = performance.now();
-      if (now - lastHoverCheck < 45) return;
+      if (now - lastHoverCheck < 100) return;
       lastHoverCheck = now;
 
       setPointerFromEvent(e);
@@ -537,8 +584,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         paintLabel(cx, m.name, w, h);
         hoverLabel.tex.needsUpdate = true;
         hoverLabel.sprite.scale.set(0.09 * (w / h), 0.09, 1);
-        hoverLabel.sprite.position.copy(m.pos);
-        hoverLabel.sprite.position.y += 0.075;
+        hoverLabel.sprite.position.copy(m.pos).addScaledVector(m.normal, 0.03);
         hoverLabel.sprite.visible = true;
       } else {
         hoverLabel.sprite.visible = false;
@@ -618,7 +664,12 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         l.geometry.dispose();
         (l.material as T.Material).dispose();
       });
-      disposeSpriteGroup(labelGroup);
+      for (const sprite of labelMapRef.current.values()) {
+        (sprite.material as T.SpriteMaterial).map?.dispose();
+        (sprite.material as T.SpriteMaterial).dispose();
+      }
+      labelMapRef.current.clear();
+      labelGroup.clear();
       hoverLabel.tex.dispose();
       (hoverLabel.sprite.material as T.SpriteMaterial).dispose();
 
@@ -641,7 +692,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     applyRef.current?.();
     applyLinesRef.current?.();
     invalidate();
-  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, facingOnly, soloMeridian, scopeCodes, meridians, points, meridianSurfaceData]);
+  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, soloMeridian, scopeCodes, meridians, points, meridianSurfaceData]);
 
   // ---- 经络动点流：聚焦的经 → 建/销毁 ----
   useEffect(() => {

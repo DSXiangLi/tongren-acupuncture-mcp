@@ -53,8 +53,7 @@ function TcmApp() {
   const [showPoints, setShowPoints] = useState(true);
   const [showMeridians, setShowMeridians] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(false);
-  // 视图状态（P0）：只显示朝向镜头一侧的穴位 / 聚焦经络时独显
-  const [facingOnly, setFacingOnly] = useState(true);
+  // 视图状态：聚焦经络时独显（朝向剔除已改为恒开，不再需要开关）
   const [soloMeridian, setSoloMeridian] = useState(true);
   const [dialogVisible, setDialogVisible] = useState(false);
   const [symptomPanelOpen, setSymptomPanelOpen] = useState(false);
@@ -84,6 +83,10 @@ function TcmApp() {
   const [regionRailOpen, setRegionRailOpen] = useState(false);
   const [regions, setRegions] = useState<{ regions: Array<{ id: string; name: string; count: number }>; byPoint: Record<string, string> } | null>(null);
   const [hintVisible, setHintVisible] = useState(true);
+  // WebGL 上下文丢失（宿主切走时 GPU 可能被回收）——丢失时给遮罩，恢复后自动重绘
+  const [gpuLost, setGpuLost] = useState(false);
+  const [gpuStuck, setGpuStuck] = useState(false);
+  const [reloadNonce, setReloadNonce] = useState(0);
 
   const pointNameMap = useMemo(() => new Map(pointNames), [pointNames]);
 
@@ -127,6 +130,13 @@ function TcmApp() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [navOpen, symptomPanelOpen, bookOpen, dialogVisible]);
+
+  // GPU 上下文丢失已久仍未恢复 → 给用户一个明确出口，别让他对着空白发呆
+  useEffect(() => {
+    if (!gpuLost) { setGpuStuck(false); return; }
+    const t = window.setTimeout(() => setGpuStuck(true), 6000);
+    return () => window.clearTimeout(t);
+  }, [gpuLost]);
 
   // 首屏引导提示：8 秒后自动淡出
   useEffect(() => {
@@ -534,7 +544,7 @@ function TcmApp() {
     })();
 
     return () => { cancelled = true; };
-  }, [app]);
+  }, [app, reloadNonce]);
 
   // Load book content via resource（免授权）
   useEffect(() => {
@@ -553,7 +563,7 @@ function TcmApp() {
     scene: sceneRef.current!, camera: cameraRef.current!, renderer: rendererRef.current!,
     points, meridians: MERIDIAN_DATA, meridianSurfaceData: meridianSurface,
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    facingOnly, soloMeridian, invalidateRef,
+    soloMeridian, invalidateRef,
     scopeCodes,
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
@@ -603,6 +613,7 @@ function TcmApp() {
         showSkeleton={showSkeleton}
         controlCmd={controlCmd}
         invalidateRef={invalidateRef}
+        onContextChange={setGpuLost}
       />
 
       <CalloutLayer
@@ -611,6 +622,8 @@ function TcmApp() {
         canvasWidth={viewport.width}
         canvasHeight={viewport.height}
         leftInset={navOpen ? 272 : symptomPanelOpen ? 280 : 0}
+        topInset={quiz ? 96 : 50}
+        bottomInset={immersive ? 16 : 56}
         pointNames={pointNameMap}
         onDetail={(code) => callbacks.setCalloutMode(code, "expanded")}
         onClose={(code) => callbacks.closeCallout(code)}
@@ -647,8 +660,46 @@ function TcmApp() {
         </div>
       )}
       {loadingProgress < 0 && (
-        <div style={{ position: "absolute", top: 52, left: 10, padding: "8px 16px", background: "rgba(120,30,30,0.85)", color: "#ff8a8a", borderRadius: 4, fontSize: 13, maxWidth: "80%" }}>
+        <div style={{ position: "absolute", top: 52, left: 10, padding: "8px 16px", background: "rgba(120,30,30,0.85)", color: "#ff8a8a", borderRadius: 4, fontSize: 13, maxWidth: "80%", zIndex: 9 }}>
           数据加载失败：{loadError || "未知错误"}
+          <button
+            onClick={() => {
+              setLoadError(null);
+              setLoadingProgress(0);
+              setReloadNonce((n) => n + 1);
+            }}
+            style={{
+              marginLeft: 10, padding: "2px 10px", borderRadius: 4, cursor: "pointer",
+              border: "1px solid rgba(255,138,138,0.5)", background: "transparent",
+              color: "#ffb3b3", fontSize: 12, fontFamily: "system-ui",
+            }}
+          >重试</button>
+        </div>
+      )}
+
+      {/* GPU 上下文丢失遮罩：three 会自动恢复，但 dirty-flag 渲染需要补画才出画面 */}
+      {gpuLost && (
+        <div style={{
+          position: "absolute", inset: 0, zIndex: 25, display: "flex",
+          alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12,
+          background: "rgba(12,12,24,0.72)", backdropFilter: "blur(2px)",
+        }} data-gpu-lost="1">
+          <div style={{ color: "#9fe8f5", fontSize: 14 }}>渲染上下文中断，正在恢复…</div>
+          {gpuStuck && (
+            <>
+              <div style={{ color: "#8a93a8", fontSize: 12 }}>
+                如果画面仍未恢复，请重新加载（已选中/已点亮的穴位会重置）
+              </div>
+              <button
+                onClick={() => window.location.reload()}
+                style={{
+                  padding: "6px 16px", borderRadius: 6, cursor: "pointer", fontSize: 13,
+                  border: "1px solid rgba(101,217,235,0.5)", background: "rgba(101,217,235,0.15)",
+                  color: "#65d9eb", fontFamily: "system-ui",
+                }}
+              >重新加载</button>
+            </>
+          )}
         </div>
       )}
 
@@ -690,8 +741,6 @@ function TcmApp() {
         onToggleMeridians={() => setShowMeridians(!showMeridians)}
         soloMeridian={soloMeridian}
         onToggleSolo={() => setSoloMeridian(!soloMeridian)}
-        facingOnly={facingOnly}
-        onToggleFacing={() => setFacingOnly(!facingOnly)}
         regionActive={regionRailOpen || !!scopeRegion}
         onToggleRegion={() => setRegionRailOpen(!regionRailOpen)}
       />}
@@ -726,35 +775,35 @@ function TcmApp() {
         onPointClick={(code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "ai" })}
       />
 
-      {/* 右上角：骨骼切换 + 全屏切换 */}
-      <div style={{ position: "absolute", top: 10, right: 10, display: "flex", gap: 8, zIndex: 5 }}>
-        <button
-          onClick={() => setShowSkeleton(!showSkeleton)}
-          style={{
-            padding: "6px 14px", border: "1px solid rgba(101,217,235,0.3)",
-            borderRadius: 6, background: showSkeleton ? "rgba(101,217,235,0.2)" : "rgba(30,30,46,0.9)",
-            color: showSkeleton ? "#65d9eb" : "#aaa", cursor: "pointer", fontSize: 13,
-            backdropFilter: "blur(8px)",
-          }}
-        >
-          {showSkeleton ? "🦴 骨骼模式" : "皮肤模式"}
-        </button>
-        <button
-          onClick={toggleDisplayMode}
-          style={{
-            padding: "6px 14px", border: "1px solid rgba(101,217,235,0.3)",
-            borderRadius: 6, background: "rgba(30,30,46,0.9)",
-            color: "#65d9eb", cursor: "pointer", fontSize: 13,
-            backdropFilter: "blur(8px)",
-          }}
-        >
-          {isDomFullscreen || immersive || displayMode === "fullscreen" ? "⤢ 退出全屏" : "⤢ 全屏"}
-        </button>
-      </div>
+      {/* 右上角视图区：皮肤/全屏 ｜ 四机位（同属「整体视图」语义，合并成一行）
+          自测进行时让位给顶部答题条，避免互相压盖 */}
+      {!quiz && (
+        <div style={{
+          position: "absolute", top: 8, right: 8, zIndex: 8,
+          display: "flex", alignItems: "center", gap: 4, padding: 4,
+          background: "rgba(20,20,36,0.82)", borderRadius: 8,
+          border: "1px solid rgba(101,217,235,0.14)", backdropFilter: "blur(10px)",
+        }}>
+          <button
+            onClick={() => setShowSkeleton(!showSkeleton)}
+            title={showSkeleton ? "切回皮肤" : "切到骨骼（皮肤半透明）"}
+            style={viewBtn(showSkeleton)}
+          >{showSkeleton ? "骨骼" : "皮肤"}</button>
+          <button onClick={toggleDisplayMode} title="全屏 / 退出全屏" style={viewBtn(false)}>
+            {isDomFullscreen || immersive || displayMode === "fullscreen" ? "退全屏" : "全屏"}
+          </button>
+          <div style={{ width: 1, alignSelf: "stretch", background: "rgba(255,255,255,0.12)", margin: "2px 2px" }} />
+          {([["正", "front"], ["背", "back"], ["左", "left"], ["右", "right"]] as const).map(([label, v]) => (
+            <button key={v} onClick={() => sendControl("view", undefined, v)} title={`转到${label}面`} style={presetBtn}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* 左下角视角控制按钮 */}
       <div style={{
-        position: "absolute", bottom: immersive ? 16 : 60, left: 12,
+        position: "absolute", bottom: immersive ? 16 : 60, left: navOpen ? 284 : 12,
         display: "flex", flexDirection: "column", gap: 4,
         background: "rgba(20,20,36,0.8)", borderRadius: 8, padding: 6,
         backdropFilter: "blur(12px)",
@@ -765,20 +814,6 @@ function TcmApp() {
         <div style={{ height: 1, background: "rgba(255,255,255,0.1)", margin: "2px 0" }} />
         <button onClick={() => sendControl("rotateLeft")} style={ctrlBtn}>↺</button>
         <button onClick={() => sendControl("rotateRight")} style={ctrlBtn}>↻</button>
-      </div>
-
-      {/* 四机位：正 / 背 / 左 / 右 */}
-      <div style={{
-        position: "absolute", bottom: immersive ? 16 : 60, left: 56,
-        display: "flex", gap: 2,
-        background: "rgba(20,20,36,0.8)", borderRadius: 8, padding: 4,
-        backdropFilter: "blur(12px)",
-      }}>
-        {([["正", "front"], ["背", "back"], ["左", "left"], ["右", "right"]] as const).map(([label, v]) => (
-          <button key={v} onClick={() => sendControl("view", undefined, v)} title={`转到${label}面`} style={presetBtn}>
-            {label}
-          </button>
-        ))}
       </div>
 
       {/* 区域过滤 chip 条 */}
@@ -872,6 +907,13 @@ const ctrlBtn: React.CSSProperties = {
   cursor: "pointer", fontSize: 16, display: "flex",
   alignItems: "center", justifyContent: "center", fontFamily: "system-ui",
 };
+
+const viewBtn = (active: boolean): React.CSSProperties => ({
+  padding: "4px 10px", border: "1px solid rgba(101,217,235,0.25)", borderRadius: 5,
+  background: active ? "rgba(101,217,235,0.2)" : "rgba(30,30,46,0.9)",
+  color: active ? "#65d9eb" : "#9aa4b6", cursor: "pointer", fontSize: 12,
+  fontFamily: "system-ui", backdropFilter: "blur(8px)",
+});
 
 const presetBtn: React.CSSProperties = {
   width: 30, height: 30, border: "1px solid rgba(101,217,235,0.15)",

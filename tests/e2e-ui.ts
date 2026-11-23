@@ -85,7 +85,6 @@ interface TcmSnapshot {
   particles: number;
   showPoints: boolean;
   showMeridians: boolean;
-  facingOnly: boolean;
   soloMeridian: boolean;
   camera: number[];
 }
@@ -250,16 +249,16 @@ async function main(): Promise<void> {
     await page.waitForTimeout(400);
 
     // ---------- 4. 视图开关 ----------
-    console.log("\n[4] 视图开关：朝前 / 区域 / 机位");
+    console.log("\n[4] 视图：自动剔除 / 区域 / 机位");
     const before = (await snap(frame))!;
     const all_before = before;
 
-    await frame.locator("button", { hasText: "朝前" }).first().click();
-    await page.waitForTimeout(500);
-    const facingOff = (await snap(frame))!;
-    check("关掉「朝前」后可见数增加", facingOff.visible > before.visible, `${before.visible} → ${facingOff.visible}`);
-    await frame.locator("button", { hasText: "朝前" }).first().click();
-    await page.waitForTimeout(500);
+    // 「朝前」开关已移除：默认就是哪面朝相机显示哪面
+    check("底部栏不再有「朝前」开关", (await frame.locator("button", { hasText: "朝前" }).count()) === 0);
+    check("视图组在右上角", await (async () => {
+      const b = await frame.locator("button", { hasText: "正" }).first().boundingBox();
+      return !!b && b.x > 1280 * 0.6 && b.y < 70;
+    })());
 
     // query_point 会把相机飞到穴位旁，做区域断言前先复位到正视全景
     await frame.locator("button", { hasText: "⟲" }).first().click();
@@ -294,6 +293,16 @@ async function main(): Promise<void> {
     await page.waitForTimeout(700);
     const front = (await snap(frame))!;
     check("「正」机位回到正面", front.camera[2] > 0, `camera=${front.camera.join(",")}`);
+
+    // 自动剔除用「严格朝前的穴」验证：膻中（CV17，法线朝 +Z）正面可见、背面必须消失
+    const cv17Front = await isVisible(frame, "CV17");
+    await frame.locator("button", { hasText: "背" }).first().click();
+    await page.waitForTimeout(800);
+    const cv17Back = await isVisible(frame, "CV17");
+    check("正面时胸前穴可见、转到背面自动消失", cv17Front && !cv17Back, `front=${cv17Front} back=${cv17Back}`);
+    check("背面时背部穴可见", await isVisible(frame, "BL23"), "");
+    await frame.locator("button", { hasText: "正" }).first().click();
+    await page.waitForTimeout(600);
 
     // ---------- 5. 搜索与经脉导航 ----------
     console.log("\n[5] 搜索 / 经脉导航");
@@ -404,8 +413,62 @@ async function main(): Promise<void> {
     await page.waitForTimeout(400);
     check("「结束」退出自测", (await frame.locator("[data-quiz-target]").count()) === 0);
 
-    // ---------- 7. 古籍与问答 ----------
-    console.log("\n[7] 古籍抽屉 / AI 回答浮层");
+    // ---------- 7. 渲染上下文丢失与恢复 ----------
+    console.log("\n[7] WebGL 上下文丢失 / 恢复");
+    // 自校准基线：同视口同机位截画布区域，避免用绝对字节阈值（headless 走 SwiftShader，字节数会漂）
+    const clip = { x: box.x, y: box.y, width: box.width, height: box.height };
+    const baselineBytes = (await page.screenshot({ clip })).length;
+
+    await frame.evaluate(() => {
+      const c = document.querySelector("canvas");
+      const gl = c.getContext("webgl2") || c.getContext("webgl");
+      (window as any).__lc = gl.getExtension("WEBGL_lose_context");
+      (window as any).__lc.loseContext();
+    });
+    await page.waitForTimeout(900);
+    check("上下文丢失 → 出现恢复遮罩", (await frame.locator("[data-gpu-lost]").count()) === 1);
+
+    const framesBefore = await frame.evaluate(() => (window as any).__gpu?.frames ?? 0);
+    await frame.evaluate(() => (window as any).__lc.restoreContext());
+
+    // 确定性判据：帧计数必须增长（dirty-flag 不补画就是这个 bug 的根因）
+    const recovered = await frame
+      .waitForFunction((fb) => {
+        const g = (window as any).__gpu;
+        return !!g && !g.lost && g.frames > fb + 2;
+      }, framesBefore, { timeout: 10000 })
+      .then(() => true)
+      .catch(() => false);
+    check("恢复后渲染循环自动补画（帧计数增长）", recovered, `frames ${framesBefore} → ${await frame.evaluate(() => (window as any).__gpu?.frames)}`);
+    check("恢复后遮罩自动消失", (await frame.locator("[data-gpu-lost]").count()) === 0);
+
+    await page.waitForTimeout(600);
+    const restoredBytes = (await page.screenshot({ clip })).length;
+    check("恢复后画面回来（像素量 ≥ 基线 60%）", restoredBytes >= baselineBytes * 0.6,
+      `${Math.round(restoredBytes / 1024)}KB vs 基线 ${Math.round(baselineBytes / 1024)}KB`);
+
+    // ---------- 8. 卡片头部不被视图组压住 ----------
+    console.log("\n[8] 卡片与视图控件不冲突");
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4" }));
+    await page.waitForTimeout(700);
+    await frame.locator("[data-callout] button", { hasText: "详情" }).first().click();
+    await page.waitForTimeout(600);
+    check("展开为大卡片", (await frame.locator('[data-callout-mode="expanded"]').count()) === 1);
+
+    await frame.locator("[data-callout] button", { hasText: "×" }).first().click();
+    await page.waitForTimeout(400);
+    check("点卡片 × 能关闭（未被右上按钮压住）", (await cardCount(frame)) === 0);
+
+    // 双侧穴（肩髃 LI15）只应有一个名字标签：曾经按实例各建一个，转面后留在背面
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI15" }));
+    await page.waitForTimeout(800);
+    const labels = await frame.evaluate(() => (window as any).__tcm.labels());
+    check("双侧穴只有一个名字标签", labels.filter((c: string) => c === "LI15").length === 1, `labels=${JSON.stringify(labels)}`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+
+    // ---------- 9. 古籍与问答 ----------
+    console.log("\n[9] 古籍抽屉 / AI 回答浮层");
     await page.evaluate(() => (window as any).__host.callTool("open_book", { classic_id: "zhenjiu_dajeng" }));
     await page.waitForTimeout(1200);
     t = await bodyText(frame);

@@ -37,6 +37,10 @@ export interface CalloutLayerProps {
   canvasHeight: number;
   /** 左侧被抽屉占用时，左停靠要避开，否则卡片会被压在面板底下 */
   leftInset?: number;
+  /** 顶部被视图控件占用（卡片头部/× 会被压住） */
+  topInset?: number;
+  /** 底部被工具栏占用 */
+  bottomInset?: number;
   pointNames?: Map<string, string>;
   onDetail: (code: string) => void;
   onClose: (code: string) => void;
@@ -49,7 +53,7 @@ export interface CalloutLayerProps {
 }
 
 export function CalloutLayer(props: CalloutLayerProps) {
-  const { callouts, camera, canvasWidth, canvasHeight, pointNames, leftInset = 0 } = props;
+  const { callouts, camera, canvasWidth, canvasHeight, pointNames, leftInset = 0, topInset = 12, bottomInset = 12 } = props;
   const [, forceUpdate] = useState(0);
   const frameRef = useRef(0);
   const positionsRef = useRef<Map<string, Placed>>(new Map());
@@ -74,7 +78,7 @@ export function CalloutLayer(props: CalloutLayerProps) {
         const dock: -1 | 1 = ax > canvasWidth * 0.55 ? -1 : 1;
         const { w: cardW, h: cardH } = cardSize(c.mode);
         const x = dock === -1 ? leftInset + DOCK_MARGIN : canvasWidth - cardW - DOCK_MARGIN;
-        const y = Math.max(DOCK_MARGIN, Math.min(canvasHeight - cardH - DOCK_MARGIN, ay - cardH / 2));
+        const y = Math.max(topInset, Math.min(canvasHeight - cardH - bottomInset, ay - cardH / 2));
 
         const visible = screenPos.z < 1
           && screenPos.x > -1.2 && screenPos.x < 1.2
@@ -92,7 +96,7 @@ export function CalloutLayer(props: CalloutLayerProps) {
     update();
 
     return () => { active = false; cancelAnimationFrame(frameRef.current); };
-  }, [camera, callouts, canvasWidth, canvasHeight, leftInset]);
+  }, [camera, callouts, canvasWidth, canvasHeight, leftInset, topInset, bottomInset]);
 
   const calloutsWithPos = callouts.map((c) => {
     const pos = positionsRef.current.get(c.code);

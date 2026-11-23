@@ -38,6 +38,8 @@ export interface BodyViewer3DProps {
    * 当前渲染是 dirty-flag，不主动置脏的话改动要等下一次拖拽才会显示。
    */
   invalidateRef?: React.MutableRefObject<(() => void) | null>;
+  /** WebGL 上下文丢失/恢复回调（宿主切走时 GPU 可能被回收） */
+  onContextChange?: (lost: boolean) => void;
 }
 
 const SYSTEM_COLORS: Record<string, number> = {
@@ -57,6 +59,7 @@ export default function BodyViewer3D({
   showSkeleton,
   controlCmd,
   invalidateRef,
+  onContextChange,
 }: BodyViewer3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -147,7 +150,9 @@ export default function BodyViewer3D({
         const d = dirs[controlCmd.view ?? "front"];
         if (!d) break;
         const t = controls.target;
-        camera.position.set(t.x + d[0] * distance, t.y + d[1] * distance, t.z + d[2] * distance);
+        // 刚从穴位 focus 过来时距离只有 0.6，只换方向会像「按了没反应」
+        const dist = Math.max(distance, 1.6);
+        camera.position.set(t.x + d[0] * dist, t.y + d[1] * dist, t.z + d[2] * dist);
         break;
       }
     }
@@ -246,11 +251,34 @@ export default function BodyViewer3D({
     observer.observe(el);
 
     // --- Animation loop (dirty-flag only) ---
+    // WebGL 上下文可能被宿主/浏览器回收（切 session、内存压力）。
+    // three 自己会处理 lost/restored，但本项目是 dirty-flag 渲染：
+    // 恢复后没有置脏就永远不重绘，画面会停在空白，直到用户拖一下。
+    const gpu = { lost: false, frames: 0 };
+    (window as any).__gpu = gpu;
+    let forceFrames = 0;
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault(); // 允许后续 restored
+      gpu.lost = true;
+      onContextChange?.(true);
+    };
+    const onContextRestored = () => {
+      gpu.lost = false;
+      forceFrames = 3;      // 连续补画几帧，等纹理重新上传
+      dirtyRef.current = true;
+      onContextChange?.(false);
+    };
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+    renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
+
     const animate = () => {
       if (disposed) return;
       frame = requestAnimationFrame(animate);
+      if (forceFrames > 0) { forceFrames--; dirtyRef.current = true; }
       if (controls.update() || dirtyRef.current) {
         renderer.render(scene, camera);
+        gpu.frames++;
         dirtyRef.current = false;
       }
     };
@@ -274,6 +302,9 @@ export default function BodyViewer3D({
       skinMaterial.dispose();
       boneMaterial.dispose();
       envTexture.dispose();
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
+      delete (window as any).__gpu;
       renderer.dispose();
       renderer.domElement.remove();
     };
