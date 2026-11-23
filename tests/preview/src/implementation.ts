@@ -11,7 +11,11 @@ import { getTheme, onThemeChange } from "./theme";
 import { HOST_STYLE_VARIABLES } from "./host-styles";
 
 
-const SANDBOX_PROXY_BASE_URL = "http://localhost:8081/sandbox.html";
+// sandbox 代理地址由 serve.ts 注入到 index.html（端口可配置）。
+// 必须在「用时」读取而不是模块初始化时读取：单文件构建里 bundle 可能先于注入脚本执行。
+function sandboxProxyUrl(): string {
+  return (globalThis as any).__SANDBOX_URL__ ?? "http://localhost:8081/sandbox.html";
+}
 const IMPLEMENTATION = { name: "MCP Apps Host", version: "1.0.0" };
 
 
@@ -164,6 +168,7 @@ export function loadSandboxProxy(
   iframe: HTMLIFrameElement,
   csp?: McpUiResourceCsp,
   permissions?: McpUiResourcePermissions,
+  sandboxBase?: string,
 ): Promise<boolean> {
   // Prevent reload
   if (iframe.src) return Promise.resolve(false);
@@ -191,7 +196,7 @@ export function loadSandboxProxy(
   });
 
   // Build sandbox URL with CSP query param for HTTP header-based CSP
-  const sandboxUrl = new URL(SANDBOX_PROXY_BASE_URL);
+  const sandboxUrl = new URL(sandboxBase ?? sandboxProxyUrl());
   if (csp) {
     sandboxUrl.searchParams.set("csp", JSON.stringify(csp));
   }

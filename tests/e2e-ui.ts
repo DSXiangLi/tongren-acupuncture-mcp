@@ -1,0 +1,330 @@
+/**
+ * e2e-ui.ts — 真实端到端测试（Playwright + 真 MCP 宿主）
+ *
+ * 与 tests/e2e-mcp.ts 的区别：那个只验协议返回，这个验「用户真的看到什么」。
+ *
+ * 流程：
+ *   1. 构建 App 单文件 + 预览宿主
+ *   2. 拉起 MCP 服务端（HTTP）与宿主（8080/8081 双端口 sandbox 隔离）
+ *   3. Playwright 打开宿主 → 找到 sandbox iframe → 等 3D 就绪
+ *   4. 通过 window.__host.callTool 走真实宿主路径（host-context → tool-input → tool-result）
+ *   5. 用真实鼠标事件 hover / 点击 3D 画布
+ *   6. 断言 DOM 文本 + window.__tcm.snapshot()（3D 内部状态只读快照）
+ *
+ * Usage: npm run test:ui            完整（含构建）
+ *        npm run test:ui -- --no-build  跳过构建（改完前端记得手动 build:app）
+ */
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import { chromium, type Page, type Frame } from "playwright";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const TSX = join(ROOT, "node_modules", "tsx", "dist", "cli.mjs");
+const MCP_PORT = 3401;
+const HOST_PORT = 8180;
+const SANDBOX_PORT = 8181;
+
+let passed = 0;
+let failed = 0;
+const failures: string[] = [];
+
+function check(name: string, cond: boolean, detail = ""): void {
+  if (cond) {
+    passed++;
+    console.log(`  PASS  ${name}${detail ? " — " + detail : ""}`);
+  } else {
+    failed++;
+    failures.push(name + (detail ? " — " + detail : ""));
+    console.log(`  FAIL  ${name}${detail ? " — " + detail : ""}`);
+  }
+}
+
+function build(): void {
+  console.log("· 构建 App bundle");
+  const a = spawnSync("npm", ["run", "build:app"], { cwd: ROOT, shell: true, encoding: "utf-8" });
+  if (a.status !== 0) throw new Error("build:app 失败\n" + (a.stdout ?? "") + (a.stderr ?? ""));
+
+  console.log("· 构建预览宿主");
+  const b = spawnSync("npm", ["run", "build"], { cwd: join(ROOT, "tests", "preview"), shell: true, encoding: "utf-8" });
+  if (b.status !== 0) throw new Error("preview build 失败\n" + (b.stdout ?? "") + (b.stderr ?? ""));
+}
+
+async function waitFor(url: string, timeoutMs = 30000): Promise<void> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try {
+      // 任何 HTTP 响应都算「端口已监听」：MCP 端点对裸 GET 会返回 406，
+      // 不能拿 r.ok 判断，否则永远等不到。
+      await fetch(url, { headers: { accept: "text/event-stream" } });
+      return;
+    } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 300));
+  }
+  throw new Error(`等待 ${url} 超时`);
+}
+
+function kill(child: ChildProcess | null): void {
+  if (!child || child.killed) return;
+  if (process.platform === "win32" && child.pid) {
+    spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  } else {
+    child.kill("SIGTERM");
+  }
+}
+
+interface TcmSnapshot {
+  total: number;
+  visible: number;
+  hovered: number;
+  hoveredCode: string | null;
+  focusedMeridian: string | null;
+  selected: string[];
+  scopeSize: number | null;
+  flowPaths: number;
+  particles: number;
+  showPoints: boolean;
+  showMeridians: boolean;
+  facingOnly: boolean;
+  soloMeridian: boolean;
+  camera: number[];
+}
+
+const snap = (f: Frame): Promise<TcmSnapshot | null> =>
+  f.evaluate(() => (window as any).__tcm?.snapshot() ?? null).catch(() => null);
+
+const bodyText = (f: Frame): Promise<string> =>
+  f.evaluate(() => document.body.innerText).catch(() => "");
+
+/** 标注卡（有 data-callout 标记），用元素存在性判断，别拿「详情」文本猜 */
+const cardCount = (f: Frame): Promise<number> =>
+  f.locator("[data-callout]").count().catch(() => 0);
+
+const cardText = (f: Frame): Promise<string> =>
+  f.locator("[data-callout]").first().innerText().catch(() => "");
+
+const isVisible = (f: Frame, code: string): Promise<boolean> =>
+  f.evaluate((c) => (window as any).__tcm?.isVisible(c) ?? false, code).catch(() => false);
+
+async function findAppFrame(page: Page, timeoutMs = 60000): Promise<Frame | null> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    for (const f of page.frames()) {
+      try {
+        const t = await f.evaluate(() => document.body?.innerText ?? "");
+        if (t.includes("穴位")) return f;
+      } catch { /* about:blank / 跨域 */ }
+    }
+    await page.waitForTimeout(400);
+  }
+  return null;
+}
+
+async function waitAppReady(frame: Frame, timeoutMs = 120000): Promise<boolean> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    const s = await snap(frame);
+    if (s && s.total > 0) {
+      const t = await bodyText(frame);
+      if (!t.includes("加载中")) return true;
+    }
+    await frame.page().waitForTimeout(700);
+  }
+  return false;
+}
+
+/** 在画布上扫描，找到第一个能 hover 出穴位的坐标 */
+async function findHoverable(page: Page, frame: Frame, box: { x: number; y: number; width: number; height: number }) {
+  for (let y = box.y + box.height * 0.28; y < box.y + box.height * 0.72; y += 16) {
+    for (let x = box.x + box.width * 0.4; x < box.x + box.width * 0.6; x += 14) {
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(55);
+      const s = await snap(frame);
+      if (s && s.hoveredCode) return { x, y, code: s.hoveredCode };
+    }
+  }
+  return null;
+}
+
+async function main(): Promise<void> {
+  const noBuild = process.argv.includes("--no-build");
+  console.log("=== TCM Acupuncture UI E2E ===\n");
+
+  if (!noBuild) build();
+
+  console.log("· 启动 MCP 服务端");
+  const server = spawn(process.execPath, [TSX, join(ROOT, "server", "main.ts")], {
+    cwd: ROOT,
+    env: { ...process.env, PORT: String(MCP_PORT) },
+    stdio: "ignore",
+  });
+  console.log("· 启动预览宿主");
+  const host = spawn(process.execPath, [TSX, join(ROOT, "tests", "preview", "serve.ts")], {
+    cwd: join(ROOT, "tests", "preview"),
+    env: {
+      ...process.env,
+      HOST_PORT: String(HOST_PORT),
+      SANDBOX_PORT: String(SANDBOX_PORT),
+      SERVERS: JSON.stringify([`http://localhost:${MCP_PORT}/mcp`]),
+    },
+    stdio: "ignore",
+  });
+
+  const browser = await chromium.launch();
+  let ok = false;
+
+  try {
+    await waitFor(`http://localhost:${MCP_PORT}/mcp`);
+    await waitFor(`http://localhost:${HOST_PORT}/`);
+
+    const page = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+    const pageErrors: string[] = [];
+    page.on("pageerror", (e) => pageErrors.push(String(e).slice(0, 200)));
+
+    await page.goto(`http://localhost:${HOST_PORT}/`, { waitUntil: "domcontentloaded" });
+
+    // ---------- 1. 启动 ----------
+    console.log("\n[1] 启动与首屏");
+    const frame = await findAppFrame(page);
+    check("找到 App iframe", !!frame);
+    if (!frame) throw new Error("App iframe 未出现");
+
+    const ready = await waitAppReady(frame);
+    check("3D 数据加载完成（无「加载中」）", ready);
+    await frame.waitForSelector("canvas", { timeout: 20000 });
+
+    const base = await snap(frame);
+    check("穴位实例总数 = 787", base?.total === 787, `total=${base?.total}`);
+    check("正视初始可见数在 450..720", !!base && base.visible >= 450 && base.visible <= 720, `visible=${base?.visible}`);
+    check("首屏无 JS 报错", pageErrors.length === 0, pageErrors[0] ?? "");
+
+    const box = await frame.locator("canvas").boundingBox();
+    if (!box) throw new Error("拿不到 canvas 尺寸");
+
+    // ---------- 2. 真实鼠标交互 ----------
+    console.log("\n[2] 真实鼠标：hover / 点击选中 / 点空白");
+    const hv = await findHoverable(page, frame, box);
+    check("hover 能命中穴位", !!hv, hv ? `code=${hv.code} @${Math.round(hv.x)},${Math.round(hv.y)}` : "");
+    const cursor = await frame.evaluate(() => document.querySelector("canvas")?.style.cursor);
+    check("hover 时 cursor=pointer", cursor === "pointer", `cursor=${cursor}`);
+
+    if (hv) {
+      await page.mouse.click(hv.x, hv.y);
+      await page.waitForTimeout(500);
+      check("点击穴位弹出标注卡", (await cardCount(frame)) === 1);
+      check("卡片内容对得上点中的穴位", (await cardText(frame)).includes(hv.code), `expect ${hv.code}`);
+    }
+
+    await page.mouse.click(box.x + 40, box.y + 40); // 左上角空白
+    await page.waitForTimeout(500);
+    check("点空白关闭标注卡", (await cardCount(frame)) === 0);
+    const cleared = await snap(frame);
+    check("点空白清空选中与经络聚焦", (cleared?.selected.length ?? 1) === 0 && !cleared?.focusedMeridian);
+
+    // ---------- 3. 真实宿主工具调用 ----------
+    console.log("\n[3] 宿主 callTool：query_point / highlight_points / trace_meridian");
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4" }));
+    await page.waitForTimeout(600);
+    let t = await bodyText(frame);
+    check("query_point LI4 → 弹出合谷卡", (await cardText(frame)).includes("合谷") && (await cardText(frame)).includes("LI4"));
+
+    await page.evaluate(() => (window as any).__host.callTool("highlight_points", { codes: ["LI4", "LI11", "ST36"] }));
+    await page.waitForTimeout(600);
+    const hl = await snap(frame);
+    check("highlight_points 点亮 3 穴", hl?.selected.length === 3, `selected=${hl?.selected.join(",")}`);
+
+    await page.evaluate(() => (window as any).__host.callTool("trace_meridian", { meridian_id: "LU" }));
+    await page.waitForTimeout(900);
+    const lu = await snap(frame);
+    check("trace_meridian 聚焦肺经", lu?.focusedMeridian === "LU", `focused=${lu?.focusedMeridian}`);
+    check("肺经独显只剩 22 个标记", lu?.visible === 22, `visible=${lu?.visible}`);
+    check("肺经动点流已构建（2 路径 / 96 粒子）", lu?.flowPaths === 2 && lu?.particles === 96,
+      `paths=${lu?.flowPaths} particles=${lu?.particles}`);
+    check("选中经络时出现「独显」按钮", (await bodyText(frame)).includes("独显"));
+
+    await page.mouse.click(box.x + 40, box.y + 40);
+    await page.waitForTimeout(400);
+
+    // ---------- 4. 视图开关 ----------
+    console.log("\n[4] 视图开关：朝前 / 区域 / 机位");
+    const before = (await snap(frame))!;
+    const all_before = before;
+
+    await frame.locator("button", { hasText: "朝前" }).first().click();
+    await page.waitForTimeout(500);
+    const facingOff = (await snap(frame))!;
+    check("关掉「朝前」后可见数增加", facingOff.visible > before.visible, `${before.visible} → ${facingOff.visible}`);
+    await frame.locator("button", { hasText: "朝前" }).first().click();
+    await page.waitForTimeout(500);
+
+    // query_point 会把相机飞到穴位旁，做区域断言前先复位到正视全景
+    await frame.locator("button", { hasText: "⟲" }).first().click();
+    await frame.locator("button", { hasText: "正" }).first().click();
+    await page.waitForTimeout(700);
+    const reset = (await snap(frame))!;
+    check("复位后回到正视机位", reset.camera[2] > 1.5, `camera=${reset.camera.join(",")}`);
+
+    await frame.locator("button", { hasText: "区域" }).first().click();
+    await page.waitForTimeout(300);
+    check("区域条列出 9 个部位", (await bodyText(frame)).includes("头面") && (await bodyText(frame)).includes("足"));
+    await frame.locator("button", { hasText: "头面" }).first().click();
+    await page.waitForTimeout(600);
+    const head = (await snap(frame))!;
+    const gv20 = await isVisible(frame, "GV20");
+    const st36 = await isVisible(frame, "ST36");
+    check("选「头面」→ 过滤生效（scope=80）", head.scopeSize === 80, `scope=${head.scopeSize} visible=${head.visible}`);
+    check("「头面」下头顶穴可见、小腿穴隐藏", gv20 && !st36, `GV20=${gv20} ST36=${st36}`);
+    check("「头面」可见数少于全量", head.visible < all_before.visible, `${head.visible} < ${all_before.visible}`);
+    await frame.locator("button", { hasText: "全部" }).first().click();
+    await page.waitForTimeout(500);
+    const all = (await snap(frame))!;
+    check("点「全部」恢复", all.scopeSize === null && Math.abs(all.visible - reset.visible) <= 2,
+      `visible=${all.visible} expect≈${reset.visible}`);
+
+    await frame.locator("button", { hasText: "背" }).first().click();
+    await page.waitForTimeout(900);
+    const back = (await snap(frame))!;
+    check("「背」机位把相机转到背后", back.camera[2] < 0, `camera=${back.camera.join(",")}`);
+    check("背面机位可见集合随之改变", back.visible !== all.visible, `${all.visible} → ${back.visible}`);
+    await frame.locator("button", { hasText: "正" }).first().click();
+    await page.waitForTimeout(700);
+    const front = (await snap(frame))!;
+    check("「正」机位回到正面", front.camera[2] > 0, `camera=${front.camera.join(",")}`);
+
+    // ---------- 5. 古籍与问答 ----------
+    console.log("\n[5] 古籍抽屉 / AI 回答浮层");
+    await page.evaluate(() => (window as any).__host.callTool("open_book", { classic_id: "zhenjiu_dajeng" }));
+    await page.waitForTimeout(1200);
+    t = await bodyText(frame);
+    check("open_book 打开古籍抽屉", t.includes("针灸大成"));
+
+    await page.evaluate(() => (window as any).__host.callTool("answer_question", {
+      question: "头痛常用穴位", answer: "合谷与太冲为四关穴。", points: ["LI4", "LR3"],
+    }));
+    await page.waitForTimeout(900);
+    t = await bodyText(frame);
+    const ans = await snap(frame);
+    check("answer_question 显示回答", t.includes("四关穴"));
+    check("answer_question 点亮涉及穴位", (ans?.selected.length ?? 0) >= 2, `selected=${ans?.selected.join(",")}`);
+
+    check("全流程无 JS 报错", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "));
+    ok = failed === 0;
+  } catch (e) {
+    failed++;
+    failures.push("异常中断：" + (e instanceof Error ? e.message : String(e)));
+    console.log("\n异常中断：", e instanceof Error ? e.message : e);
+  } finally {
+    await browser.close();
+    kill(host);
+    kill(server);
+  }
+
+  console.log(`\n=== 结果：${passed} passed, ${failed} failed ===`);
+  if (failures.length) {
+    console.log("失败项：");
+    for (const f of failures) console.log("  - " + f);
+  }
+  process.exit(ok ? 0 : 1);
+}
+
+main().catch((e) => { console.error(e); process.exit(1); });

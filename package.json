@@ -16,7 +16,8 @@
     "build-index": "tsx scripts/build-index.ts",
     "normalize-region": "tsx scripts/normalize-region.ts",
     "lint-wiki": "tsx scripts/lint-wiki.ts",
-    "test:e2e": "tsx tests/e2e-mcp.ts"
+    "test:e2e": "tsx tests/e2e-mcp.ts",
+    "test:ui": "tsx tests/e2e-ui.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.0.0",

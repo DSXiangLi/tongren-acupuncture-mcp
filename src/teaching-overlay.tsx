@@ -329,9 +329,13 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         const hiddenByScope = !!s.scopeCodes && !s.scopeCodes.has(m.code);
 
         let facing = true;
+        // 朝向剔除只在「未聚焦经络」时生效（聚焦要看整条经的走向）
         if (s.facingOnly && !s.highlightedMeridian) {
           tmpCam.copy(camera.position).sub(m.pos).normalize();
-          facing = m.normal.dot(tmpCam) > 0.12;
+          // 阈值取 -0.35 而不是 0.12：法线朝上的穴位（百会 GV20 等头顶穴）
+          // 在水平机位下法线·视线约 -0.3，严格按 0.12 会被误判成背面而消失。
+          // 真正被身体挡住的点由深度测试兜底，这里只负责剪掉明显背面的噪点。
+          facing = m.normal.dot(tmpCam) > -0.35;
         }
 
         const shown = s.showPoints && !hiddenBySolo && !hiddenByScope && (facing || isSelected);
@@ -396,6 +400,42 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     applyLinesRef.current = applyLineState;
     applyPointState();
     applyLineState();
+
+    // 只读快照：端到端测试与线上排查的唯一出口（不提供任何修改能力）
+    (window as any).__tcm = {
+      snapshot: () => {
+        const s = stateRef.current;
+        let visible = 0;
+        const vis = visRef.current;
+        for (let i = 0; i < vis.length; i++) if (vis[i]) visible++;
+        const hovered = hoveredRef.current;
+        return {
+          total: infoRef.current.length,
+          visible,
+          hovered,
+          hoveredCode: hovered >= 0 ? infoRef.current[hovered]?.code ?? null : null,
+          focusedMeridian: s.highlightedMeridian,
+          selected: s.highlightedPoints.slice(),
+          scopeSize: s.scopeCodes ? s.scopeCodes.size : null,
+          flowPaths: flowEntriesRef.current.length,
+          particles: flowEntriesRef.current.reduce((n, e) => n + e.count, 0),
+          showPoints: s.showPoints,
+          showMeridians: s.showMeridians,
+          facingOnly: s.facingOnly,
+          soloMeridian: s.soloMeridian,
+          camera: camera.position.toArray().map((n) => +n.toFixed(2)),
+        };
+      },
+      /** 某穴是否当前可见（任一侧），用于断言「区域过滤/朝向剔除」是否符合预期 */
+      isVisible: (code: string) => {
+        const vis = visRef.current;
+        const list = infoRef.current;
+        for (let i = 0; i < list.length; i++) {
+          if (list[i].code === code && vis[i]) return true;
+        }
+        return false;
+      },
+    };
 
     // ---- 射线拾取（皮肤/骨骼参与遮挡）+ hover ----
     const raycaster = new T.Raycaster();
@@ -573,6 +613,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       hoveredRef.current = -1;
       instRef.current = null;
       infoRef.current = [];
+      delete (window as any).__tcm;
       scene.remove(root);
     };
   }, [scene, camera, renderer, points, meridians, meridianSurfaceData, onPointClick, onEmptyClick]);

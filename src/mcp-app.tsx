@@ -24,7 +24,7 @@ import { SymptomPanel } from "./symptom-panel.tsx";
 import type { RelationsData } from "./relations.ts";
 
 // 构建标记：确认宿主加载的是否为最新前端代码（界面右下角小字显示）
-const BUILD_TAG = "2026-11-20T16:30";
+const BUILD_TAG = "2026-11-23T08:40";
 
 const MERIDIAN_DATA: MeridianData[] = [  { id: "LU", name: "手太阴肺经", color: "#65d9eb" },
   { id: "LI", name: "手阳明大肠经", color: "#efb36a" },
@@ -561,6 +561,7 @@ function TcmApp() {
         tool={"none" as ToolId}
         onToolChange={() => {}}
         selectedType={selectedType as "point" | "meridian" | "none"}
+        meridianFocused={!!highlightedMeridian}
         onDetail={() => callouts[0] && callbacks.setCalloutMode(callouts[0].code, "expanded")}
         onTrace={() => highlightedMeridian && linkageRef.current?.dispatch({ type: "meridian_selected", id: highlightedMeridian, source: "card" })}
         onQuiz={() => {}}

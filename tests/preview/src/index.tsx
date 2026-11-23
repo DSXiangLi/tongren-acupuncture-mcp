@@ -29,13 +29,18 @@ function App() {
         const serverUrl = await fetch("/api/servers")
           .then((r) => r.json())
           .then((a) => new URL(a[0]));
+        // sandbox 端口由宿主服务端决定，必须显式问它要，不能写死 8081
+        const sandboxUrl: string | undefined = await fetch("/api/config")
+          .then((r) => r.json())
+          .then((c) => c.sandboxUrl)
+          .catch(() => undefined);
         const serverInfo = await connectToServer(serverUrl);
         const toolCallInfo = callTool(serverInfo, "open_acupuncture_app", {});
         if (!hasAppHtml(toolCallInfo)) throw new Error("工具无 UI 资源");
 
         const iframe = iframeRef.current!;
         const { csp, permissions } = await toolCallInfo.appResourcePromise!;
-        await loadSandboxProxy(iframe, csp, permissions);
+        await loadSandboxProxy(iframe, csp, permissions, sandboxUrl);
         const appBridge = newAppBridge(serverInfo, iframe, {
           onMessage: (msg) => {
             const text = (msg.content || [])
@@ -47,6 +52,24 @@ function App() {
         });
         await initializeApp(iframe, appBridge, toolCallInfo);
         if (!cancelled) setStatus("");
+
+        // 端到端测试入口：像真实宿主一样再发起一次工具调用
+        // （host-context 更新 toolInfo → tool-input 通知 → 等结果 → tool-result 通知）
+        (window as any).__host = {
+          ready: true,
+          callTool: async (name: string, args: Record<string, unknown>) => {
+            const info = callTool(serverInfo, name, args);
+            appBridge.setHostContext({ toolInfo: { tool: info.tool } } as any);
+            await appBridge.sendToolInput({ arguments: args });
+            const result: any = await info.resultPromise;
+            await appBridge.sendToolResult({
+              content: result?.content,
+              structuredContent: result?.structuredContent,
+              _meta: result?._meta,
+            } as any);
+            return { content: result?.content ?? [], structuredContent: result?.structuredContent ?? null };
+          },
+        };
       } catch (e) {
         if (!cancelled) {
           setStatus("加载失败：" + (e instanceof Error ? e.message : String(e)));

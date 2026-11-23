@@ -7,6 +7,8 @@ export interface BottomBarProps {
   tool: ToolId;
   onToolChange: (tool: ToolId) => void;
   selectedType: "point" | "meridian" | "none";
+  /** 当前是否聚焦某条经络（决定「独显」是否可见，与卡片是否打开无关） */
+  meridianFocused: boolean;
   onDetail: () => void;
   onTrace: () => void;
   onQuiz: () => void;
@@ -49,7 +51,7 @@ export function BottomBar(props: BottomBarProps) {
     }}>
       <button onClick={props.onTogglePoints} style={props.showPoints ? activeBtn : btn}>穴位</button>
       <button onClick={props.onToggleMeridians} style={props.showMeridians ? activeBtn : btn}>经络</button>
-      {props.selectedType === "meridian" && (
+      {props.meridianFocused && (
         <button
           onClick={props.onToggleSolo}
           title={props.soloMeridian ? "当前只显示这条经络，点击恢复全部" : "只显示当前经络"}

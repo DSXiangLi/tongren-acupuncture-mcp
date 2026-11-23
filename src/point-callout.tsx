@@ -93,7 +93,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
         pointerEvents: "auto", opacity: data.opacity,
         boxShadow: "0 2px 12px rgba(58,46,30,0.25), inset 0 0 20px rgba(184,134,11,0.05)",
         width: 220, boxSizing: "border-box", borderLeft: `3px solid ${gold}`,
-      }}>
+      }} data-callout={data.code} data-callout-mode="compact">
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2, color: ink }}>
           {data.name}<span style={{ fontSize: 11, color: gold, marginLeft: 4 }}>{data.code}</span>
         </div>
@@ -121,7 +121,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
       boxShadow: `0 4px 24px rgba(58,46,30,0.35), inset 0 0 30px rgba(184,134,11,0.06)`,
       width: 340, boxSizing: "border-box", borderLeft: `3px solid ${gold}`,
       maxHeight: "78vh", display: "flex", flexDirection: "column",
-    }}>
+    }} data-callout={data.code} data-callout-mode="expanded">
       {/* 印章式标题 */}
       <div style={{
         display: "flex", justifyContent: "space-between", alignItems: "flex-start",
