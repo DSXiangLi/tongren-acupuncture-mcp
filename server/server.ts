@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { getDB, queryAll, queryOne, closeDB } from "./db.ts";
 import { WikiReader, CLASSIC_CATALOG, listClassics } from "./wiki-reader.ts";
-import { WIKI_DIR, MODELS_DIR, DATA_DIR } from "./paths.ts";
+import { WIKI_DIR, MODELS_DIR, DATA_DIR, REGIONS_PATH } from "./paths.ts";
 
 const SERVER_FILE = fileURLToPath(import.meta.url);
 const DIST_DIR = SERVER_FILE.endsWith(".ts")
@@ -357,6 +357,19 @@ export function createServer(): McpServer {
       contents: [{
         uri: "data://relations", mimeType: "application/json",
         text: existsSync(RELATIONS_PATH) ? readFileSync(RELATIONS_PATH, "utf-8") : '{"symptoms":{},"principles":{},"pointRelations":{}}',
+      }],
+    }),
+  );
+
+  // 区域归一化：穴位 → 身体区域（App 端做「只看某个部位」的过滤）
+  server.registerResource(
+    "data-regions", "data://regions",
+    { mimeType: "application/json", description: "穴位身体区域归一化表" },
+    async () => ({
+      contents: [{
+        uri: "data://regions",
+        mimeType: "application/json",
+        text: existsSync(REGIONS_PATH) ? readFileSync(REGIONS_PATH, "utf-8") : '{"regions":[],"byPoint":{}}',
       }],
     }),
   );

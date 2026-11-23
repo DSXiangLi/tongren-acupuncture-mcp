@@ -14,6 +14,7 @@
     "migrate": "tsx scripts/migrate-all.ts",
     "init-wiki": "tsx scripts/init-wiki-skeleton.ts",
     "build-index": "tsx scripts/build-index.ts",
+    "normalize-region": "tsx scripts/normalize-region.ts",
     "lint-wiki": "tsx scripts/lint-wiki.ts",
     "test:e2e": "tsx tests/e2e-mcp.ts"
   },

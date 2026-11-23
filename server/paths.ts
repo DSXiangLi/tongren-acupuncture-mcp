@@ -14,3 +14,5 @@ export const DATA_DIR = join(PROJECT_ROOT, "data");
 export const MODELS_DIR = join(DATA_DIR, "models");
 export const WIKI_DIR = join(PROJECT_ROOT, "wiki");
 export const DB_PATH = join(DATA_DIR, "tcm.db");
+/** 穴位身体区域归一化结果（由 scripts/normalize-region.ts 生成） */
+export const REGIONS_PATH = join(DATA_DIR, "regions.json");

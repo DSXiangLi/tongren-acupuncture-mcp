@@ -1,13 +1,11 @@
 /**
- * teaching-overlay.tsx — 穴位标记 + 经络线 + 经络动点流 + Raycasting
- * 使用 meridian-surface.json 中烘焙好的皮肤表面投影坐标
+ * teaching-overlay.tsx — 穴位标记 + 经络线 + 经络动点流 + 拾取/悬停
  *
- * P0 新增：
- * - 拾取遮挡：皮肤/骨骼 mesh 参与射线检测，避免隔着身体点中背面穴位
- * - 朝向剔除：背对相机的穴位与标签自动隐藏（facingOnly）
- * - 经络独显：聚焦某经时其余经线淡出、其余穴位不显示（soloMeridian）
- * - 经络动点流：沿经脉曲线流动的光点 + 锥形箭头 + 起止标注
- * - 按需重绘：覆盖层改完 Three 对象后经 invalidateRef 请求补画一帧
+ * 性能：787 个穴位点用单个 InstancedMesh 渲染（原先是 787 个 Mesh + 787 份材质），
+ *       每实例的颜色/可见性/缩放走 instanceColor + instanceMatrix。
+ *
+ * P0：拾取遮挡、朝向剔除、经络独显、动点流、按需重绘
+ * P1：区域过滤（scopeCodes）、hover 反馈（手型 + 放大 + 浮名）
  */
 import * as T from "three";
 import { useEffect, useRef } from "react";
@@ -42,6 +40,8 @@ export interface TeachingOverlayProps {
   facingOnly?: boolean;
   /** 聚焦某经时独显，其余经络与穴位淡出/隐藏（默认 true） */
   soloMeridian?: boolean;
+  /** 区域过滤：仅显示集合内的穴位；null = 不过滤 */
+  scopeCodes?: Set<string> | null;
   /** 请求补画一帧（dirty-flag 渲染循环用） */
   invalidateRef?: React.MutableRefObject<(() => void) | null>;
   onPointClick?: (code: string, side: 1 | -1) => void;
@@ -62,42 +62,65 @@ function roundRectPath(c: CanvasRenderingContext2D, x: number, y: number, w: num
   c.closePath();
 }
 
-/** 生成中文名标签 sprite（canvas → texture） */
-function makeLabelSprite(text: string, depthTest = true): T.Sprite {
-  const fontSize = 56;
-  const font = `${fontSize}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
-  const canvas = document.createElement("canvas");
-  const measure = canvas.getContext("2d")!;
-  measure.font = font;
-  const textW = Math.ceil(measure.measureText(text).width);
-  const padX = 24, padY = 16;
-  canvas.width = textW + padX * 2;
-  canvas.height = fontSize + padY * 2;
+const LABEL_FONT = `56px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
 
-  const c = canvas.getContext("2d")!;
-  c.font = font;
+/** 把文本画进 canvas（居中、深底金字），返回文本宽度 */
+function paintLabel(c: CanvasRenderingContext2D, text: string, w: number, h: number) {
+  c.clearRect(0, 0, w, h);
+  c.font = LABEL_FONT;
   c.textBaseline = "middle";
-  c.fillStyle = "rgba(20,20,36,0.9)";
+  c.fillStyle = "rgba(20,20,36,0.92)";
   c.beginPath();
-  roundRectPath(c, 0, 0, canvas.width, canvas.height, 14);
+  roundRectPath(c, 1, 1, w - 2, h - 2, 14);
   c.fill();
   c.strokeStyle = "rgba(233,174,88,0.85)";
   c.lineWidth = 2;
   c.stroke();
   c.fillStyle = "#e9ae58";
   c.textAlign = "center";
-  c.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+  c.fillText(text, w / 2, h / 2 + 2);
+}
+
+/** 生成固定文本标签 sprite（穴位名，随选中集合重建） */
+function makeLabelSprite(text: string): T.Sprite {
+  const fontSize = 56;
+  const canvas = document.createElement("canvas");
+  const measure = canvas.getContext("2d")!;
+  measure.font = `${fontSize}px "PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif`;
+  const textW = Math.ceil(measure.measureText(text).width);
+  const padX = 24, padY = 16;
+  canvas.width = textW + padX * 2;
+  canvas.height = fontSize + padY * 2;
+
+  const c = canvas.getContext("2d")!;
+  paintLabel(c, text, canvas.width, canvas.height);
 
   const tex = new T.CanvasTexture(canvas);
   tex.minFilter = T.LinearFilter;
   tex.magFilter = T.LinearFilter;
   tex.colorSpace = T.SRGBColorSpace;
-  const mat = new T.SpriteMaterial({ map: tex, transparent: true, depthTest, depthWrite: false });
+  const mat = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false });
   const sprite = new T.Sprite(mat);
-  const h = 0.09; // 世界单位高度
+  const h = 0.09;
   sprite.scale.set(h * (canvas.width / canvas.height), h, 1);
   sprite.renderOrder = 999;
   return sprite;
+}
+
+/** 可复用的单张动态标签（hover 用，避免每次 hover 建纹理） */
+function makeDynamicLabel() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 320;
+  canvas.height = 108;
+  const tex = new T.CanvasTexture(canvas);
+  tex.minFilter = T.LinearFilter;
+  tex.magFilter = T.LinearFilter;
+  tex.colorSpace = T.SRGBColorSpace;
+  const mat = new T.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false });
+  const sprite = new T.Sprite(mat);
+  sprite.renderOrder = 1000;
+  sprite.visible = false;
+  return { sprite, canvas, tex };
 }
 
 function disposeSpriteGroup(group: T.Group) {
@@ -120,6 +143,15 @@ function toPolyline(verts: number[]): T.Vector3[] {
   return pts;
 }
 
+interface MarkerInfo {
+  code: string;
+  name: string;
+  side: 1 | -1;
+  meridianId: string;
+  pos: T.Vector3;
+  normal: T.Vector3;
+}
+
 interface FlowEntry {
   curve: T.CatmullRomCurve3;
   geo: T.BufferGeometry;
@@ -131,11 +163,14 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     scene, camera, renderer, points, meridians,
     meridianSurfaceData, highlightedPoints, highlightedMeridian,
     showPoints, showMeridians, facingOnly = true, soloMeridian = true,
-    invalidateRef, onPointClick, onEmptyClick,
+    scopeCodes = null, invalidateRef, onPointClick, onEmptyClick,
   } = props;
 
   const rootRef = useRef<T.Group | null>(null);
-  const markersRef = useRef<T.Mesh[]>([]);
+  const instRef = useRef<T.InstancedMesh | null>(null);
+  const infoRef = useRef<MarkerInfo[]>([]);
+  const visRef = useRef<Uint8Array>(new Uint8Array(0));
+  const hoveredRef = useRef<number>(-1);
   const labelGroupRef = useRef<T.Group | null>(null);
   const meridianRootRef = useRef<T.Group | null>(null);
   const curveMapRef = useRef<Map<string, T.CatmullRomCurve3[]>>(new Map());
@@ -147,11 +182,14 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   const flowDisposablesRef = useRef<Array<{ dispose(): void }>>([]);
   const flowTRef = useRef(0);
 
-  // 最新状态（供 rAF 回调读取，避免闭包陈旧）
   const stateRef = useRef({
-    highlightedPoints, highlightedMeridian, showPoints, showMeridians, facingOnly, soloMeridian,
+    highlightedPoints, highlightedMeridian, showPoints, showMeridians,
+    facingOnly, soloMeridian, scopeCodes,
   });
-  stateRef.current = { highlightedPoints, highlightedMeridian, showPoints, showMeridians, facingOnly, soloMeridian };
+  stateRef.current = {
+    highlightedPoints, highlightedMeridian, showPoints, showMeridians,
+    facingOnly, soloMeridian, scopeCodes,
+  };
 
   const invalidate = () => invalidateRef?.current?.();
 
@@ -164,24 +202,13 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     scene.add(root);
     rootRef.current = root;
 
-    const dots = new T.Group();
-    root.add(dots);
-
     const labelGroup = new T.Group();
     labelGroup.name = "labels";
     root.add(labelGroup);
     labelGroupRef.current = labelGroup;
 
-    const sphere = new T.SphereGeometry(0.007, 12, 10);
-    const normalMat = new T.MeshStandardMaterial({
-      color: "#4e958b", emissive: "#24463e", emissiveIntensity: 0.25, roughness: 0.3,
-      transparent: true,
-    });
-
-    const meridianMats = new Map<string, T.MeshStandardMaterial>();
-    for (const m of meridians) {
-      meridianMats.set(m.id, new T.MeshStandardMaterial({ color: m.color, roughness: 0.4 }));
-    }
+    const hoverLabel = makeDynamicLabel();
+    root.add(hoverLabel.sprite);
 
     // 烘焙坐标查询表
     const bakedPositions = new Map<string, { position: number[]; normal: number[] }>();
@@ -196,42 +223,63 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       }
     }
 
-    const markers: T.Mesh[] = [];
-    markersRef.current = markers;
-
+    // ---- 收集实例数据 ----
+    const info: MarkerInfo[] = [];
     for (const point of points) {
-      const sides = point.midline ? [1] : [1, -1] as (1 | -1)[];
+      const sides: (1 | -1)[] = point.midline ? [1] : [1, -1];
       for (const side of sides) {
-        const dot = new T.Mesh(sphere, normalMat.clone());
-        dot.userData = { point: point.code, name: point.name, side, meridianId: point.meridianId };
-
         const bakeKey = `${point.code}:${point.midline ? 1 : side}`;
         const baked = bakedPositions.get(bakeKey);
         const pos = baked ? baked.position : point.position;
 
-        if (!baked && side === -1) {
-          dot.position.set(-pos[0], pos[1], pos[2]);
-        } else {
-          dot.position.set(pos[0], pos[1], pos[2]);
-        }
-
-        // 法线：优先烘焙值，其次原始值（左侧镜像需翻转 X）
+        const x = !baked && side === -1 ? -pos[0] : pos[0];
         let nx: number, ny: number, nz: number;
         if (baked) {
           [nx, ny, nz] = baked.normal;
-          dot.position.x += nx * 0.003;
-          dot.position.y += ny * 0.003;
-          dot.position.z += nz * 0.003;
         } else {
           [nx, ny, nz] = point.normal;
           if (side === -1) nx = -nx;
         }
-        dot.userData.normal = new T.Vector3(nx, ny, nz).normalize();
 
-        dots.add(dot);
-        markers.push(dot);
+        const v = new T.Vector3(x, pos[1], pos[2]);
+        if (baked) v.addScaledVector(new T.Vector3(nx, ny, nz).normalize(), 0.003);
+        info.push({
+          code: point.code,
+          name: point.name,
+          side,
+          meridianId: point.meridianId,
+          pos: v,
+          normal: new T.Vector3(nx, ny, nz).normalize(),
+        });
       }
     }
+    infoRef.current = info;
+    visRef.current = new Uint8Array(info.length);
+
+    // ---- InstancedMesh：一个 draw call 画完全部穴位点 ----
+    const sphere = new T.SphereGeometry(0.007, 10, 8);
+    const pointMat = new T.MeshStandardMaterial({
+      color: 0xffffff, roughness: 0.3, emissive: new T.Color("#24463e"),
+      emissiveIntensity: 0.22, transparent: true,
+    });
+    const inst = new T.InstancedMesh(sphere, pointMat, Math.max(info.length, 1));
+    inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    inst.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(info.length, 1) * 3), 3);
+    inst.frustumCulled = false;
+    inst.name = "point-markers";
+    root.add(inst);
+    instRef.current = inst;
+
+    const mtx = new T.Matrix4();
+    const color = new T.Color();
+
+    const setInstance = (i: number, shown: boolean, scale: number) => {
+      const p = info[i].pos;
+      const s = shown ? scale : 0.0001;
+      mtx.makeScale(s, s, s);
+      mtx.setPosition(p);
+      inst.setMatrixAt(i, mtx);
+    };
 
     // ---- 经络线 ----
     const meridianRoot = new T.Group();
@@ -240,7 +288,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     meridianRootRef.current = meridianRoot;
 
     const curveMap = new Map<string, T.CatmullRomCurve3[]>();
-
     if (meridianSurfaceData?.paths) {
       for (const path of meridianSurfaceData.paths) {
         const meridian = meridians.find((m) => m.id === path.id);
@@ -253,7 +300,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         line.userData.meridian = path.id;
         meridianRoot.add(line);
 
-        // 重建有序折线供动点流使用
         const pts = toPolyline(path.vertices);
         if (pts.length >= 2) {
           const curve = new T.CatmullRomCurve3(pts, false, "catmullrom", 0.2);
@@ -267,68 +313,57 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
 
     // ---- 可见性 / 配色 ----
     const tmpV = new T.Vector3();
+    const tmpCam = new T.Vector3();
 
     const applyPointState = () => {
       const s = stateRef.current;
-      const camPos = camera.position;
+      const vis = visRef.current;
+      const highlighted = new Set(s.highlightedPoints);
+      const hovered = hoveredRef.current;
 
-      for (const dot of markers) {
-        const code = dot.userData.point as string;
-        const mid = dot.userData.meridianId as string;
-        const isSelected = s.highlightedPoints.includes(code);
-        const isFocusedMeridian = !!s.highlightedMeridian && s.highlightedMeridian === mid;
-        // 独显：聚焦时其他经的穴位直接不显示（也不可点）
+      for (let i = 0; i < info.length; i++) {
+        const m = info[i];
+        const isSelected = highlighted.has(m.code);
+        const isFocusedMeridian = !!s.highlightedMeridian && s.highlightedMeridian === m.meridianId;
         const hiddenBySolo = !!s.highlightedMeridian && s.soloMeridian && !isFocusedMeridian;
+        const hiddenByScope = !!s.scopeCodes && !s.scopeCodes.has(m.code);
 
         let facing = true;
-        // 聚焦整条经时不剔除背面（要看完整走向）
         if (s.facingOnly && !s.highlightedMeridian) {
-          const n = dot.userData.normal as T.Vector3 | undefined;
-          if (n) {
-            tmpV.copy(camPos).sub(dot.position).normalize();
-            facing = n.dot(tmpV) > 0.12;
-          }
+          tmpCam.copy(camera.position).sub(m.pos).normalize();
+          facing = m.normal.dot(tmpCam) > 0.12;
         }
 
-        dot.visible = s.showPoints && !hiddenBySolo && (facing || isSelected);
+        const shown = s.showPoints && !hiddenBySolo && !hiddenByScope && (facing || isSelected);
+        vis[i] = shown ? 1 : 0;
 
-        const mat = dot.material as T.MeshStandardMaterial;
-        if (isSelected) {
-          mat.color.set("#e9ae58");
-          mat.emissive.set("#b17830");
-          mat.emissiveIntensity = 0.5;
-        } else if (isFocusedMeridian) {
-          const m = meridians.find((mm) => mm.id === mid);
-          mat.color.set(m?.color ?? "#4e958b");
-          mat.emissive.set("#24463e");
-          mat.emissiveIntensity = 0.25;
-        } else {
-          mat.color.set("#4e958b");
-          mat.emissive.set("#24463e");
-          mat.emissiveIntensity = 0.2;
-        }
-        mat.opacity = 1;
-        mat.roughness = 0.3;
-        dot.scale.setScalar(isSelected ? 1.4 : 1);
+        setInstance(i, shown, isSelected ? 1.4 : i === hovered ? 1.35 : 1);
+
+        if (isSelected) color.set("#e9ae58");
+        else if (i === hovered) color.set("#8fd8cf");
+        else if (isFocusedMeridian) color.set(meridians.find((mm) => mm.id === m.meridianId)?.color ?? "#4e958b");
+        else color.set("#4e958b");
+        inst.setColorAt(i, color);
       }
 
-      // 标签：只在成员变化时重建（sprite 跟随世界坐标，无需每帧重建）
-      const wanted: string[] = [];
-      for (const dot of markers) {
-        const code = dot.userData.point as string;
-        if (dot.visible && code && s.highlightedPoints.includes(code)) wanted.push(code);
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+
+      // 选中穴位的名字标签：只在成员变化时重建
+      const wanted = new Set<string>();
+      for (let i = 0; i < info.length; i++) {
+        if (vis[i] && highlighted.has(info[i].code)) wanted.add(info[i].code);
       }
-      const sig = wanted.join(",");
-      if (sig !== labelSigRef.current && labelGroup) {
+      const sig = Array.from(wanted).sort().join(",");
+      if (sig !== labelSigRef.current) {
         labelSigRef.current = sig;
         disposeSpriteGroup(labelGroup);
         if (s.showPoints) {
-          for (const dot of markers) {
-            const code = dot.userData.point as string;
-            const name = dot.userData.name as string;
-            if (!name || !wanted.includes(code)) continue;
-            const sprite = makeLabelSprite(name);
-            sprite.position.copy(dot.position);
+          for (let i = 0; i < info.length; i++) {
+            const m = info[i];
+            if (!vis[i] || !wanted.has(m.code)) continue;
+            const sprite = makeLabelSprite(m.name);
+            sprite.position.copy(m.pos);
             sprite.position.y += 0.07;
             labelGroup.add(sprite);
           }
@@ -338,15 +373,18 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
 
     const applyLineState = () => {
       const s = stateRef.current;
-      const meridianRootNow = meridianRootRef.current;
-      if (!meridianRootNow) return;
-      meridianRootNow.visible = s.showMeridians;
-      for (const line of meridianRootNow.children as unknown as T.LineSegments[]) {
+      const mr = meridianRootRef.current;
+      if (!mr) return;
+      mr.visible = s.showMeridians;
+      for (const line of mr.children as unknown as T.LineSegments[]) {
         const id = line.userData.meridian as string;
         line.visible = s.showMeridians;
         if (line.material instanceof T.LineBasicMaterial) {
           if (s.highlightedMeridian) {
             line.material.opacity = id === s.highlightedMeridian ? 1.0 : (s.soloMeridian ? 0.06 : 0.28);
+          } else if (s.scopeCodes) {
+            // 看局部时经络线退为背景，避免横穿屏幕的彩线干扰
+            line.material.opacity = 0.1;
           } else {
             line.material.opacity = 0.45;
           }
@@ -359,10 +397,31 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     applyPointState();
     applyLineState();
 
-    // ---- 射线拾取（皮肤/骨骼参与遮挡）----
+    // ---- 射线拾取（皮肤/骨骼参与遮挡）+ hover ----
     const raycaster = new T.Raycaster();
     const pointer = new T.Vector2();
     let downX = 0, downY = 0;
+    let lastHoverCheck = 0;
+
+    const setPointerFromEvent = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.set(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster.setFromCamera(pointer, camera);
+    };
+
+    /** 命中最近的「可见」实例；被藏在身体后面的点不算命中 */
+    const pickInstance = (): number => {
+      const hits = raycaster.intersectObject(inst, false);
+      for (const h of hits) {
+        const id = h.instanceId;
+        if (id == null) continue;
+        if (visRef.current[id]) return id;
+      }
+      return -1;
+    };
 
     const onPointerDown = (e: PointerEvent) => {
       downX = e.clientX;
@@ -372,33 +431,81 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     const onPointerUp = (e: PointerEvent) => {
       const dx = e.clientX - downX;
       const dy = e.clientY - downY;
-      if (dx * dx + dy * dy > 36) return; // 超过 6px 视为拖拽
+      if (dx * dx + dy * dy > 36) return; // 拖拽
 
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.set(
-        ((e.clientX - rect.left) / rect.width) * 2 - 1,
-        -((e.clientY - rect.top) / rect.height) * 2 + 1
-      );
-      raycaster.setFromCamera(pointer, camera);
+      setPointerFromEvent(e);
 
-      const candidates: T.Object3D[] = markers.filter((m) => m.visible);
+      // 身体也参与检测：先撞到皮肤 = 点到身体，不是点到背面的穴位
+      const candidates: T.Object3D[] = [inst];
       const skin = scene.getObjectByName("body-skin");
       const bone = scene.getObjectByName("body-bone");
       if (skin) candidates.push(skin);
       if (bone) candidates.push(bone);
 
       const hits = raycaster.intersectObjects(candidates, false);
-      const first = hits[0];
-      if (first && typeof first.object.userData.point === "string") {
-        onPointClick?.(first.object.userData.point, first.object.userData.side as 1 | -1);
-      } else {
-        // 先撞到身体 → 视为点到空白，而不是点到背面的穴位
-        onEmptyClick?.();
+      for (const h of hits) {
+        if (h.object === inst) {
+          const id = h.instanceId ?? -1;
+          if (id >= 0 && visRef.current[id]) {
+            onPointClick?.(info[id].code, info[id].side);
+            return;
+          }
+          continue; // 命中了隐藏实例（缩放趋零），跳过继续找
+        }
+        break; // 先撞到身体 → 空白
       }
+      onEmptyClick?.();
     };
 
-    renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    renderer.domElement.addEventListener("pointerup", onPointerUp);
+    const onPointerMove = (e: PointerEvent) => {
+      const now = performance.now();
+      if (now - lastHoverCheck < 45) return;
+      lastHoverCheck = now;
+
+      setPointerFromEvent(e);
+      const id = pickInstance();
+      const el = renderer.domElement;
+      if (id === hoveredRef.current) return;
+
+      hoveredRef.current = id;
+      el.style.cursor = id >= 0 ? "pointer" : "default";
+
+      if (id >= 0) {
+        const m = info[id];
+        const c = hoverLabel.canvas;
+        const cx = c.getContext("2d")!;
+        cx.font = LABEL_FONT;
+        const textW = Math.ceil(cx.measureText(m.name).width);
+        const w = textW + 48, h = 88;
+        if (c.width !== w) c.width = w;
+        paintLabel(cx, m.name, w, h);
+        hoverLabel.tex.needsUpdate = true;
+        hoverLabel.sprite.scale.set(0.09 * (w / h), 0.09, 1);
+        hoverLabel.sprite.position.copy(m.pos);
+        hoverLabel.sprite.position.y += 0.075;
+        hoverLabel.sprite.visible = true;
+      } else {
+        hoverLabel.sprite.visible = false;
+      }
+
+      applyPointState();
+      invalidate();
+    };
+
+    const onPointerLeave = () => {
+      if (hoveredRef.current === -1) return;
+      hoveredRef.current = -1;
+      hoverLabel.sprite.visible = false;
+      renderer.domElement.style.cursor = "default";
+      applyPointState();
+      invalidate();
+    };
+
+    const el = renderer.domElement;
+    el.addEventListener("pointerdown", onPointerDown);
+    el.addEventListener("pointerup", onPointerUp);
+    el.addEventListener("pointermove", onPointerMove);
+    el.addEventListener("pointerleave", onPointerLeave);
 
     // ---- 每帧循环：相机变化 → 重算朝向；动点流 → 推进 ----
     let raf = 0;
@@ -441,34 +548,43 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
 
     return () => {
       cancelAnimationFrame(raf);
-      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      renderer.domElement.removeEventListener("pointerup", onPointerUp);
-      markers.forEach((m) => { (m.material as T.Material).dispose(); });
+      el.removeEventListener("pointerdown", onPointerDown);
+      el.removeEventListener("pointerup", onPointerUp);
+      el.removeEventListener("pointermove", onPointerMove);
+      el.removeEventListener("pointerleave", onPointerLeave);
+      el.style.cursor = "default";
+
+      inst.dispose();
       sphere.dispose();
-      normalMat.dispose();
-      meridianMats.forEach((m) => m.dispose());
+      pointMat.dispose();
       meridianRoot.children.forEach((o) => {
         const l = o as T.LineSegments;
         l.geometry.dispose();
         (l.material as T.Material).dispose();
       });
       disposeSpriteGroup(labelGroup);
+      hoverLabel.tex.dispose();
+      (hoverLabel.sprite.material as T.SpriteMaterial).dispose();
+
       curveMapRef.current = new Map();
       applyRef.current = null;
       applyLinesRef.current = null;
       labelSigRef.current = "";
+      hoveredRef.current = -1;
+      instRef.current = null;
+      infoRef.current = [];
       scene.remove(root);
     };
   }, [scene, camera, renderer, points, meridians, meridianSurfaceData, onPointClick, onEmptyClick]);
 
   // ---- 状态变化 → 立即重算并补画 ----
-  // 依赖里带上 points / meridianSurfaceData：构建 effect 要等场景与数据就绪，
+  // 依赖里带 points / meridianSurfaceData：构建 effect 要等场景与数据就绪，
   // 少了它们，首帧（scene 还是 null）算完就再也不会重算。
   useEffect(() => {
     applyRef.current?.();
     applyLinesRef.current?.();
     invalidate();
-  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, facingOnly, soloMeridian, meridians, points, meridianSurfaceData]);
+  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, facingOnly, soloMeridian, scopeCodes, meridians, points, meridianSurfaceData]);
 
   // ---- 经络动点流：聚焦的经 → 建/销毁 ----
   useEffect(() => {
@@ -482,7 +598,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     }
     const flowRoot = flowRootRef.current;
 
-    // 清空旧流
     flowEntriesRef.current = [];
     for (const d of flowDisposablesRef.current) d.dispose();
     flowDisposablesRef.current = [];
@@ -503,7 +618,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     const up = new T.Vector3(0, 1, 0);
 
     for (const curve of curves) {
-      // 动点
       const count = 48;
       const geo = new T.BufferGeometry();
       geo.setAttribute("position", new T.BufferAttribute(new Float32Array(count * 3), 3));
@@ -543,5 +657,5 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     invalidate();
   }, [highlightedMeridian, showMeridians, meridians, points, meridianSurfaceData]);
 
-  return { rootRef, markersRef };
+  return { rootRef, instRef };
 }

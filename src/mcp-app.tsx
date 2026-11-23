@@ -70,8 +70,16 @@ function TcmApp() {
   const [pointNames, setPointNames] = useState<[string, string][]>([]);
   const [pointDetails, setPointDetails] = useState<Map<string, PointDetail>>(new Map());
   const [displayMode, setDisplayMode] = useState<string>("inline");
-  const [controlCmd, setControlCmd] = useState<{ action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus"; nonce: number; target?: [number, number, number] } | null>(null);
+  const [controlCmd, setControlCmd] = useState<{
+    action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view";
+    nonce: number; target?: [number, number, number]; view?: "front" | "back" | "left" | "right";
+  } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // 区域过滤（P1）：null = 显示全部
+  const [scopeRegion, setScopeRegion] = useState<string | null>(null);
+  const [regionRailOpen, setRegionRailOpen] = useState(false);
+  const [regions, setRegions] = useState<{ regions: Array<{ id: string; name: string; count: number }>; byPoint: Record<string, string> } | null>(null);
+  const [hintVisible, setHintVisible] = useState(true);
 
   const pointNameMap = useMemo(() => new Map(pointNames), [pointNames]);
 
@@ -82,9 +90,26 @@ function TcmApp() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
   }, []);
 
-  const sendControl = (action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus", target?: [number, number, number]) => {
-    setControlCmd({ action, target, nonce: Date.now() });
+  const sendControl = (action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view", target?: [number, number, number], view?: "front" | "back" | "left" | "right") => {
+    setControlCmd({ action, target, view, nonce: Date.now() });
   };
+
+  // 区域过滤：把「区域 id」翻译成「穴位 code 集合」交给覆盖层
+  const scopeCodes = useMemo<Set<string> | null>(() => {
+    if (!scopeRegion || !regions) return null;
+    const set = new Set<string>();
+    for (const [code, id] of Object.entries(regions.byPoint)) {
+      if (id === scopeRegion) set.add(code);
+    }
+    return set;
+  }, [scopeRegion, regions]);
+
+  // 首屏引导提示：8 秒后自动淡出
+  useEffect(() => {
+    if (loadingProgress < 100) return;
+    const t = window.setTimeout(() => setHintVisible(false), 8000);
+    return () => window.clearTimeout(t);
+  }, [loadingProgress]);
 
   // 稳定引用，避免教学覆盖层在每次渲染时被销毁重建
   const onPointClick = useCallback((code: string) => {
@@ -406,6 +431,10 @@ function TcmApp() {
         const relRes: any = await app.readServerResource({ uri: "data://relations" });
         if (!cancelled) setRelations(JSON.parse(relRes?.contents?.[0]?.text ?? '{"symptoms":{},"principles":{},"pointRelations":{}}'));
         updateProgress(98);
+
+        // 身体区域归一化表（区域过滤用）
+        const regRes: any = await app.readServerResource({ uri: "data://regions" });
+        if (!cancelled) setRegions(JSON.parse(regRes?.contents?.[0]?.text ?? '{"regions":[],"byPoint":{}}'));
       } catch (e) {
         console.error("load data via resource failed:", e);
         setLoadError(e instanceof Error ? `${e.message}` : String(e));
@@ -434,6 +463,7 @@ function TcmApp() {
     points, meridians: MERIDIAN_DATA, meridianSurfaceData: meridianSurface,
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
     facingOnly, soloMeridian, invalidateRef,
+    scopeCodes,
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
   });
@@ -546,6 +576,8 @@ function TcmApp() {
         onToggleSolo={() => setSoloMeridian(!soloMeridian)}
         facingOnly={facingOnly}
         onToggleFacing={() => setFacingOnly(!facingOnly)}
+        regionActive={regionRailOpen || !!scopeRegion}
+        onToggleRegion={() => setRegionRailOpen(!regionRailOpen)}
       />}
 
       {/* 症状面板（一级入口，点「症状」按钮滑入） */}
@@ -605,6 +637,58 @@ function TcmApp() {
         <button onClick={() => sendControl("rotateRight")} style={ctrlBtn}>↻</button>
       </div>
 
+      {/* 四机位：正 / 背 / 左 / 右 */}
+      <div style={{
+        position: "absolute", bottom: immersive ? 16 : 60, left: 56,
+        display: "flex", gap: 2,
+        background: "rgba(20,20,36,0.8)", borderRadius: 8, padding: 4,
+        backdropFilter: "blur(12px)",
+      }}>
+        {([["正", "front"], ["背", "back"], ["左", "left"], ["右", "right"]] as const).map(([label, v]) => (
+          <button key={v} onClick={() => sendControl("view", undefined, v)} title={`转到${label}面`} style={presetBtn}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* 区域过滤 chip 条 */}
+      {regionRailOpen && regions && !immersive && (
+        <div style={{
+          position: "absolute", bottom: 62, left: "50%", transform: "translateX(-50%)",
+          display: "flex", flexWrap: "wrap", gap: 6, padding: "10px 12px",
+          maxWidth: "min(640px, 92vw)", justifyContent: "center",
+          background: "rgba(20,20,36,0.94)", borderRadius: 12,
+          border: "1px solid rgba(101,217,235,0.18)", backdropFilter: "blur(12px)", zIndex: 9,
+        }}>
+          <span style={{ color: "#8a93a8", fontSize: 12, alignSelf: "center", marginRight: 2 }}>
+            部位
+          </span>
+          <button onClick={() => setScopeRegion(null)} style={chipBtn(!scopeRegion)}>全部</button>
+          {regions.regions.map((r) => (
+            <button
+              key={r.id}
+              onClick={() => setScopeRegion(scopeRegion === r.id ? null : r.id)}
+              style={chipBtn(scopeRegion === r.id)}
+            >
+              {r.name}
+              <span style={{ opacity: 0.5, marginLeft: 4, fontSize: 11 }}>{r.count}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* 首屏引导 */}
+      {loadingProgress >= 100 && hintVisible && (
+        <div style={{
+          position: "absolute", left: "50%", bottom: immersive ? 72 : 106,
+          transform: "translateX(-50%)", padding: "7px 16px",
+          background: "rgba(20,20,36,0.86)", border: "1px solid rgba(101,217,235,0.25)",
+          borderRadius: 20, color: "#9fe8f5", fontSize: 12.5, pointerEvents: "none", zIndex: 7,
+        }}>
+          拖拽旋转 · 滚轮缩放 · 点击穴位看详情 · 悬停显示穴名
+        </div>
+      )}
+
       {/* 构建标记（排查「是否加载到最新前端代码」用；确认后可删） */}
       <div style={{
         position: "absolute", right: 8, bottom: 4, zIndex: 6, pointerEvents: "none",
@@ -658,3 +742,17 @@ const ctrlBtn: React.CSSProperties = {
   cursor: "pointer", fontSize: 16, display: "flex",
   alignItems: "center", justifyContent: "center", fontFamily: "system-ui",
 };
+
+const presetBtn: React.CSSProperties = {
+  width: 30, height: 30, border: "1px solid rgba(101,217,235,0.15)",
+  borderRadius: 5, background: "rgba(30,30,46,0.9)", color: "#9fe8f5",
+  cursor: "pointer", fontSize: 12, fontFamily: "system-ui", padding: 0,
+};
+
+const chipBtn = (active: boolean): React.CSSProperties => ({
+  padding: "5px 10px", borderRadius: 14, cursor: "pointer", fontSize: 12.5,
+  fontFamily: "system-ui",
+  border: `1px solid ${active ? "rgba(101,217,235,0.6)" : "rgba(255,255,255,0.12)"}`,
+  background: active ? "rgba(101,217,235,0.2)" : "rgba(255,255,255,0.04)",
+  color: active ? "#65d9eb" : "#b9c2d0",
+});

@@ -25,7 +25,13 @@ export interface BodyViewer3DProps {
   rendererRef?: React.MutableRefObject<T.WebGLRenderer | null>;
   showSkeleton: boolean;
   /** External control commands */
-  controlCmd?: { action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus"; nonce: number; target?: [number, number, number] } | null;
+  controlCmd?: {
+    action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view";
+    nonce: number;
+    target?: [number, number, number];
+    /** action === "view" 时生效：正/背/左/右 四机位 */
+    view?: "front" | "back" | "left" | "right";
+  } | null;
   /**
    * 按需重绘入口：覆盖层（穴位可见性、经络动点流）改了 Three 对象后，
    * 调用 invalidateRef.current?.() 让渲染循环补画一帧。
@@ -131,6 +137,17 @@ export default function BodyViewer3D({
         const dir = camera.position.clone().sub(controls.target).normalize();
         controls.target.copy(t);
         camera.position.copy(t).add(dir.multiplyScalar(0.6));
+        break;
+      }
+      case "view": {
+        // 四机位：保持距离与高度，把相机放到目标方位
+        const dirs: Record<string, [number, number, number]> = {
+          front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0],
+        };
+        const d = dirs[controlCmd.view ?? "front"];
+        if (!d) break;
+        const t = controls.target;
+        camera.position.set(t.x + d[0] * distance, t.y + d[1] * distance, t.z + d[2] * distance);
         break;
       }
     }

@@ -24,6 +24,9 @@ export interface BottomBarProps {
   /** 只显示朝向镜头一侧的穴位 */
   facingOnly: boolean;
   onToggleFacing: () => void;
+  /** 区域过滤入口 */
+  regionActive: boolean;
+  onToggleRegion: () => void;
 }
 
 const btn: React.CSSProperties = {
@@ -58,6 +61,11 @@ export function BottomBar(props: BottomBarProps) {
         title="只显示朝向镜头一侧的穴位，隐藏背面穴位"
         style={props.facingOnly ? activeBtn : btn}
       >朝前</button>
+      <button
+        onClick={props.onToggleRegion}
+        title="只看某个身体部位"
+        style={props.regionActive ? activeBtn : btn}
+      >区域</button>
       <div style={{ width: 1, background: "rgba(255,255,255,0.1)", margin: "4px 2px" }} />
       <button onClick={props.onSymptoms} style={props.symptomsOpen ? activeBtn : btn}>症状</button>
       {props.selectedType === "point" && <button onClick={props.onDetail} style={btn}>详情</button>}
