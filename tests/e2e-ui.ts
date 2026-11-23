@@ -215,7 +215,8 @@ async function main(): Promise<void> {
       check("卡片内容对得上点中的穴位", (await cardText(frame)).includes(hv.code), `expect ${hv.code}`);
     }
 
-    await page.mouse.click(box.x + 40, box.y + 40); // 左上角空白
+    // 右下角背景：避开顶左「查找」按钮、底部工具栏与停靠卡
+    await page.mouse.click(box.x + box.width - 30, box.y + box.height - 30);
     await page.waitForTimeout(500);
     check("点空白关闭标注卡", (await cardCount(frame)) === 0);
     const cleared = await snap(frame);
@@ -242,7 +243,7 @@ async function main(): Promise<void> {
       `paths=${lu?.flowPaths} particles=${lu?.particles}`);
     check("选中经络时出现「独显」按钮", (await bodyText(frame)).includes("独显"));
 
-    await page.mouse.click(box.x + 40, box.y + 40);
+    await page.mouse.click(box.x + box.width - 30, box.y + box.height - 30);
     await page.waitForTimeout(400);
 
     // ---------- 4. 视图开关 ----------
@@ -291,8 +292,62 @@ async function main(): Promise<void> {
     const front = (await snap(frame))!;
     check("「正」机位回到正面", front.camera[2] > 0, `camera=${front.camera.join(",")}`);
 
-    // ---------- 5. 古籍与问答 ----------
-    console.log("\n[5] 古籍抽屉 / AI 回答浮层");
+    // ---------- 5. 搜索与经脉导航 ----------
+    console.log("\n[5] 搜索 / 经脉导航");
+    await frame.locator("button", { hasText: "查找" }).first().click();
+    await page.waitForTimeout(400);
+    check("打开导航抽屉", (await frame.locator("[data-nav-panel]").count()) === 1);
+
+    await frame.locator("[data-nav-panel] input").fill("合谷");
+    await page.waitForTimeout(350);
+    check("汉字搜索命中合谷", (await frame.locator('[data-nav-panel] [data-nav-point="LI4"]').count()) > 0);
+    await frame.locator('[data-nav-panel] [data-nav-point="LI4"]').first().click();
+    await page.waitForTimeout(800);
+    check("点搜索结果 → 弹出合谷卡", (await cardText(frame)).includes("LI4"));
+    check("选中后抽屉自动收起", (await frame.locator("[data-nav-panel]").count()) === 0);
+
+    await frame.locator("button", { hasText: "查找" }).first().click();
+    await page.waitForTimeout(300);
+    await frame.locator("[data-nav-panel] input").fill("hegu");
+    await page.waitForTimeout(350);
+    check("拼音搜索命中 LI4", (await frame.locator('[data-nav-panel] [data-nav-point="LI4"]').count()) > 0);
+    await frame.locator("[data-nav-panel] input").fill("ST36");
+    await page.waitForTimeout(350);
+    check("编码搜索命中 ST36", (await frame.locator('[data-nav-panel] [data-nav-point="ST36"]').count()) > 0);
+
+    await frame.locator("[data-nav-panel] input").fill("");
+    await page.waitForTimeout(350);
+    await frame.locator('[data-nav-meridian="LU"]').first().click();
+    await page.waitForTimeout(900);
+    const navLu = (await snap(frame))!;
+    check("点经脉 → 聚焦 + 独显本经", navLu.focusedMeridian === "LU" && navLu.visible === 22,
+      `focused=${navLu.focusedMeridian} visible=${navLu.visible}`);
+    check("经脉展开后列出本经穴位", (await frame.locator("[data-nav-panel] [data-nav-point]").count()) >= 11,
+      `chips=${await frame.locator("[data-nav-panel] [data-nav-point]").count()}`);
+    await frame.locator('[data-nav-panel] [data-nav-point="LU11"]').first().click();
+    await page.waitForTimeout(800);
+    check("从经脉列表点穴 → 弹出穴位卡", (await cardText(frame)).includes("LU11"));
+
+    // 卡片开着时再开抽屉：左停靠要避开面板（leftInset），二者不能重叠
+    await frame.locator("button", { hasText: "查找" }).first().click();
+    await page.waitForTimeout(600);
+    const geo = await frame.evaluate(() => {
+      const c = document.querySelector("[data-callout]")?.getBoundingClientRect();
+      const p = document.querySelector("[data-nav-panel]")?.getBoundingClientRect();
+      if (!c || !p) return null;
+      const ox = Math.max(0, Math.min(c.right, p.right) - Math.max(c.left, p.left));
+      const oy = Math.max(0, Math.min(c.bottom, p.bottom) - Math.max(c.top, p.top));
+      return { ox: Math.round(ox), oy: Math.round(oy), cardLeft: Math.round(c.left), panelRight: Math.round(p.right) };
+    });
+    check("卡片与导航抽屉不重叠", !!geo && (geo.ox === 0 || geo.oy === 0),
+      geo ? `overlap=${geo.ox}x${geo.oy} cardLeft=${geo.cardLeft} panelRight=${geo.panelRight}` : "缺少元素");
+
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    check("Esc 关闭抽屉", (await frame.locator("[data-nav-panel]").count()) === 0);
+
+    // ---------- 6. 古籍与问答 ----------
+    console.log("\n[6] 古籍抽屉 / AI 回答浮层");
     await page.evaluate(() => (window as any).__host.callTool("open_book", { classic_id: "zhenjiu_dajeng" }));
     await page.waitForTimeout(1200);
     t = await bodyText(frame);

@@ -21,6 +21,7 @@ import { DialogFloat } from "./dialog-float.tsx";
 import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
 import { BookDrawer } from "./book-drawer.tsx";
 import { SymptomPanel } from "./symptom-panel.tsx";
+import { NavPanel, type NavPoint } from "./nav-panel.tsx";
 import type { RelationsData } from "./relations.ts";
 
 // 构建标记：确认宿主加载的是否为最新前端代码（界面右下角小字显示）
@@ -56,6 +57,7 @@ function TcmApp() {
   const [soloMeridian, setSoloMeridian] = useState(true);
   const [dialogVisible, setDialogVisible] = useState(false);
   const [symptomPanelOpen, setSymptomPanelOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const [bookOpen, setBookOpen] = useState(false);
   const [classicId, setClassicId] = useState("zhenjiu_dajeng");
   const [classicName, setClassicName] = useState("针灸大成");
@@ -83,6 +85,12 @@ function TcmApp() {
 
   const pointNameMap = useMemo(() => new Map(pointNames), [pointNames]);
 
+  // 导航面板数据：编码/名称/拼音/归经（拼音字段来自 data://points）
+  const navPoints = useMemo<NavPoint[]>(() =>
+    Array.from(pointDetails.values()).map((d) => ({
+      code: d.code, name: d.name, pinyin: (d as any).pinyin, meridianId: d.meridianId,
+    })), [pointDetails]);
+
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -103,6 +111,20 @@ function TcmApp() {
     }
     return set;
   }, [scopeRegion, regions]);
+
+  // Esc：优先关最上层的浮层（抽屉 → 对话 → 选中），这是桌面端肌肉记忆
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (navOpen) { setNavOpen(false); return; }
+      if (symptomPanelOpen) { setSymptomPanelOpen(false); return; }
+      if (bookOpen) { setBookOpen(false); return; }
+      if (dialogVisible) { setDialogVisible(false); return; }
+      setCallouts([]); setHighlightedPoints([]); setHighlightedMeridian(null); setScopeRegion(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [navOpen, symptomPanelOpen, bookOpen, dialogVisible]);
 
   // 首屏引导提示：8 秒后自动淡出
   useEffect(() => {
@@ -517,6 +539,7 @@ function TcmApp() {
         camera={cameraRef.current}
         canvasWidth={viewport.width}
         canvasHeight={viewport.height}
+        leftInset={navOpen ? 272 : symptomPanelOpen ? 280 : 0}
         pointNames={pointNameMap}
         onDetail={(code) => callbacks.setCalloutMode(code, "expanded")}
         onClose={(code) => callbacks.closeCallout(code)}
@@ -534,13 +557,26 @@ function TcmApp() {
         }}
       />
 
+      <div style={{ position: "absolute", top: 10, left: 10, zIndex: 6 }}>
+        <button
+          onClick={() => { setNavOpen(!navOpen); setSymptomPanelOpen(false); }}
+          title="搜索穴位 / 浏览经脉"
+          style={{
+            padding: "6px 14px", border: "1px solid rgba(101,217,235,0.3)",
+            borderRadius: 6, background: navOpen ? "rgba(101,217,235,0.2)" : "rgba(30,30,46,0.9)",
+            color: navOpen ? "#65d9eb" : "#aaa", cursor: "pointer", fontSize: 13,
+            backdropFilter: "blur(8px)",
+          }}
+        >查找</button>
+      </div>
+
       {loadingProgress >= 0 && loadingProgress < 100 && (
-        <div style={{ position: "absolute", top: 10, left: 10, padding: "8px 16px", background: "rgba(0,0,0,0.7)", color: "#65d9eb", borderRadius: 4, fontSize: 14 }}>
+        <div style={{ position: "absolute", top: 52, left: 10, padding: "8px 16px", background: "rgba(0,0,0,0.7)", color: "#65d9eb", borderRadius: 4, fontSize: 14 }}>
           加载中... {loadingProgress}%
         </div>
       )}
       {loadingProgress < 0 && (
-        <div style={{ position: "absolute", top: 10, left: 10, padding: "8px 16px", background: "rgba(120,30,30,0.85)", color: "#ff8a8a", borderRadius: 4, fontSize: 13, maxWidth: "80%" }}>
+        <div style={{ position: "absolute", top: 52, left: 10, padding: "8px 16px", background: "rgba(120,30,30,0.85)", color: "#ff8a8a", borderRadius: 4, fontSize: 13, maxWidth: "80%" }}>
           数据加载失败：{loadError || "未知错误"}
         </div>
       )}
@@ -567,7 +603,7 @@ function TcmApp() {
         onQuiz={() => {}}
         onLibrary={() => linkageRef.current?.dispatch({ type: "book_requested" })}
         onAsk={() => setDialogVisible(true)}
-        onSymptoms={() => setSymptomPanelOpen(!symptomPanelOpen)}
+        onSymptoms={() => { setSymptomPanelOpen(!symptomPanelOpen); setNavOpen(false); }}
         symptomsOpen={symptomPanelOpen}
         showPoints={showPoints}
         showMeridians={showMeridians}
@@ -580,6 +616,20 @@ function TcmApp() {
         regionActive={regionRailOpen || !!scopeRegion}
         onToggleRegion={() => setRegionRailOpen(!regionRailOpen)}
       />}
+
+      {/* 穴位搜索 / 经脉导航（左抽屉） */}
+      <NavPanel
+        visible={navOpen}
+        points={navPoints}
+        meridians={MERIDIAN_DATA}
+        highlightedMeridian={highlightedMeridian}
+        onClose={() => setNavOpen(false)}
+        onSelectPoint={(code) => {
+          setNavOpen(false);
+          linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" });
+        }}
+        onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
+      />
 
       {/* 症状面板（一级入口，点「症状」按钮滑入） */}
       <SymptomPanel
