@@ -19,6 +19,7 @@ npm run test:ui      # 真实端到端：真宿主 + 真 MCP 协议 + 真鼠标�
 npm run test:e2e     # 协议层端到端（工具/资源返回）
 npm run audit        # 数据完备度审计（30 项指标）
 npm run migrate      # 从 docs/source 与 ref 迁移固定数据到 data/tcm.db
+npm run migrate:b2   # B2 抽取管线（现代主治/别名/刺灸/配穴/多书条文/经脉病候，逐项自带验收）
 ```
 
 本仓库是 MCP App：宿主通过 MCP 协议拉起 `open_acupuncture_app` 工具后渲染 `ui://tcm-acupuncture/mcp-app.html`。
@@ -55,6 +56,11 @@ ref/           外部数据源本地副本（**不入库**，见下）
 | 经外奇穴名称与定位 | 51 个奇穴条款/页码 | GB/T 40997-2021《经外奇穴名称与定位》 | 国标（引用事实） |
 | 现代主治关键词 | 361 穴现代主治 | WHO 2008《标准针灸穴位定位》+ *Chinese Acupuncture and Moxibustion* (1999)，经 TARA 整理 | 引用事实 + 标注页码 |
 | 古籍原文 | 条文与循行 | 中医笈成（jicheng.tw）整理本；辅以 Wikisource / ctext.org | **CC0**（对公有领域文本的整理）/ 公有领域 |
+| 穴位别名 | 65 穴 / 83 条 | 《针灸甲乙经》卷三「諸穴」的「一名X」 | CC0（笈成整理本） |
+| 古籍刺灸法 | 249 穴（刺入/灸壮原句） | 《针灸甲乙经》卷三「諸穴」 | CC0 |
+| 多书古籍条文 | 1595 条 / 4 部（大成·甲乙经·资生经·聚英） | 笈成 CC0 全文，按「穴条 / 主治」语法位置抽取 | CC0 |
+| 十二经病候 | 12 经（是动病/所生病原文） | 《黄帝内经灵枢集注·经脉第十》（笈成 CC0） | CC0 |
+| 治症配穴 | 143 条（带卷/篇/条目号） | 《针灸大成》卷九「治症總要」 | CC0 |
 | 经络循行 passage | 19 条简体循行 + 3D 节点 | meridian-atlas `lib/*-course.json`（事实数据） | 只引用事实，不复制其 AGPL 代码 |
 | 穴位主治/定位事实 | 主治扫描、骨度关系 | meridian-atlas `primary-indication-scan` / `location-facts` | 同上（事实数据） |
 

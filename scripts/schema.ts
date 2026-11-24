@@ -186,6 +186,53 @@ const SCHEMA_SQL = `
       PRIMARY KEY (combination_id, point_code)
   );
 
+  -- 现代主治（WHO 2008 + TARA 整理，经 meridian-atlas point-reference 迁移）
+  CREATE TABLE IF NOT EXISTS point_indications_modern (
+      point_code  TEXT PRIMARY KEY,
+      indications TEXT NOT NULL,
+      region      TEXT,
+      source_id   TEXT,
+      reference   TEXT,
+      page        INTEGER,
+      curation    TEXT
+  );
+
+  -- 古籍刺灸法（甲乙經卷三「諸穴」：刺入X分 / 灸X壯）
+  CREATE TABLE IF NOT EXISTS point_technique (
+      id          INTEGER PRIMARY KEY,
+      point_code  TEXT NOT NULL,
+      source      TEXT NOT NULL,
+      volume      TEXT,
+      chapter     TEXT,
+      needle      TEXT,
+      moxa        TEXT,
+      excerpt     TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_point_technique_point ON point_technique(point_code);
+
+  -- 多书古籍条文（按穴位聚合，带书名/卷/篇/行号）
+  CREATE TABLE IF NOT EXISTS point_classics (
+      id          INTEGER PRIMARY KEY,
+      point_code  TEXT NOT NULL,
+      book_id     TEXT NOT NULL,
+      book_name   TEXT NOT NULL,
+      volume      TEXT,
+      chapter     TEXT,
+      line_start  INTEGER,
+      line_end    INTEGER,
+      excerpt     TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_point_classics_point ON point_classics(point_code);
+  CREATE INDEX IF NOT EXISTS idx_point_classics_book ON point_classics(book_id);
+
+  -- 经脉病候（灵枢·经脉：是动则病 / 所生病）
+  CREATE TABLE IF NOT EXISTS meridian_channel (
+      meridian_id TEXT PRIMARY KEY,
+      book        TEXT NOT NULL,
+      chapter     TEXT,
+      text        TEXT NOT NULL
+  );
+
   CREATE TABLE IF NOT EXISTS anatomy_systems (
       id          TEXT PRIMARY KEY,
       name_zh     TEXT NOT NULL,

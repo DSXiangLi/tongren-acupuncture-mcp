@@ -17,6 +17,7 @@
     "normalize-region": "tsx scripts/normalize-region.ts",
     "lint-wiki": "tsx scripts/lint-wiki.ts",
     "audit": "tsx scripts/audit-data.ts",
+    "migrate:b2": "tsx scripts/migrate-b2.ts",
     "test:e2e": "tsx tests/e2e-mcp.ts",
     "test:ui": "tsx tests/e2e-ui.ts",
     "archive": "tsx scripts/archive-manifest.ts",

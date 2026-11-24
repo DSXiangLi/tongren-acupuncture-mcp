@@ -54,7 +54,7 @@ const nExtra = q1("SELECT COUNT(*) FROM points WHERE catalog='extra'");
 
 add("基础信息", "穴位总数", nPoints, nPoints, `标准 ${nStandard} + 奇穴 ${nExtra}`, "420");
 add("基础信息", "拼音", q1("SELECT COUNT(*) FROM points WHERE pinyin IS NOT NULL AND TRIM(pinyin)<>''"), nPoints, "", "100%");
-add("基础信息", "别名", q1("SELECT COUNT(*) FROM points WHERE aliases IS NOT NULL AND TRIM(aliases)<>''"), nPoints, "字段存在但全空", "≥30%");
+add("基础信息", "别名", q1("SELECT COUNT(*) FROM points WHERE aliases IS NOT NULL AND TRIM(aliases)<>''"), nPoints, "来自《针灸甲乙经》卷三「一名X」", "≥30%");
 add("基础信息", "国标条款号", q1("SELECT COUNT(*) FROM points WHERE standard_clause IS NOT NULL AND TRIM(standard_clause)<>''"), nPoints, "", "100%");
 
 const nLoc = q1("SELECT COUNT(DISTINCT point_code) FROM location_facts");
@@ -69,17 +69,26 @@ add("定位", "区域归一映射", regionMapCount, nPoints, `原 region 列仍�
 const nCat = q1("SELECT COUNT(DISTINCT point_code) FROM point_categories");
 const catKinds = q(`SELECT DISTINCT category FROM point_categories`).map((r) => r[0]);
 add("穴类", "有特定穴属性", nCat, nPoints, `仅 ${catKinds.join("/")} 共 ${catKinds.length} 类`, "≥60%");
-add("穴类", "特定穴种类数", catKinds.length, 22, "缺郄/募/背俞/八会/下合/八脉交会/交会", "22");
+add("穴类", "特定穴种类数", catKinds.length, 22, `仅 ${catKinds.join("/")}；八脉交会 8 条另见经络表`, "22");
 
 const nInn = q1("SELECT COUNT(DISTINCT point_code) FROM innervation");
 add("神经", "有神经节段", nInn, nPoints, "整表 0 行", "≥80%");
 
 const nCombo = q1("SELECT COUNT(*) FROM combinations");
 const nComboPts = q1("SELECT COUNT(DISTINCT point_code) FROM combination_points");
-add("配伍", "配穴方案数", nCombo, 120, "目前只有消渴 5 条", "≥120");
+add("配伍", "配穴方案数", nCombo, 120, `消渴 5 + 大成卷九治症總要 ${q1("SELECT COUNT(*) FROM combinations WHERE id LIKE 'dcd-%'")} 条`, "≥120");
 add("配伍", "被配伍覆盖穴位", nComboPts, nPoints, "", "≥70%");
 
-add("经络", "循行分节（sections）", q1("SELECT COUNT(*) FROM meridian_sections"), 14, "整表 0 行", "14 经 × 3-8 节");
+add("主治", "现代主治（WHO 2008）", q1("SELECT COUNT(*) FROM point_indications_modern"), nPoints, "仅标准穴 361 条（奇穴无）", "361");
+
+const nClassicPts = q1("SELECT COUNT(DISTINCT point_code) FROM point_classics");
+const nClassicBooks = q1("SELECT COUNT(DISTINCT book_id) FROM point_classics");
+add("古籍", "多书条文条目", q1("SELECT COUNT(*) FROM point_classics"), 2000, `覆盖 ${nClassicPts} 穴 / ${nClassicBooks} 部书`, "≥2000 条");
+add("古籍", "每穴 ≥3 部书", q1(`SELECT COUNT(*) FROM (SELECT point_code FROM point_classics GROUP BY point_code HAVING COUNT(DISTINCT book_id)>=3)`), nPoints, "", "≥70%");
+add("刺灸", "古籍刺灸（甲乙经）", q1("SELECT COUNT(DISTINCT point_code) FROM point_technique"), nPoints, "手经部分穴条不在该卷，覆盖有限", "≥50%");
+
+add("经络", "循行分节（sections）", q1("SELECT COUNT(*) FROM meridian_sections"), 14, `DB 表仍为 0；循行原文在 lib/*-course.json（19 条 passage）`, "14 经 × 3-8 节");
+add("经络", "十二经病候（是动/所生病）", q1("SELECT COUNT(*) FROM meridian_channel"), 12, "灵枢集注·经脉第十", "12");
 add("经络", "八脉交会穴", q1("SELECT COUNT(*) FROM vessel_confluent"), 8, "", "8");
 add("经络", "络脉条目", q1("SELECT COUNT(*) FROM luo_vessels"), 15, "", "15+");
 
