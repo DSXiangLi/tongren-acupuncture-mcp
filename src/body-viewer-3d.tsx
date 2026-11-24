@@ -26,11 +26,13 @@ export interface BodyViewer3DProps {
   showSkeleton: boolean;
   /** External control commands */
   controlCmd?: {
-    action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view";
+    action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view" | "frame";
     nonce: number;
     target?: [number, number, number];
-    /** action === "view" 时生效：正/背/左/右 四机位 */
+    /** action === "view" / "frame" 时生效：正/背/左/右 四机位 */
     view?: "front" | "back" | "left" | "right";
+    /** action === "frame" 时生效：相机到目标点的距离（由区域包围盒算出） */
+    distance?: number;
   } | null;
   /**
    * 按需重绘入口：覆盖层（穴位可见性、经络动点流）改了 Three 对象后，
@@ -153,6 +155,21 @@ export default function BodyViewer3D({
         // 刚从穴位 focus 过来时距离只有 0.6，只换方向会像「按了没反应」
         const dist = Math.max(distance, 1.6);
         camera.position.set(t.x + d[0] * dist, t.y + d[1] * dist, t.z + d[2] * dist);
+        break;
+      }
+      case "frame": {
+        // 区域取景：目标点 + 方位 + 距离一次到位。
+        // 只做「隐藏其它穴位」而不动相机会出现「选了腰骶，屏幕上只剩两个点」——
+        // 因为背面穴被朝向剔除挡掉了（这是用户报「区域没反应」的真实原因之一）。
+        if (!controlCmd.target) break;
+        const t = new T.Vector3(controlCmd.target[0], controlCmd.target[1], controlCmd.target[2]);
+        const dirs: Record<string, [number, number, number]> = {
+          front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0],
+        };
+        const d = dirs[controlCmd.view ?? "front"] ?? [0, 0, 1];
+        const dist = controlCmd.distance ?? Math.max(distance, 1.2);
+        controls.target.copy(t);
+        camera.position.set(t.x + d[0] * dist, t.y + d[1] * dist + dist * 0.06, t.z + d[2] * dist);
         break;
       }
     }

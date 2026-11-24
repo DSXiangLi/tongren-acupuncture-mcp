@@ -284,6 +284,31 @@ async function main(): Promise<void> {
     check("点「全部」恢复", all.scopeSize === null && Math.abs(all.visible - reset.visible) <= 2,
       `visible=${all.visible} expect≈${reset.visible}`);
 
+    // 区域取景：只隐藏别的穴位不够——背面区域在正视机位下会被朝向剔除挡掉，
+    // 屏幕上只剩两三个点，用户就会说「点了没反应」。所以选区域必须连带取景。
+    await frame.locator("button").filter({ hasText: "腰骶" }).first().click();
+    await page.waitForTimeout(900);
+    const low = (await snap(frame))!;
+    const bl23 = await isVisible(frame, "BL23");
+    check("选「腰骶」→ 过滤生效（scope=56）", low.scopeSize === 56, `scope=${low.scopeSize} visible=${low.visible}`);
+    check("选「腰骶」→ 相机自动转到背面", low.camera[2] < -0.3, `camera=${low.camera.join(",")}`);
+    check("选「腰骶」→ 该区穴位真的落在屏幕里（BL23）", bl23 === true);
+    check("选「腰骶」→ 顶栏明示「只看：腰骶」", (await bodyText(frame)).includes("只看：腰骶"));
+
+    await frame.locator("button").filter({ hasText: /^手\s*37$/ }).first().click();
+    await page.waitForTimeout(900);
+    const hand = (await snap(frame))!;
+    const pc8 = await isVisible(frame, "PC8");
+    check("选「手」→ 过滤生效（scope=37）", hand.scopeSize === 37, `scope=${hand.scopeSize} visible=${hand.visible}`);
+    check("选「手」→ 相机拉近到手臂高度", hand.camera[2] < 1.0 && hand.camera[1] < 1.05, `camera=${hand.camera.join(",")}`);
+    check("选「手」→ 手部穴位可见（PC8）", pc8 === true);
+
+    await frame.locator("button", { hasText: "全部" }).first().click();
+    await page.waitForTimeout(700);
+    const all2 = (await snap(frame))!;
+    check("点「全部」恢复全量并回全景", all2.scopeSize === null && all2.camera[2] > 1.5,
+      `scope=${all2.scopeSize} camera=${all2.camera.join(",")}`);
+
     await frame.locator("button", { hasText: "背" }).first().click();
     await page.waitForTimeout(900);
     const back = (await snap(frame))!;

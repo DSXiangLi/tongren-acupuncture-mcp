@@ -74,8 +74,8 @@ function TcmApp() {
   const [pointDetails, setPointDetails] = useState<Map<string, PointDetail>>(new Map());
   const [displayMode, setDisplayMode] = useState<string>("inline");
   const [controlCmd, setControlCmd] = useState<{
-    action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view";
-    nonce: number; target?: [number, number, number]; view?: "front" | "back" | "left" | "right";
+    action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view" | "frame";
+    nonce: number; target?: [number, number, number]; view?: "front" | "back" | "left" | "right"; distance?: number;
   } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   // 区域过滤（P1）：null = 显示全部
@@ -103,8 +103,8 @@ function TcmApp() {
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
   }, []);
 
-  const sendControl = (action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view", target?: [number, number, number], view?: "front" | "back" | "left" | "right") => {
-    setControlCmd({ action, target, view, nonce: Date.now() });
+  const sendControl = (action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view" | "frame", target?: [number, number, number], view?: "front" | "back" | "left" | "right", distance?: number) => {
+    setControlCmd({ action, target, view, distance, nonce: Date.now() });
   };
 
   // 区域过滤：把「区域 id」翻译成「穴位 code 集合」交给覆盖层
@@ -117,6 +117,60 @@ function TcmApp() {
     return set;
   }, [scopeRegion, regions]);
 
+  // 区域取景：只把别的穴位藏起来是不够的——背面区域（肩背/腰骶）在正视机位下会被
+  // 朝向剔除挡掉，屏幕上只剩两三个点，看起来就像「点了没反应」。所以选区域时同时给
+  // 相机一个目标点 + 方位 + 距离，按该区域的包围盒算，保证整区落在画面里。
+  // 距离推导：竖直方向半高 / tan(fov/2=22.5°)，水平方向半宽 / (tan22.5° × 1.5 宽高比)。
+  const REGION_VIEW: Record<string, "front" | "back"> = useMemo(() => ({
+    head: "front", neck: "back", shoulderBack: "back", chestAbdomen: "front",
+    lowBack: "back", upperLimb: "front", hand: "front", lowerLimb: "front", foot: "front",
+  }), []);
+
+  const regionFrames = useMemo<Record<string, { center: [number, number, number]; distance: number }> | null>(() => {
+    if (!regions) return null;
+    const sums = new Map<string, { n: number; sy: number; sz: number }>();
+    for (const [code, id] of Object.entries(regions.byPoint)) {
+      const p = pointDetails.get(code)?.position;
+      if (!p) continue;
+      const a = sums.get(id) ?? { n: 0, sy: 0, sz: 0 };
+      a.n++; a.sy += p[1]; a.sz += p[2];
+      sums.set(id, a);
+    }
+    const out: Record<string, { center: [number, number, number]; distance: number }> = {};
+    for (const r of regions.regions) {
+      const a = sums.get(r.id);
+      if (!a || !a.n) continue;
+      const cy = a.sy / a.n, cz = a.sz / a.n;
+      let halfW = 0, halfH = 0, halfD = 0;
+      for (const [code, id] of Object.entries(regions.byPoint)) {
+        if (id !== r.id) continue;
+        const p = pointDetails.get(code)?.position;
+        if (!p) continue;
+        halfW = Math.max(halfW, Math.abs(p[0]));      // 双侧对称，取单侧 x 即半宽
+        halfH = Math.max(halfH, Math.abs(p[1] - cy));
+        halfD = Math.max(halfD, Math.abs(p[2] - cz));
+      }
+      const need = Math.max(halfH / 0.414, halfW / 0.62, (halfD + 0.12) / 0.414);
+      out[r.id] = { center: [0, cy, cz], distance: Math.min(2.4, Math.max(0.55, need * 1.18)) };
+    }
+    return out;
+  }, [regions, pointDetails]);
+
+  /** 选中/取消选中一个区域：改过滤 + 取景 + 明示反馈（toast），三者缺一都会像「没反应」 */
+  const applyRegion = (id: string | null) => {
+    const meta = id ? regions?.regions.find((r) => r.id === id) : null;
+    if (!id || id === scopeRegion) {
+      setScopeRegion(null);
+      sendControl("reset");
+      if (id) showToast("已退出区域过滤");
+      return;
+    }
+    setScopeRegion(id);
+    const f = regionFrames?.[id];
+    if (f) sendControl("frame", f.center, REGION_VIEW[id] ?? "front", f.distance);
+    showToast(`只看 ${meta?.name ?? id} · ${meta?.count ?? 0} 穴`);
+  };
+
   // Esc：优先关最上层的浮层（抽屉 → 对话 → 选中），这是桌面端肌肉记忆
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -125,11 +179,12 @@ function TcmApp() {
       if (symptomPanelOpen) { setSymptomPanelOpen(false); return; }
       if (bookOpen) { setBookOpen(false); return; }
       if (dialogVisible) { setDialogVisible(false); return; }
-      setCallouts([]); setHighlightedPoints([]); setHighlightedMeridian(null); setScopeRegion(null);
+      if (scopeRegion) { setScopeRegion(null); sendControl("reset"); setRegionRailOpen(false); return; }
+      setCallouts([]); setHighlightedPoints([]); setHighlightedMeridian(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [navOpen, symptomPanelOpen, bookOpen, dialogVisible]);
+  }, [navOpen, symptomPanelOpen, bookOpen, dialogVisible, scopeRegion]);
 
   // GPU 上下文丢失已久仍未恢复 → 给用户一个明确出口，别让他对着空白发呆
   useEffect(() => {
@@ -817,28 +872,37 @@ function TcmApp() {
       </div>
 
       {/* 区域过滤 chip 条 */}
-      {regionRailOpen && regions && !immersive && (
+      {regionRailOpen && !immersive && (
         <div style={{
           position: "absolute", bottom: 62, left: "50%", transform: "translateX(-50%)",
           display: "flex", flexWrap: "wrap", gap: 6, padding: "10px 12px",
-          maxWidth: "min(640px, 92vw)", justifyContent: "center",
+          maxWidth: "min(640px, 92vw)", justifyContent: "center", alignItems: "center",
           background: "rgba(20,20,36,0.94)", borderRadius: 12,
           border: "1px solid rgba(101,217,235,0.18)", backdropFilter: "blur(12px)", zIndex: 9,
         }}>
           <span style={{ color: "#8a93a8", fontSize: 12, alignSelf: "center", marginRight: 2 }}>
-            部位
+            {scopeRegion
+              ? `只看：${regions?.regions.find((r) => r.id === scopeRegion)?.name ?? scopeRegion}`
+              : "部位"}
           </span>
-          <button onClick={() => setScopeRegion(null)} style={chipBtn(!scopeRegion)}>全部</button>
-          {regions.regions.map((r) => (
-            <button
-              key={r.id}
-              onClick={() => setScopeRegion(scopeRegion === r.id ? null : r.id)}
-              style={chipBtn(scopeRegion === r.id)}
-            >
-              {r.name}
-              <span style={{ opacity: 0.5, marginLeft: 4, fontSize: 11 }}>{r.count}</span>
-            </button>
-          ))}
+          {!regions && (
+            <span style={{ color: "#ff8a8a", fontSize: 12 }}>区域数据未加载</span>
+          )}
+          {regions && (
+            <>
+              <button onClick={() => applyRegion(null)} style={chipBtn(!scopeRegion)}>全部</button>
+              {regions.regions.map((r) => (
+                <button
+                  key={r.id}
+                  onClick={() => applyRegion(scopeRegion === r.id ? null : r.id)}
+                  style={chipBtn(scopeRegion === r.id)}
+                >
+                  {r.name}
+                  <span style={{ opacity: 0.5, marginLeft: 4, fontSize: 11 }}>{r.count}</span>
+                </button>
+              ))}
+            </>
+          )}
         </div>
       )}
 
