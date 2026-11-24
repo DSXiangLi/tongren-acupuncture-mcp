@@ -16,8 +16,12 @@
     "build-index": "tsx scripts/build-index.ts",
     "normalize-region": "tsx scripts/normalize-region.ts",
     "lint-wiki": "tsx scripts/lint-wiki.ts",
+    "audit": "tsx scripts/audit-data.ts",
     "test:e2e": "tsx tests/e2e-mcp.ts",
-    "test:ui": "tsx tests/e2e-ui.ts"
+    "test:ui": "tsx tests/e2e-ui.ts",
+    "archive": "tsx scripts/archive-manifest.ts",
+    "archive:verify": "tsx scripts/archive-manifest.ts --verify",
+    "lint:tags": "tsx scripts/tag-lint.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.0.0",
@@ -48,6 +52,7 @@
     "@types/three": "^0.187.0",
     "concurrently": "^10.0.6",
     "cross-env": "^10.1.0",
+    "opencc-js": "^1.4.2",
     "playwright": "^1.65.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",

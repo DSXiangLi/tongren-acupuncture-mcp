@@ -18,9 +18,7 @@ export interface PointCalloutData {
   location: string;
   position: [number, number, number];
   mode: "compact" | "expanded";
-  activeTab: "basic" | "ai" | "innervation" | "relations";
-  aiContent?: { title: string; content: string };
-  innervationData?: string;
+  activeTab: "basic" | "relations";
   /** 该穴的知识关系（配伍/主治/归经/原理），来自 relations.json */
   relations?: PointRelations | null;
   screenX: number;
@@ -53,7 +51,7 @@ export interface PointCalloutProps {
   onDetail: () => void;
   onClose: () => void;
   onClassic: () => void;
-  onTabChange: (tab: "basic" | "ai" | "innervation" | "relations") => void;
+  onTabChange: (tab: "basic" | "relations") => void;
   /** 关系门回调：点配伍/主治/归经/原理中的穴位或经络 */
   onRelationPoint?: (code: string) => void;
   onRelationSymptom?: (symptom: string) => void;
@@ -73,7 +71,6 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
 
   const indicationsHtml = useMemo(() => renderMarkdown(data.keyIndications), [data.keyIndications]);
   const locationHtml = useMemo(() => renderMarkdown(data.location), [data.location]);
-  const aiHtml = useMemo(() => data.aiContent ? renderMarkdown(data.aiContent.content) : "", [data.aiContent]);
 
   if (!data.visible) return null;
 
@@ -141,7 +138,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
 
       {/* Tab */}
       <div style={{ display: "flex", borderBottom: `1px solid ${gold}22`, flexShrink: 0 }}>
-        {(["basic", "relations", "ai", "innervation"] as const).map((tab) => (
+        {(["basic", "relations"] as const).map((tab) => (
           <button key={tab} onClick={() => onTabChange(tab)} style={{
             flex: 1, padding: "6px 0", fontSize: 12,
             background: data.activeTab === tab ? `${gold}15` : "transparent",
@@ -149,7 +146,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
             color: data.activeTab === tab ? seal : "#9a8a70", cursor: "pointer",
             fontFamily: "inherit",
           }}>
-            {tab === "basic" ? "基础" : tab === "relations" ? "关系" : tab === "ai" ? "AI分析" : "神经"}
+            {tab === "basic" ? "详情" : "关系"}
           </button>
         ))}
       </div>
@@ -168,16 +165,6 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
             </div>
           </>
         )}
-        {data.activeTab === "ai" && (
-          <div className="md">
-            {data.aiContent ? (
-              <>
-                <div style={{ fontWeight: 600, marginBottom: 4, color: seal }}>{data.aiContent.title}</div>
-                <div dangerouslySetInnerHTML={{ __html: aiHtml }} />
-              </>
-            ) : <div style={{ color: "#9a8a70" }}>暂无 AI 分析内容</div>}
-          </div>
-        )}
         {data.activeTab === "relations" && (
           <RelationPanel
             data={data}
@@ -187,9 +174,6 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
             onRelationMeridian={onRelationMeridian}
             onRelationPrinciple={onRelationPrinciple}
           />
-        )}
-        {data.activeTab === "innervation" && (
-          <div className="md" style={{ color: "#5a4a30" }}>{data.innervationData || "暂无神经节段数据"}</div>
         )}
       </div>
 
@@ -218,7 +202,11 @@ function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, o
   onRelationPrinciple?: (principle: string) => void;
 }) {
   const rel = data.relations;
-  const hasRel = rel && (rel.combinations.length > 0 || rel.indications.length > 0 || rel.principles.length > 0);
+  // 归经与表里经也是关系（420 穴都有），漏算会让大量穴位显示「暂无关联关系数据」
+  const hasRel = !!rel && (
+    rel.combinations.length > 0 || rel.indications.length > 0 ||
+    rel.principles.length > 0 || !!rel.meridian || !!rel.pairedMeridian
+  );
 
   if (!hasRel) {
     return <div style={{ color: "#9a8a70", fontSize: 12 }}>该穴暂无关联关系数据</div>;

@@ -20,8 +20,7 @@ import { BottomBar, type ToolId } from "./bottom-bar.tsx";
 import { DialogFloat } from "./dialog-float.tsx";
 import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
 import { BookDrawer } from "./book-drawer.tsx";
-import { SymptomPanel } from "./symptom-panel.tsx";
-import { NavPanel, type NavPoint } from "./nav-panel.tsx";
+import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx";
 import { QuizBar, type QuizState } from "./quiz-bar.tsx";
 import type { RelationsData } from "./relations.ts";
 
@@ -53,13 +52,24 @@ function TcmApp() {
   const [showPoints, setShowPoints] = useState(true);
   const [showMeridians, setShowMeridians] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(false);
-  // 视图状态：聚焦经络时独显（朝向剔除已改为恒开，不再需要开关）
-  const [soloMeridian, setSoloMeridian] = useState(true);
-  const [dialogVisible, setDialogVisible] = useState(false);
-  const [symptomPanelOpen, setSymptomPanelOpen] = useState(false);
-  const [navOpen, setNavOpen] = useState(false);
+  // 视图状态：独显默认关（选中经络后 400 个穴瞬间消失，会被当成 bug；需要时手动打开）
+  const [soloMeridian, setSoloMeridian] = useState(false);
+  // ---- B1 状态机 ----
+  // panel 互斥：browse（左抽屉）/ book（右书架）/ ask（对话浮层）/ null
+  // lens 互斥：symptom / region / meridian / point（浏览抽屉内的四个视角）
+  // select 独立：选中的穴位或经络
+  // aiResult 独立：AI 回答点亮的结果层（与选中/症状高亮分开）
+  const [panel, setPanel] = useState<"browse" | "book" | "ask" | null>(null);
+  const [browseLens, setBrowseLens] = useState<BrowseLens>("symptom");
+  const [scopeSymptom, setScopeSymptom] = useState<string | null>(null);
+  const [aiResult, setAiResult] = useState<{ question: string; codes: string[] } | null>(null);
+  const browseOpen = panel === "browse";
+  const bookOpen = panel === "book";
+  const dialogVisible = panel === "ask";
+  const setBrowseOpen = (v: boolean) => setPanel(v ? "browse" : null);
+  const setBookOpen = (v: boolean) => setPanel(v ? "book" : null);
+  const setDialogVisible = (v: boolean) => setPanel(v ? "ask" : null);
   const [quiz, setQuiz] = useState<QuizState | null>(null);
-  const [bookOpen, setBookOpen] = useState(false);
   const [classicId, setClassicId] = useState("zhenjiu_dajeng");
   const [classicName, setClassicName] = useState("针灸大成");
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight });
@@ -80,7 +90,6 @@ function TcmApp() {
   const [toast, setToast] = useState<string | null>(null);
   // 区域过滤（P1）：null = 显示全部
   const [scopeRegion, setScopeRegion] = useState<string | null>(null);
-  const [regionRailOpen, setRegionRailOpen] = useState(false);
   const [regions, setRegions] = useState<{ regions: Array<{ id: string; name: string; count: number }>; byPoint: Record<string, string> } | null>(null);
   const [hintVisible, setHintVisible] = useState(true);
   // WebGL 上下文丢失（宿主切走时 GPU 可能被回收）——丢失时给遮罩，恢复后自动重绘
@@ -171,20 +180,55 @@ function TcmApp() {
     showToast(`只看 ${meta?.name ?? id} · ${meta?.count ?? 0} 穴`);
   };
 
+  const LENS_NAME: Record<BrowseLens, string> = { symptom: "症状", region: "部位", meridian: "经络", point: "穴位" };
+
+  /** 切换浏览视角：跨视角互斥，并把被解除的那一侧说清楚（不静默改状态） */
+  const changeLens = (lens: BrowseLens) => {
+    if (lens === browseLens) return;
+    const cleared: string[] = [];
+    if (browseLens === "region" && scopeRegion) {
+      setScopeRegion(null);
+      sendControl("reset");
+      cleared.push("部位过滤");
+    }
+    if (browseLens === "symptom" && scopeSymptom) {
+      setScopeSymptom(null);
+      setHighlightedPoints([]);
+      cleared.push("症状高亮");
+    }
+    setBrowseLens(lens);
+    showToast(cleared.length ? `已切到「${LENS_NAME[lens]}」· ${cleared.join("、")}已解除` : `已切到「${LENS_NAME[lens]}」`);
+  };
+
+  const selectSymptom = (symptom: string) => {
+    const pts = relations?.symptoms?.[symptom]?.points ?? [];
+    setScopeSymptom(symptom);
+    setHighlightedPoints(pts);
+    setHighlightedMeridian(null);
+    showToast(`${symptom} · ${pts.length} 穴`);
+  };
+
+  const aiPointSet = useMemo(() => new Set(aiResult?.codes ?? []), [aiResult]);
+
   // Esc：优先关最上层的浮层（抽屉 → 对话 → 选中），这是桌面端肌肉记忆
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (navOpen) { setNavOpen(false); return; }
-      if (symptomPanelOpen) { setSymptomPanelOpen(false); return; }
-      if (bookOpen) { setBookOpen(false); return; }
-      if (dialogVisible) { setDialogVisible(false); return; }
-      if (scopeRegion) { setScopeRegion(null); sendControl("reset"); setRegionRailOpen(false); return; }
+      // 由浅入深：AI 结果 → 面板 → 范围 → 选中
+      if (quiz) { setQuiz(null); return; }
+      if (aiResult) { setAiResult(null); return; }
+      if (panel) { setPanel(null); return; }
+      if (scopeRegion || scopeSymptom) {
+        setScopeRegion(null); setScopeSymptom(null); sendControl("reset");
+        setHighlightedPoints([]);
+        showToast("已退出范围过滤");
+        return;
+      }
       setCallouts([]); setHighlightedPoints([]); setHighlightedMeridian(null);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [navOpen, symptomPanelOpen, bookOpen, dialogVisible, scopeRegion]);
+  }, [panel, scopeRegion, scopeSymptom, aiResult, quiz]);
 
   // GPU 上下文丢失已久仍未恢复 → 给用户一个明确出口，别让他对着空白发呆
   useEffect(() => {
@@ -217,7 +261,11 @@ function TcmApp() {
     const pool = inView.length > 0 ? inView
       : base.filter((c) => visible.has(c)).length > 0 ? base.filter((c) => visible.has(c))
       : base;
-    const pick = pool[Math.floor(Math.random() * pool.length)] ?? "LI4";
+    // 洗牌后逐个做真实射线校验：少数穴位标记略在皮肤内侧，可见却点不中
+    const shuffled = [...pool].sort(() => Math.random() - 0.5);
+    const verified = shuffled.filter((c) => pickableCodeRef.current?.(c) ?? true).slice(0, 12);
+    const pool2 = verified.length > 0 ? verified : shuffled;
+    const pick = pool2[Math.floor(Math.random() * pool2.length)] ?? "LI4";
     const d = pointDetails.get(pick);
     setQuiz((old) => ({
       targetCode: pick,
@@ -259,6 +307,8 @@ function TcmApp() {
   // 供稳定回调读取最新 quiz / 判分函数
   const visibleCodesRef = useRef<(() => string[]) | null>(null);
   const pickableCodesRef = useRef<(() => string[]) | null>(null);
+  /** 某穴此刻是否点得到（真实射线校验，用于自测出题） */
+  const pickableCodeRef = useRef<((code: string) => boolean) | null>(null);
   const quizRef = useRef<QuizState | null>(null);
   quizRef.current = quiz;
   const answerQuizRef = useRef(answerQuiz);
@@ -334,8 +384,8 @@ function TcmApp() {
         if (cards.length > 0) setBookAnnotation(cards[0].content ?? cards[0].title ?? "");
         return;
       }
-      if (cards.length > 0 && callouts[0])
-        setCallouts((prev) => prev.map((c, i) => i === 0 ? { ...c, aiContent: cards[0], activeTab: "ai" as const } : c));
+      // 卡片已取消「AI 分析」tab（知识不允许 AI 生产）；AI 卡片只用于古籍注释
+
     },
   };
 
@@ -363,9 +413,8 @@ function TcmApp() {
             // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍
             setAiAnswer({ question: args.question || "", answer: args.answer || "", points: args.points || [] });
             setDialogVisible(true);
-            if (args.points?.length) {
-              linkage.dispatch({ type: "points_selected", codes: args.points, source: "ai" });
-            }
+            // AI 结果单独一层（粉色），与选中/症状高亮分开；结果条可一键清
+            setAiResult({ question: args.question || "", codes: args.points || [] });
             if (args.meridians?.length) {
               linkage.dispatch({ type: "meridian_selected", id: args.meridians[0], source: "ai" });
             }
@@ -619,12 +668,13 @@ function TcmApp() {
     points, meridians: MERIDIAN_DATA, meridianSurfaceData: meridianSurface,
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
     soloMeridian, invalidateRef,
-    scopeCodes,
+    scopeCodes, aiPoints: aiPointSet,
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
   });
   visibleCodesRef.current = overlayApi.getVisibleCodes;
   pickableCodesRef.current = overlayApi.getPickableCodes;
+  pickableCodeRef.current = overlayApi.isPickable;
 
   if (error) return <div style={{ padding: 20, color: "#ff6b6b" }}>错误: {error.message}</div>;
   if (!app) return <div style={{ color: "#65d9eb", padding: 20 }}>Connecting...</div>;
@@ -676,8 +726,8 @@ function TcmApp() {
         camera={cameraRef.current}
         canvasWidth={viewport.width}
         canvasHeight={viewport.height}
-        leftInset={navOpen ? 272 : symptomPanelOpen ? 280 : 0}
-        topInset={quiz ? 96 : 50}
+        leftInset={browseOpen ? 272 : 0}
+        topInset={quiz ? 96 : (scopeRegion || aiResult ? 84 : 50)}
         bottomInset={immersive ? 16 : 56}
         pointNames={pointNameMap}
         onDetail={(code) => callbacks.setCalloutMode(code, "expanded")}
@@ -695,19 +745,6 @@ function TcmApp() {
           if (pts.length) linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
         }}
       />
-
-      <div style={{ position: "absolute", top: 10, left: 10, zIndex: 6 }}>
-        <button
-          onClick={() => { setNavOpen(!navOpen); setSymptomPanelOpen(false); }}
-          title="搜索穴位 / 浏览经脉"
-          style={{
-            padding: "6px 14px", border: "1px solid rgba(101,217,235,0.3)",
-            borderRadius: 6, background: navOpen ? "rgba(101,217,235,0.2)" : "rgba(30,30,46,0.9)",
-            color: navOpen ? "#65d9eb" : "#aaa", cursor: "pointer", fontSize: 13,
-            backdropFilter: "blur(8px)",
-          }}
-        >查找</button>
-      </div>
 
       {loadingProgress >= 0 && loadingProgress < 100 && (
         <div style={{ position: "absolute", top: 52, left: 10, padding: "8px 16px", background: "rgba(0,0,0,0.7)", color: "#65d9eb", borderRadius: 4, fontSize: 14 }}>
@@ -782,52 +819,47 @@ function TcmApp() {
         onQuiz={() => {
           if (quiz) { setQuiz(null); return; }
           // 先复位到整体正视，再出题：否则相机还贴着上一个穴位，题目可能落在屏幕外
+          setPanel(null);
           sendControl("reset");
           window.setTimeout(() => nextQuizTarget(), 420);
         }}
         quizActive={!!quiz}
         onLibrary={() => linkageRef.current?.dispatch({ type: "book_requested" })}
         onAsk={() => setDialogVisible(true)}
-        onSymptoms={() => { setSymptomPanelOpen(!symptomPanelOpen); setNavOpen(false); }}
-        symptomsOpen={symptomPanelOpen}
+        onBrowse={() => setPanel(browseOpen ? null : "browse")}
+        browseOpen={browseOpen}
         showPoints={showPoints}
         showMeridians={showMeridians}
         onTogglePoints={() => setShowPoints(!showPoints)}
         onToggleMeridians={() => setShowMeridians(!showMeridians)}
         soloMeridian={soloMeridian}
         onToggleSolo={() => setSoloMeridian(!soloMeridian)}
-        regionActive={regionRailOpen || !!scopeRegion}
-        onToggleRegion={() => setRegionRailOpen(!regionRailOpen)}
       />}
 
-      {/* 穴位搜索 / 经脉导航（左抽屉） */}
-      <NavPanel
-        visible={navOpen}
-        points={navPoints}
-        meridians={MERIDIAN_DATA}
-        highlightedMeridian={highlightedMeridian}
-        onClose={() => setNavOpen(false)}
-        onSelectPoint={(code) => {
-          setNavOpen(false);
-          linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" });
-        }}
-        onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
-      />
-
-      {/* 症状面板（一级入口，点「症状」按钮滑入） */}
-      <SymptomPanel
-        visible={symptomPanelOpen}
+      {/* 浏览抽屉：症状 / 部位 / 经络 / 穴位（四视角互斥，搜索跨视角） */}
+      <BrowsePanel
+        visible={browseOpen}
+        lens={browseLens}
+        onLens={changeLens}
+        onClose={() => setPanel(null)}
         relations={relations}
         pointNames={pointNameMap}
-        onClose={() => setSymptomPanelOpen(false)}
-        onSelectSymptom={(symptom) => {
-          const pts = relations?.symptoms?.[symptom]?.points ?? [];
-          if (pts.length) {
-            setHighlightedPoints(pts);
-            linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
-          }
+        onSelectSymptom={selectSymptom}
+        scopeSymptom={scopeSymptom}
+        regions={regions}
+        scopeRegion={scopeRegion}
+        onSelectRegion={(id) => applyRegion(id)}
+        meridians={MERIDIAN_DATA}
+        highlightedMeridian={highlightedMeridian}
+        onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
+        soloMeridian={soloMeridian}
+        onToggleSolo={() => setSoloMeridian(!soloMeridian)}
+        points={navPoints}
+        onSelectPoint={(code) => {
+          setPanel(null);
+          linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" });
         }}
-        onPointClick={(code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "ai" })}
+        locked={!!quiz}
       />
 
       {/* 右上角视图区：皮肤/全屏 ｜ 四机位（同属「整体视图」语义，合并成一行）
@@ -858,7 +890,7 @@ function TcmApp() {
 
       {/* 左下角视角控制按钮 */}
       <div style={{
-        position: "absolute", bottom: immersive ? 16 : 60, left: navOpen ? 284 : 12,
+        position: "absolute", bottom: immersive ? 16 : 60, left: browseOpen ? 284 : 12,
         display: "flex", flexDirection: "column", gap: 4,
         background: "rgba(20,20,36,0.8)", borderRadius: 8, padding: 6,
         backdropFilter: "blur(12px)",
@@ -871,40 +903,25 @@ function TcmApp() {
         <button onClick={() => sendControl("rotateRight")} style={ctrlBtn}>↻</button>
       </div>
 
-      {/* 区域过滤 chip 条 */}
-      {regionRailOpen && !immersive && (
-        <div style={{
-          position: "absolute", bottom: 62, left: "50%", transform: "translateX(-50%)",
-          display: "flex", flexWrap: "wrap", gap: 6, padding: "10px 12px",
-          maxWidth: "min(640px, 92vw)", justifyContent: "center", alignItems: "center",
-          background: "rgba(20,20,36,0.94)", borderRadius: 12,
-          border: "1px solid rgba(101,217,235,0.18)", backdropFilter: "blur(12px)", zIndex: 9,
-        }}>
-          <span style={{ color: "#8a93a8", fontSize: 12, alignSelf: "center", marginRight: 2 }}>
-            {scopeRegion
-              ? `只看：${regions?.regions.find((r) => r.id === scopeRegion)?.name ?? scopeRegion}`
-              : "部位"}
-          </span>
-          {!regions && (
-            <span style={{ color: "#ff8a8a", fontSize: 12 }}>区域数据未加载</span>
-          )}
-          {regions && (
-            <>
-              <button onClick={() => applyRegion(null)} style={chipBtn(!scopeRegion)}>全部</button>
-              {regions.regions.map((r) => (
-                <button
-                  key={r.id}
-                  onClick={() => applyRegion(scopeRegion === r.id ? null : r.id)}
-                  style={chipBtn(scopeRegion === r.id)}
-                >
-                  {r.name}
-                  <span style={{ opacity: 0.5, marginLeft: 4, fontSize: 11 }}>{r.count}</span>
-                </button>
-              ))}
-            </>
-          )}
-        </div>
-      )}
+      {/* 顶部状态槽：范围条 / AI 结果条（同槽位垂直堆叠，互不遮挡） */}
+      <div style={{
+        position: "absolute", top: 10, left: "50%", transform: "translateX(-50%)",
+        display: "flex", flexDirection: "column", alignItems: "center", gap: 6,
+        zIndex: 11, pointerEvents: "none",
+      }}>
+        {scopeRegion && (
+          <div style={statusChip("range")} data-scope-bar="">
+            <span>只看：{regions?.regions.find((r) => r.id === scopeRegion)?.name ?? scopeRegion}</span>
+            <button onClick={() => applyRegion(null)} style={statusClose} aria-label="清除范围过滤">×</button>
+          </div>
+        )}
+        {aiResult && (
+          <div style={statusChip("ai")} data-ai-bar="">
+            <span>AI 结果 · {aiResult.codes.length ? aiResult.codes.map((c) => pointNameMap.get(c) ?? c).join(" ") : "无穴位"}</span>
+            <button onClick={() => setAiResult(null)} style={statusClose} aria-label="清除 AI 结果">×</button>
+          </div>
+        )}
+      </div>
 
       {/* 首屏引导 */}
       {loadingProgress >= 100 && hintVisible && (
@@ -983,6 +1000,19 @@ const presetBtn: React.CSSProperties = {
   width: 30, height: 30, border: "1px solid rgba(101,217,235,0.15)",
   borderRadius: 5, background: "rgba(30,30,46,0.9)", color: "#9fe8f5",
   cursor: "pointer", fontSize: 12, fontFamily: "system-ui", padding: 0,
+};
+
+const statusChip = (kind: "range" | "ai"): React.CSSProperties => ({
+  display: "flex", alignItems: "center", gap: 8, pointerEvents: "auto",
+  padding: "5px 8px 5px 14px", borderRadius: 16, fontSize: 12.5, fontFamily: "system-ui",
+  background: kind === "ai" ? "rgba(120,60,96,0.88)" : "rgba(20,20,36,0.9)",
+  color: kind === "ai" ? "#ffd7e6" : "#9fe8f5",
+  border: `1px solid ${kind === "ai" ? "rgba(229,143,176,0.55)" : "rgba(101,217,235,0.3)"}`,
+  backdropFilter: "blur(10px)",
+});
+const statusClose: React.CSSProperties = {
+  border: "none", background: "transparent", color: "inherit", cursor: "pointer",
+  fontSize: 15, lineHeight: 1, padding: "0 2px", opacity: 0.75,
 };
 
 const chipBtn = (active: boolean): React.CSSProperties => ({

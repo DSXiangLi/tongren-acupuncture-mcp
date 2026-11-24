@@ -40,6 +40,8 @@ export interface TeachingOverlayProps {
   soloMeridian?: boolean;
   /** 区域过滤：仅显示集合内的穴位；null = 不过滤 */
   scopeCodes?: Set<string> | null;
+  /** AI 回答点亮的结果（与「选中/症状高亮」分开存，颜色也不同） */
+  aiPoints?: Set<string> | null;
   /** 请求补画一帧（dirty-flag 渲染循环用） */
   invalidateRef?: React.MutableRefObject<(() => void) | null>;
   onPointClick?: (code: string, side: 1 | -1) => void;
@@ -166,7 +168,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     scene, camera, renderer, points, meridians,
     meridianSurfaceData, highlightedPoints, highlightedMeridian,
     showPoints, showMeridians, soloMeridian = true,
-    scopeCodes = null, invalidateRef, onPointClick, onEmptyClick,
+    scopeCodes = null, aiPoints = null, invalidateRef, onPointClick, onEmptyClick,
   } = props;
 
   const rootRef = useRef<T.Group | null>(null);
@@ -185,14 +187,16 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   const flowEntriesRef = useRef<FlowEntry[]>([]);
   const flowDisposablesRef = useRef<Array<{ dispose(): void }>>([]);
   const flowTRef = useRef(0);
+  /** 真实射线可点校验（effect 内定义，供出题逻辑调用） */
+  const pickableCheckRef = useRef<((code: string) => boolean) | null>(null);
 
   const stateRef = useRef({
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    soloMeridian, scopeCodes,
+    soloMeridian, scopeCodes, aiPoints,
   });
   stateRef.current = {
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    soloMeridian, scopeCodes,
+    soloMeridian, scopeCodes, aiPoints,
   };
 
   const invalidate = () => invalidateRef?.current?.();
@@ -323,14 +327,18 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       const s = stateRef.current;
       const vis = visRef.current;
       const highlighted = new Set(s.highlightedPoints);
+      const aiSet = s.aiPoints ?? new Set<string>();
       const hovered = hoveredRef.current;
+      // 独显只对 14 正经成立：把奇经/奇穴池的 id 传进来时不能让 420 穴全灭
+      const soloId = s.highlightedMeridian && meridians.some((mm) => mm.id === s.highlightedMeridian)
+        ? s.highlightedMeridian : null;
       const dotArr = new Float32Array(info.length);
 
       for (let i = 0; i < info.length; i++) {
         const m = info[i];
         const isSelected = highlighted.has(m.code);
-        const isFocusedMeridian = !!s.highlightedMeridian && s.highlightedMeridian === m.meridianId;
-        const hiddenBySolo = !!s.highlightedMeridian && s.soloMeridian && !isFocusedMeridian;
+        const isFocusedMeridian = !!soloId && soloId === m.meridianId;
+        const hiddenBySolo = !!soloId && s.soloMeridian && !isFocusedMeridian;
         const hiddenByScope = !!s.scopeCodes && !s.scopeCodes.has(m.code);
 
         // 法线 · 视线：标记用宽松阈值，标签用更严的阈值
@@ -347,12 +355,14 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           facing = dot > -0.35;
         }
 
-        const shown = s.showPoints && !hiddenBySolo && !hiddenByScope && (facing || isSelected);
+        // 选中的穴永远显示：被 scope 藏掉会出现「卡片在、引线指向空气」
+        const shown = s.showPoints && !hiddenBySolo && (isSelected || (!hiddenByScope && facing));
         vis[i] = shown ? 1 : 0;
 
         setInstance(i, shown, isSelected ? 1.4 : i === hovered ? 1.35 : 1);
 
         if (isSelected) color.set("#e9ae58");
+        else if (aiSet.has(m.code)) color.set("#e58fb0");
         else if (i === hovered) color.set("#8fd8cf");
         else if (isFocusedMeridian) color.set(meridians.find((mm) => mm.id === m.meridianId)?.color ?? "#4e958b");
         else color.set("#4e958b");
@@ -451,6 +461,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           hoveredCode: hovered >= 0 ? infoRef.current[hovered]?.code ?? null : null,
           focusedMeridian: s.highlightedMeridian,
           selected: s.highlightedPoints.slice(),
+          aiSelected: s.aiPoints ? Array.from(s.aiPoints) : [],
           scopeSize: s.scopeCodes ? s.scopeCodes.size : null,
           flowPaths: flowEntriesRef.current.length,
           particles: flowEntriesRef.current.reduce((n, e) => n + e.count, 0),
@@ -473,6 +484,12 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       labels: () => Array.from(labelMapRef.current.entries())
         .filter(([, sp]) => sp.visible)
         .map(([code]) => code),
+      /**
+       * 某穴此刻是否真的「点得到」：用与 hover/click 完全相同的射线判据验证。
+       * 只按 vis 判断会出问题——腹部/头顶有少数穴位的标记中心略在皮肤内侧，
+       * 看得见但点不中，自测抽到它就成了死题（实测 CV4、GV20）。
+       */
+      isPickable: (code: string) => pickableCheckRef.current?.(code) ?? false,
       /** 某穴（取第一个可见实例）在屏幕上的像素坐标，供测试点击用；不可见返回 null */
       screenOf: (code: string) => {
         const vis = visRef.current;
@@ -525,6 +542,22 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       }
       return -1;
     };
+
+    /** 与 hover/click 同一套判据：某穴此刻是否真的点得到 */
+    const isPickableNow = (code: string): boolean => {
+      const list = infoRef.current;
+      const vis = visRef.current;
+      for (let i = 0; i < list.length; i++) {
+        if (list[i].code !== code || !vis[i]) continue;
+        const v = list[i].pos.clone().project(camera);
+        pointer.set(v.x, v.y);
+        raycaster.setFromCamera(pointer, camera);
+        const id = pickInstance();
+        return id >= 0 && infoRef.current[id]?.code === code;
+      }
+      return false;
+    };
+    pickableCheckRef.current = isPickableNow;
 
     const onPointerDown = (e: PointerEvent) => {
       downX = e.clientX;
@@ -674,6 +707,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       (hoverLabel.sprite.material as T.SpriteMaterial).dispose();
 
       curveMapRef.current = new Map();
+      pickableCheckRef.current = null;
       applyRef.current = null;
       applyLinesRef.current = null;
       labelSigRef.current = "";
@@ -692,7 +726,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     applyRef.current?.();
     applyLinesRef.current?.();
     invalidate();
-  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, soloMeridian, scopeCodes, meridians, points, meridianSurfaceData]);
+  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, soloMeridian, scopeCodes, aiPoints, meridians, points, meridianSurfaceData]);
 
   // ---- 经络动点流：聚焦的经 → 建/销毁 ----
   useEffect(() => {
@@ -796,5 +830,9 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     return out;
   };
 
-  return { rootRef, instRef, getVisibleCodes, getPickableCodes };
+  return {
+    rootRef, instRef, getVisibleCodes, getPickableCodes,
+    /** 真实射线校验（自测出题用：排除看得见却点不中的穴） */
+    isPickable: (code: string) => pickableCheckRef.current?.(code) ?? false,
+  };
 }

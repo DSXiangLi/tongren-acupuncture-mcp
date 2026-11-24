@@ -45,7 +45,7 @@ export interface CalloutLayerProps {
   onDetail: (code: string) => void;
   onClose: (code: string) => void;
   onClassic: (code: string) => void;
-  onTabChange: (code: string, tab: "basic" | "ai" | "innervation" | "relations") => void;
+  onTabChange: (code: string, tab: "basic" | "relations") => void;
   onRelationPoint?: (code: string) => void;
   onRelationSymptom?: (symptom: string) => void;
   onRelationMeridian?: (id: string) => void;

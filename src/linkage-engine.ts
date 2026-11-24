@@ -32,7 +32,7 @@ export interface LinkageCallbacks {
   showCallout: (data: Partial<PointCalloutData> & { code: string }) => void;
   closeCallout: (code: string) => void;
   setCalloutMode: (code: string, mode: "compact" | "expanded") => void;
-  setCalloutTab: (code: string, tab: "basic" | "ai" | "innervation" | "relations") => void;
+  setCalloutTab: (code: string, tab: "basic" | "relations") => void;
   openBookDrawer: (data?: any) => void;
   scrollBookToPoint: (code: string) => void;
   scrollBookToMeridian: (id: string) => void;

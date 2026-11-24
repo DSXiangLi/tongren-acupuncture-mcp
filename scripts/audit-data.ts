@@ -1,0 +1,206 @@
+/**
+ * audit-data.ts — 数据完备度审计
+ *
+ * 目的：把「数据差多少」变成可重复测量的数字，而不是感觉。
+ * 每次补数据后跑一遍 `npm run audit`，看覆盖率是否上升、死链是否下降。
+ *
+ * 输出三层：
+ *   1. 数据库层（data/tcm.db）
+ *   2. 知识库层（wiki/）
+ *   3. 一致性（缺页 / 死链 / 区域命名）
+ *
+ * Usage: npx tsx scripts/audit-data.ts
+ */
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
+import { join } from "node:path";
+import initSqlJs from "sql.js";
+import { DB_PATH, WIKI_DIR, DATA_DIR } from "../server/paths.ts";
+
+type Metric = {
+  group: string;
+  name: string;
+  have: number;
+  total: number;
+  target?: string;
+  note?: string;
+};
+
+const metrics: Metric[] = [];
+
+function add(group: string, name: string, have: number, total: number, note = "", target = "") {
+  metrics.push({ group, name, have, total, note, target });
+}
+
+function pct(have: number, total: number): string {
+  if (!total) return "—";
+  return `${((have / total) * 100).toFixed(1)}%`;
+}
+
+const sql = await initSqlJs({
+  locateFile: (f: string) => join(process.cwd(), "node_modules/sql.js/dist", f),
+  useOldExtensionFunctions: false,
+});
+const db = new sql.Database(readFileSync(DB_PATH));
+const q = (s: string): any[][] => {
+  const r = db.exec(s);
+  return r.length ? r[0].values : [];
+};
+const q1 = (s: string): number => (q(s)[0]?.[0] as number) ?? 0;
+
+// ---------------- 数据库层 ----------------
+const nPoints = q1("SELECT COUNT(*) FROM points");
+const nStandard = q1("SELECT COUNT(*) FROM points WHERE catalog='standard'");
+const nExtra = q1("SELECT COUNT(*) FROM points WHERE catalog='extra'");
+
+add("基础信息", "穴位总数", nPoints, nPoints, `标准 ${nStandard} + 奇穴 ${nExtra}`, "420");
+add("基础信息", "拼音", q1("SELECT COUNT(*) FROM points WHERE pinyin IS NOT NULL AND TRIM(pinyin)<>''"), nPoints, "", "100%");
+add("基础信息", "别名", q1("SELECT COUNT(*) FROM points WHERE aliases IS NOT NULL AND TRIM(aliases)<>''"), nPoints, "字段存在但全空", "≥30%");
+add("基础信息", "国标条款号", q1("SELECT COUNT(*) FROM points WHERE standard_clause IS NOT NULL AND TRIM(standard_clause)<>''"), nPoints, "", "100%");
+
+const nLoc = q1("SELECT COUNT(DISTINCT point_code) FROM location_facts");
+add("定位", "结构化定位（标准穴）", nLoc, nPoints, "标准穴已全量；奇穴全缺", `362/${nPoints}`);
+add("定位", "定位关系条目", q1("SELECT COUNT(*) FROM location_relations"), q1("SELECT COUNT(*) FROM location_relations"), "轴向/骨度/解剖参照", "keep");
+const regionsPath = join(process.cwd(), "data", "regions.json");
+const regionMapCount = existsSync(regionsPath)
+  ? Object.keys(JSON.parse(readFileSync(regionsPath, "utf-8")).byPoint ?? {}).length
+  : 0;
+add("定位", "区域归一映射", regionMapCount, nPoints, `原 region 列仍有 ${q1("SELECT COUNT(*) FROM points WHERE LENGTH(region)>8")} 条整句脏值`, "100%");
+
+const nCat = q1("SELECT COUNT(DISTINCT point_code) FROM point_categories");
+const catKinds = q(`SELECT DISTINCT category FROM point_categories`).map((r) => r[0]);
+add("穴类", "有特定穴属性", nCat, nPoints, `仅 ${catKinds.join("/")} 共 ${catKinds.length} 类`, "≥60%");
+add("穴类", "特定穴种类数", catKinds.length, 22, "缺郄/募/背俞/八会/下合/八脉交会/交会", "22");
+
+const nInn = q1("SELECT COUNT(DISTINCT point_code) FROM innervation");
+add("神经", "有神经节段", nInn, nPoints, "整表 0 行", "≥80%");
+
+const nCombo = q1("SELECT COUNT(*) FROM combinations");
+const nComboPts = q1("SELECT COUNT(DISTINCT point_code) FROM combination_points");
+add("配伍", "配穴方案数", nCombo, 120, "目前只有消渴 5 条", "≥120");
+add("配伍", "被配伍覆盖穴位", nComboPts, nPoints, "", "≥70%");
+
+add("经络", "循行分节（sections）", q1("SELECT COUNT(*) FROM meridian_sections"), 14, "整表 0 行", "14 经 × 3-8 节");
+add("经络", "八脉交会穴", q1("SELECT COUNT(*) FROM vessel_confluent"), 8, "", "8");
+add("经络", "络脉条目", q1("SELECT COUNT(*) FROM luo_vessels"), 15, "", "15+");
+
+// ---------------- 知识库层 ----------------
+const pointFiles = readdirSync(join(WIKI_DIR, "points")).filter((f) => f.endsWith(".md"));
+let indFilled = 0, indChars = 0, classicQuote = 0, comboFilled = 0, innFilled = 0;
+let pageBytes = 0;
+const noClassic: string[] = [];
+for (const f of pointFiles) {
+  const t = readFileSync(join(WIKI_DIR, "points", f), "utf-8").replace(/\r\n/g, "\n");
+  pageBytes += t.length;
+  const m = t.match(/## 主治\n\n([\s\S]*?)\n\n##/);
+  if (m && m[1].trim().length > 5) { indFilled++; indChars += m[1].trim().length; }
+  if (/^> /m.test(t)) classicQuote++; else noClassic.push(f);
+  if (!/待配穴数据填充/.test(t)) comboFilled++;
+  if (!/待神经节段数据填充/.test(t)) innFilled++;
+}
+add("知识库·穴位", "穴位页", pointFiles.length, nPoints, "缺 7 页（印堂等别名重复）", "420");
+add("知识库·穴位", "主治有正文", indFilled, pointFiles.length, `平均 ${Math.round(indChars / Math.max(1, indFilled))} 字（全部来自《针灸大成》卷六）`, "100% 且 ≥150 字");
+add("知识库·穴位", "有古籍引文", classicQuote, pointFiles.length, `无引文 ${noClassic.length} 页（多为奇穴）`, "100%");
+add("知识库·穴位", "有配穴段", comboFilled, pointFiles.length, "413 页全为「待配穴数据填充」", "≥70%");
+add("知识库·穴位", "有神经段", innFilled, pointFiles.length, "413 页全为「待神经节段数据填充」", "≥80%");
+add("知识库·穴位", "平均页字节", Math.round(pageBytes / pointFiles.length), 3000, "模板骨架约 500-600 字节", "≥3000");
+
+const cnt = (dir: string) => {
+  const p = join(WIKI_DIR, dir);
+  return existsSync(p) ? readdirSync(p).filter((f) => f.endsWith(".md")).length : 0;
+};
+const rootCount = ([] as string[]).concat(...["categories", "meridians", "points", "principles", "symptoms", "sources", "explorations"].map((d) => [d]));
+
+add("知识库·专题", "原理页（principles）", cnt("principles"), 30, "6 页已完成（四关/四总/原络/俞募/八脉交会/面口）", "≥30");
+add("知识库·专题", "症状页（symptoms）", cnt("symptoms"), 80, "仅 7 个：头痛/失眠/感冒/牙痛/胃痛/腰痛/便秘", "≥80");
+add("知识库·专题", "穴类页（categories）", cnt("categories"), 22, "7 页且正文为「待编译填充」", "≥22");
+add("知识库·专题", "解剖区域页（anatomy）", cnt("anatomy"), 20, "", "≥20");
+add("知识库·专题", "AI 分析记录（explorations）", cnt("explorations"), 200, "", "按需");
+add("知识库·专题", "经络页（meridians）", cnt("meridians"), 14, "有页但「分段」为空", "14 完整");
+
+const sourceFiles: string[] = [];
+const walk = (dir: string) => {
+  const p = join(WIKI_DIR, dir);
+  if (!existsSync(p)) return;
+  for (const f of readdirSync(p)) {
+    const fp = join(p, f);
+    if (statSync(fp).isDirectory()) walk(join(dir, f));
+    else if (f.endsWith(".md")) sourceFiles.push(join(dir, f));
+  }
+};
+walk("sources");
+add("知识库·古籍", "古籍文本文件", sourceFiles.length, 20, "4 部：针灸大成卷六 / 灵枢经脉·络脉 / 奇经八脉考 / 歌诀", "≥10 部、≥20 文件");
+
+// ---------------- 一致性 ----------------
+const allPages: string[] = [];
+const walkAll = (dir: string) => {
+  const p = join(WIKI_DIR, dir);
+  if (!existsSync(p)) return;
+  for (const f of readdirSync(p)) {
+    const fp = join(p, f);
+    if (statSync(fp).isDirectory()) walkAll(join(dir, f));
+    else if (f.endsWith(".md")) allPages.push(join(dir, f));
+  }
+};
+for (const d of ["points", "meridians", "categories", "symptoms", "principles", "sources", "anatomy", "explorations", "INDEX.md"]) {
+  const p = join(WIKI_DIR, d);
+  if (!existsSync(p)) continue;
+  if (p.endsWith(".md")) allPages.push(d);
+  else walkAll(d);
+}
+const known = new Set(allPages.map((p) => p.replace(/\\/g, "/")));
+let links = 0, broken = 0;
+const brokenSamples: string[] = [];
+for (const rel of allPages) {
+  const t = readFileSync(join(WIKI_DIR, rel), "utf-8");
+  for (const m of t.matchAll(/\[\[([^\]|#]+)(?:[|#][^\]]*)?\]\]/g)) {
+    links++;
+    const target = m[1].trim();
+    const candidates = [target + ".md", target];
+    const ok = candidates.some((c) => known.has(c.replace(/\\/g, "/")));
+    if (!ok) { broken++; if (brokenSamples.length < 6) brokenSamples.push(`${rel} → ${target}`); }
+  }
+}
+add("一致性", "wikilink 总数", links, links, "", "—");
+add("一致性", "死链", broken, links, brokenSamples.join("；"), "0");
+
+// ---------------- 打标层（规范见 docs/design/18-数据打标规范.md） ----------------
+const contentPages = allPages
+  .map((p) => p.replace(/\\/g, "/"))
+  .filter((p) => /^(points|meridians|categories|symptoms|principles)\//.test(p));
+let taggedPages = 0, citedPages = 0;
+for (const rel of contentPages) {
+  const t = readFileSync(join(WIKI_DIR, rel), "utf-8");
+  if (/^tags:\s*\[[^\]]+\]/m.test(t)) taggedPages++;
+  if (/\^\[src\.[^\]]+@[^\]]+\]/.test(t)) citedPages++;
+}
+add("打标", "页面带 tags", taggedPages, contentPages.length, "词表 data/tags/vocab.json", "100%");
+add("打标", "页面有内联引用", citedPages, contentPages.length, "语法 ^[src.x@locator]", "≥90%");
+
+const manifestPath = join(DATA_DIR, "archive", "MANIFEST.json");
+let archiveCount = 0, archiveTierA = 0;
+if (existsSync(manifestPath)) {
+  const m = JSON.parse(readFileSync(manifestPath, "utf-8")) as { assets?: { tier: string }[] };
+  archiveCount = m.assets?.length ?? 0;
+  archiveTierA = m.assets?.filter((a) => a.tier === "A").length ?? 0;
+}
+add("打标", "归档资产已登记", archiveCount, archiveCount, `Tier A 片段 ${archiveTierA} 个`, "keep");
+
+// ---------------- 输出 ----------------
+const groupW = 14, nameW = 24;
+let lastGroup = "";
+console.log("\n=== 数据完备度审计 ===\n");
+console.log("维度".padEnd(groupW) + "指标".padEnd(nameW) + "现有".padStart(12) + "覆盖率".padStart(9) + "  目标 / 说明");
+console.log("-".repeat(120));
+for (const m of metrics) {
+  const g = m.group === lastGroup ? "" : m.group;
+  lastGroup = m.group;
+  const haveStr = `${m.have}/${m.total}`;
+  console.log(
+    g.padEnd(groupW) + m.name.padEnd(nameW) +
+    haveStr.padStart(12) + pct(m.have, m.total).padStart(9) +
+    "  " + [m.target, m.note].filter(Boolean).join(" · ")
+  );
+}
+console.log("-".repeat(120));
+const weak = metrics.filter((m) => m.have / m.total < 0.5).length;
+console.log(`共 ${metrics.length} 项指标，其中 ${weak} 项覆盖率 < 50%。\n`);

@@ -1,0 +1,294 @@
+/**
+ * browse-panel.tsx — 左侧「浏览」抽屉（B1）
+ *
+ * 一个入口、四个视角，互斥切换：
+ *   症状 / 部位 / 经络 / 穴位
+ *
+ * 设计依据：docs/progress/2026-11-24-穴位卡与导航重构-设计与数据确认.md §Q6
+ * 数据门：四段只用「当前已有数据」——
+ *   症状 = relations.symptoms（当前 7 个，不造假分类）
+ *   部位 = regions.json（9 区 + 每区穴数）
+ *   经络 = MERIDIAN_DATA（14 正经；奇经 6 条待 vessel_members 接线，B6 再上）
+ *   穴位 = pointDetails（编码/名/拼音）
+ * 不含：别名、特定穴、神经、刺灸法（无数据 → 不做界面）。
+ */
+import { useMemo, useState } from "react";
+import type { RelationsData } from "./relations.ts";
+import type { MeridianData } from "./teaching-overlay.tsx";
+
+
+export type BrowseLens = "symptom" | "region" | "meridian" | "point";
+
+/** 浏览列表用的最小穴位视图（编码/名/拼音/归经/穴序） */
+export interface NavPoint {
+  code: string;
+  name: string;
+  pinyin?: string;
+  meridianId: string;
+  pointIndex?: number;
+}
+
+export interface RegionRow { id: string; name: string; count: number }
+
+export interface BrowsePanelProps {
+  visible: boolean;
+  lens: BrowseLens;
+  onLens: (lens: BrowseLens) => void;
+  onClose: () => void;
+
+  relations: RelationsData | null;
+  pointNames?: Map<string, string>;
+  onSelectSymptom: (symptom: string) => void;
+  scopeSymptom: string | null;
+
+  regions: { regions: RegionRow[]; byPoint: Record<string, string> } | null;
+  scopeRegion: string | null;
+  onSelectRegion: (id: string | null) => void;
+
+  meridians: MeridianData[];
+  highlightedMeridian: string | null;
+  onSelectMeridian: (id: string) => void;
+  soloMeridian: boolean;
+  onToggleSolo: () => void;
+
+  points: NavPoint[];
+  onSelectPoint: (code: string) => void;
+  /** 自测进行中：列表只读，避免点穴名等于给答案 */
+  locked: boolean;
+}
+
+const LENS_LABEL: Record<BrowseLens, string> = {
+  symptom: "症状", region: "部位", meridian: "经络", point: "穴位",
+};
+
+function norm(s: string): string {
+  return (s ?? "").toLowerCase().replace(/[\s\-_/]/g, "");
+}
+function normPinyin(s: string | undefined): string {
+  // 先小写再去符号：否则 "Hegu" 的首字母 H 会被 [^a-z0-9] 吃掉（只剩 "egu"）
+  return (s ?? "").toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
+}
+
+export function BrowsePanel(props: BrowsePanelProps) {
+  const {
+    visible, lens, onLens, onClose, relations, pointNames, onSelectSymptom, scopeSymptom,
+    regions, scopeRegion, onSelectRegion, meridians, highlightedMeridian, onSelectMeridian,
+    soloMeridian, onToggleSolo, points, onSelectPoint, locked,
+  } = props;
+
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<string | null>(highlightedMeridian);
+
+  const byMeridian = useMemo(() => {
+    const map = new Map<string, NavPoint[]>();
+    for (const p of points) {
+      const list = map.get(p.meridianId) ?? [];
+      list.push(p);
+      map.set(p.meridianId, list);
+    }
+    for (const list of map.values()) list.sort((a, b) => (a.pointIndex ?? 0) - (b.pointIndex ?? 0));
+    return map;
+  }, [points]);
+
+  const searchHits = useMemo(() => {
+    const q = norm(query);
+    const qp = normPinyin(query);
+    if (!q) return null;
+    const byCode = points.filter((p) => norm(p.code).includes(q));
+    const byName = points.filter((p) => !byCode.includes(p) && p.name.includes(query.trim()));
+    const byPinyin = points.filter(
+      (p) => !byCode.includes(p) && !byName.includes(p) && qp.length > 0 && normPinyin(p.pinyin).includes(qp),
+    );
+    return { byCode, byName, byPinyin, total: byCode.length + byName.length + byPinyin.length };
+  }, [query, points]);
+
+  // 跨视角搜索：症状名 / 经络名也参与命中
+  const symptomHits = useMemo(() => {
+    const q = query.trim();
+    if (!q) return [] as string[];
+    return Object.keys(relations?.symptoms ?? {}).filter((s) => s.includes(q));
+  }, [query, relations]);
+
+  if (!visible) return null;
+
+  const rowStyle = (active: boolean): React.CSSProperties => ({
+    display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8,
+    width: "100%", padding: "7px 10px", marginBottom: 4, cursor: locked ? "not-allowed" : "pointer",
+    borderRadius: 6, fontSize: 13, fontFamily: "system-ui", textAlign: "left",
+    border: `1px solid ${active ? "rgba(101,217,235,0.55)" : "rgba(255,255,255,0.08)"}`,
+    background: active ? "rgba(101,217,235,0.18)" : "rgba(255,255,255,0.03)",
+    color: active ? "#9fe8f5" : "#c9d2e0", opacity: locked ? 0.55 : 1,
+  });
+
+  const chip = (active: boolean): React.CSSProperties => ({
+    padding: "5px 10px", borderRadius: 14, cursor: locked ? "not-allowed" : "pointer", fontSize: 12.5,
+    fontFamily: "system-ui",
+    border: `1px solid ${active ? "rgba(101,217,235,0.6)" : "rgba(255,255,255,0.12)"}`,
+    background: active ? "rgba(101,217,235,0.2)" : "rgba(255,255,255,0.04)",
+    color: active ? "#65d9eb" : "#b9c2d0", opacity: locked ? 0.55 : 1,
+  });
+
+  const symptoms = Object.keys(relations?.symptoms ?? {});
+  const currentSymptom = scopeSymptom ? relations?.symptoms?.[scopeSymptom] : null;
+
+  return (
+    <div style={{
+      position: "absolute", top: 0, left: 0, height: "100%", width: 272,
+      background: "rgba(26,26,46,0.97)", borderRight: "1px solid rgba(101,217,235,0.28)",
+      boxShadow: "4px 0 24px rgba(0,0,0,0.4)", zIndex: 12, display: "flex", flexDirection: "column",
+      backdropFilter: "blur(16px)",
+    }} data-browse-panel="">
+      <div style={{
+        display: "flex", justifyContent: "space-between", alignItems: "center",
+        padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,0.08)", flexShrink: 0,
+      }}>
+        <span style={{ color: "#65d9eb", fontSize: 15, fontWeight: 600 }}>浏览</span>
+        <button onClick={onClose} aria-label="关闭" style={{ border: "none", background: "transparent", color: "#888", cursor: "pointer", fontSize: 18 }}>×</button>
+      </div>
+
+      {/* 四视角切换 */}
+      <div style={{ display: "flex", gap: 4, padding: "10px 12px 6px", flexWrap: "wrap", flexShrink: 0 }}>
+        {(Object.keys(LENS_LABEL) as BrowseLens[]).map((l) => (
+          <button key={l} onClick={() => onLens(l)} style={chip(lens === l)} data-lens={l}>{LENS_LABEL[l]}</button>
+        ))}
+      </div>
+
+      {/* 跨视角搜索 */}
+      <div style={{ padding: "6px 12px 10px", flexShrink: 0 }}>
+        <input
+          value={query}
+          onChange={(e) => { setQuery(e.target.value); if (e.target.value) onLens("point"); }}
+          placeholder="编码 / 穴名 / 拼音"
+          style={{
+            width: "100%", boxSizing: "border-box", padding: "6px 9px", fontSize: 12.5,
+            borderRadius: 6, border: "1px solid rgba(255,255,255,0.14)",
+            background: "rgba(255,255,255,0.05)", color: "#dfe6f2", outline: "none", fontFamily: "system-ui",
+          }}
+        />
+      </div>
+
+      <div style={{ overflowY: "auto", flex: 1, padding: "0 12px 16px" }}>
+        {/* ---- 症状 ---- */}
+        {lens === "symptom" && (
+          <>
+            {symptomHits.length > 0 && (
+              <div style={{ color: "#8a93a8", fontSize: 11.5, marginBottom: 6 }}>症状命中 {symptomHits.length}</div>
+            )}
+            {symptoms.length === 0 && <div style={{ color: "#8a93a8", fontSize: 12 }}>暂无症状数据</div>}
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+              {symptoms.map((s) => (
+                <button key={s} onClick={() => !locked && onSelectSymptom(s)} style={chip(scopeSymptom === s)}>{s}</button>
+              ))}
+            </div>
+            {currentSymptom && (
+              <div style={{ marginTop: 12 }}>
+                <div style={{ color: "#8a93a8", fontSize: 11.5, marginBottom: 6 }}>
+                  {scopeSymptom} · {currentSymptom.points.length} 穴
+                </div>
+                {currentSymptom.points.map((code) => (
+                  <button key={code} onClick={() => !locked && onSelectPoint(code)} style={rowStyle(false)} data-browse-point={code}>
+                    <span>{pointNames?.get(code) ?? code}</span>
+                    <span style={{ color: "#7c869b", fontSize: 11 }}>{code}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ---- 部位 ---- */}
+        {lens === "region" && (
+          <>
+            {!regions && <div style={{ color: "#ff8a8a", fontSize: 12 }}>区域数据未加载</div>}
+            {regions && (
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                <button onClick={() => !locked && onSelectRegion(null)} style={chip(!scopeRegion)}>全部</button>
+                {regions.regions.map((r) => (
+                  <button key={r.id} onClick={() => !locked && onSelectRegion(scopeRegion === r.id ? null : r.id)} style={chip(scopeRegion === r.id)}>
+                    {r.name}
+                    <span style={{ opacity: 0.5, marginLeft: 4, fontSize: 11 }}>{r.count}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* ---- 经络 ---- */}
+        {lens === "meridian" && (
+          <>
+            {highlightedMeridian && (
+              <button onClick={() => !locked && onToggleSolo()} style={rowStyle(soloMeridian)}>
+                <span>只显示本经</span>
+                <span style={{ fontSize: 11, color: "#8a93a8" }}>{soloMeridian ? "开" : "关"}</span>
+              </button>
+            )}
+            {meridians.map((m) => {
+              const list = byMeridian.get(m.id) ?? [];
+              const open = expanded === m.id;
+              return (
+                <div key={m.id} style={{ marginBottom: 4 }}>
+                  <button
+                    onClick={() => {
+                      if (locked) return;
+                      setExpanded(open ? null : m.id);
+                      onSelectMeridian(m.id);
+                    }}
+                    style={rowStyle(highlightedMeridian === m.id)}
+                    data-meridian={m.id}
+                  >
+                    <span><span style={{ color: m.color, marginRight: 6 }}>●</span>{m.name}</span>
+                    <span style={{ fontSize: 11, color: "#8a93a8" }}>{list.length}</span>
+                  </button>
+                  {open && list.map((p) => (
+                    <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={{ ...rowStyle(false), marginLeft: 10, width: "calc(100% - 10px)" }} data-browse-point={p.code}>
+                      <span>{p.name}</span>
+                      <span style={{ fontSize: 11, color: "#7c869b" }}>{p.code}</span>
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </>
+        )}
+
+        {/* ---- 穴位 ---- */}
+        {lens === "point" && (
+          <>
+            {searchHits && (
+              <>
+                {searchHits.total === 0 && <div style={{ color: "#8a93a8", fontSize: 12 }}>没有匹配的穴位</div>}
+                {[["编码", searchHits.byCode], ["穴名", searchHits.byName], ["拼音", searchHits.byPinyin]].map(([label, list]) => (
+                  (list as NavPoint[]).length > 0 && (
+                    <div key={label as string} style={{ marginBottom: 10 }}>
+                      <div style={{ color: "#8a93a8", fontSize: 11.5, margin: "4px 0 5px" }}>{label as string} {(list as NavPoint[]).length}</div>
+                      {(list as NavPoint[]).map((p) => (
+                        <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={rowStyle(false)} data-browse-point={p.code}>
+                          <span>{p.name}</span><span style={{ fontSize: 11, color: "#7c869b" }}>{p.code}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )
+                ))}
+              </>
+            )}
+            {!searchHits && meridians.map((m) => {
+              const list = byMeridian.get(m.id) ?? [];
+              if (!list.length) return null;
+              return (
+                <div key={m.id} style={{ marginBottom: 8 }}>
+                  <div style={{ color: m.color, fontSize: 11.5, margin: "6px 0 4px" }}>{m.name} · {list.length}</div>
+                  {list.map((p) => (
+                    <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={rowStyle(false)} data-browse-point={p.code}>
+                      <span>{p.name}</span><span style={{ fontSize: 11, color: "#7c869b" }}>{p.code}</span>
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

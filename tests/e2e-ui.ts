@@ -200,6 +200,12 @@ async function main(): Promise<void> {
     check("正视初始可见数在 450..720", !!base && base.visible >= 450 && base.visible <= 720, `visible=${base?.visible}`);
     check("首屏无 JS 报错", pageErrors.length === 0, pageErrors[0] ?? "");
 
+    const barText = await frame.evaluate(() => document.querySelector("[data-bottom-bar]")?.textContent ?? "");
+    check("底栏为 6 个一级入口", ["穴位", "经络", "浏览", "自测", "典籍", "提问"].every((k) => barText.includes(k)),
+      `bar=${barText.replace(/\s+/g, " ")}`);
+    check("底栏不再有「区域」「症状」两个独立入口", !barText.includes("区域") && !barText.includes("症状"));
+    check("左上「查找」按钮已移除", (await frame.locator('button:text-is("查找")').count()) === 0);
+
     const box = await frame.locator("canvas").boundingBox();
     if (!box) throw new Error("拿不到 canvas 尺寸");
 
@@ -215,9 +221,17 @@ async function main(): Promise<void> {
       await page.waitForTimeout(500);
       check("点击穴位弹出标注卡", (await cardCount(frame)) === 1);
       check("卡片内容对得上点中的穴位", (await cardText(frame)).includes(hv.code), `expect ${hv.code}`);
+      await frame.locator('[data-callout] button:text-is("详情")').first().click();
+      await page.waitForTimeout(400);
+      const cardTabs = await frame.evaluate(() => {
+        const c = document.querySelector("[data-callout]");
+        return c ? Array.from(c.querySelectorAll("button")).map((b) => b.textContent ?? "").join("|") : "";
+      });
+      check("展开卡 tab 只剩「详情 / 关系」", cardTabs.includes("详情") && cardTabs.includes("关系")
+        && !cardTabs.includes("AI分析") && !cardTabs.includes("神经"), `tabs=${cardTabs}`);
     }
 
-    // 右下角背景：避开顶左「查找」按钮、底部工具栏与停靠卡
+    // 右下角背景：避开底部工具栏与停靠卡
     await page.mouse.click(box.x + box.width - 30, box.y + box.height - 30);
     await page.waitForTimeout(500);
     check("点空白关闭标注卡", (await cardCount(frame)) === 0);
@@ -240,7 +254,13 @@ async function main(): Promise<void> {
     await page.waitForTimeout(900);
     const lu = await snap(frame);
     check("trace_meridian 聚焦肺经", lu?.focusedMeridian === "LU", `focused=${lu?.focusedMeridian}`);
-    check("肺经独显只剩 22 个标记", lu?.visible === 22, `visible=${lu?.visible}`);
+    check("聚焦经络时默认不独显（B1 起默认关）", lu?.soloMeridian === false, `solo=${lu?.soloMeridian}`);
+    await frame.locator("button", { hasText: "独显" }).first().click();
+    await page.waitForTimeout(700);
+    const luSolo = await snap(frame);
+    check("点「独显」→ 只剩本经 22 个标记", luSolo?.visible === 22, `visible=${luSolo?.visible}`);
+    await frame.locator("button", { hasText: "独显" }).first().click();
+    await page.waitForTimeout(500);
     check("肺经动点流已构建（2 路径 / 96 粒子）", lu?.flowPaths === 2 && lu?.particles === 96,
       `paths=${lu?.flowPaths} particles=${lu?.particles}`);
     check("选中经络时出现「独显」按钮", (await bodyText(frame)).includes("独显"));
@@ -267,9 +287,12 @@ async function main(): Promise<void> {
     const reset = (await snap(frame))!;
     check("复位后回到正视机位", reset.camera[2] > 1.5, `camera=${reset.camera.join(",")}`);
 
-    await frame.locator("button", { hasText: "区域" }).first().click();
+    await frame.locator("button", { hasText: "浏览" }).first().click();
+    await page.waitForTimeout(400);
+    await frame.locator('[data-lens="region"]').click();
     await page.waitForTimeout(300);
-    check("区域条列出 9 个部位", (await bodyText(frame)).includes("头面") && (await bodyText(frame)).includes("足"));
+    check("部位视角列出 9 个部位", (await bodyText(frame)).includes("头面") && (await bodyText(frame)).includes("足"));
+    check("浏览抽屉四视角齐全", (await frame.locator("[data-lens]").count()) === 4);
     await frame.locator("button", { hasText: "头面" }).first().click();
     await page.waitForTimeout(600);
     const head = (await snap(frame))!;
@@ -303,11 +326,27 @@ async function main(): Promise<void> {
     check("选「手」→ 相机拉近到手臂高度", hand.camera[2] < 1.0 && hand.camera[1] < 1.05, `camera=${hand.camera.join(",")}`);
     check("选「手」→ 手部穴位可见（PC8）", pc8 === true);
 
+    // 范围内选中的穴不能被过滤藏掉：否则会出现「卡片在、引线指向空气」
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LU1" }));
+    await page.waitForTimeout(900);
+    check("范围外被选中的穴仍然可见（绕过 scope）", await isVisible(frame, "LU1"));
+    check("卡片仍指向该穴", (await cardText(frame)).includes("LU1"));
+
     await frame.locator("button", { hasText: "全部" }).first().click();
     await page.waitForTimeout(700);
     const all2 = (await snap(frame))!;
     check("点「全部」恢复全量并回全景", all2.scopeSize === null && all2.camera[2] > 1.5,
       `scope=${all2.scopeSize} camera=${all2.camera.join(",")}`);
+
+    // 范围互斥：从「部位」切到「症状」，部位过滤必须自动解除并给出说明
+    await frame.locator('button', { hasText: "腰骶" }).first().click();
+    await page.waitForTimeout(700);
+    check("切视角前先建立了部位范围", (await snap(frame))?.scopeSize === 56);
+    await frame.locator('[data-lens="symptom"]').click();
+    await page.waitForTimeout(600);
+    const afterLens = await snap(frame);
+    check("切到症状 → 部位过滤自动解除", afterLens?.scopeSize === null, `scope=${afterLens?.scopeSize}`);
+    check("切视角给出说明（不静默改状态）", (await bodyText(frame)).includes("已解除"));
 
     await frame.locator("button", { hasText: "背" }).first().click();
     await page.waitForTimeout(900);
@@ -331,46 +370,59 @@ async function main(): Promise<void> {
 
     // ---------- 5. 搜索与经脉导航 ----------
     console.log("\n[5] 搜索 / 经脉导航");
-    await frame.locator("button", { hasText: "查找" }).first().click();
+    if ((await frame.locator("[data-browse-panel]").count()) > 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    await frame.locator("button", { hasText: "浏览" }).first().click();
     await page.waitForTimeout(400);
-    check("打开导航抽屉", (await frame.locator("[data-nav-panel]").count()) === 1);
+    check("打开浏览抽屉", (await frame.locator("[data-browse-panel]").count()) === 1);
 
-    await frame.locator("[data-nav-panel] input").fill("合谷");
+    await frame.locator("[data-browse-panel] input").fill("合谷");
     await page.waitForTimeout(350);
-    check("汉字搜索命中合谷", (await frame.locator('[data-nav-panel] [data-nav-point="LI4"]').count()) > 0);
-    await frame.locator('[data-nav-panel] [data-nav-point="LI4"]').first().click();
+    check("汉字搜索命中合谷", (await frame.locator('[data-browse-panel] [data-browse-point="LI4"]').count()) > 0);
+    await frame.locator('[data-browse-panel] [data-browse-point="LI4"]').first().click();
     await page.waitForTimeout(800);
     check("点搜索结果 → 弹出合谷卡", (await cardText(frame)).includes("LI4"));
-    check("选中后抽屉自动收起", (await frame.locator("[data-nav-panel]").count()) === 0);
+    check("选中后抽屉自动收起", (await frame.locator("[data-browse-panel]").count()) === 0);
 
-    await frame.locator("button", { hasText: "查找" }).first().click();
+    if ((await frame.locator("[data-browse-panel]").count()) > 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    await frame.locator("button", { hasText: "浏览" }).first().click();
     await page.waitForTimeout(300);
-    await frame.locator("[data-nav-panel] input").fill("hegu");
+    await frame.locator("[data-browse-panel] input").fill("hegu");
     await page.waitForTimeout(350);
-    check("拼音搜索命中 LI4", (await frame.locator('[data-nav-panel] [data-nav-point="LI4"]').count()) > 0);
-    await frame.locator("[data-nav-panel] input").fill("ST36");
+    check("拼音搜索命中 LI4", (await frame.locator('[data-browse-panel] [data-browse-point="LI4"]').count()) > 0);
+    await frame.locator("[data-browse-panel] input").fill("ST36");
     await page.waitForTimeout(350);
-    check("编码搜索命中 ST36", (await frame.locator('[data-nav-panel] [data-nav-point="ST36"]').count()) > 0);
+    check("编码搜索命中 ST36", (await frame.locator('[data-browse-panel] [data-browse-point="ST36"]').count()) > 0);
 
-    await frame.locator("[data-nav-panel] input").fill("");
-    await page.waitForTimeout(350);
-    await frame.locator('[data-nav-meridian="LU"]').first().click();
+    await frame.locator("[data-browse-panel] input").fill("");
+    await page.waitForTimeout(200);
+    await frame.locator('[data-lens="meridian"]').click();
+    await page.waitForTimeout(300);
+    await frame.locator('[data-meridian="LU"]').first().click();
     await page.waitForTimeout(900);
     const navLu = (await snap(frame))!;
-    check("点经脉 → 聚焦 + 独显本经", navLu.focusedMeridian === "LU" && navLu.visible === 22,
-      `focused=${navLu.focusedMeridian} visible=${navLu.visible}`);
-    check("经脉展开后列出本经穴位", (await frame.locator("[data-nav-panel] [data-nav-point]").count()) >= 11,
-      `chips=${await frame.locator("[data-nav-panel] [data-nav-point]").count()}`);
-    await frame.locator('[data-nav-panel] [data-nav-point="LU11"]').first().click();
+    check("点经脉 → 聚焦本经", navLu.focusedMeridian === "LU", `focused=${navLu.focusedMeridian}`);
+    check("经脉展开后列出本经穴位", (await frame.locator("[data-browse-panel] [data-browse-point]").count()) >= 11,
+      `chips=${await frame.locator("[data-browse-panel] [data-browse-point]").count()}`);
+    await frame.locator('[data-browse-panel] [data-browse-point="LU11"]').first().click();
     await page.waitForTimeout(800);
     check("从经脉列表点穴 → 弹出穴位卡", (await cardText(frame)).includes("LU11"));
 
     // 卡片开着时再开抽屉：左停靠要避开面板（leftInset），二者不能重叠
-    await frame.locator("button", { hasText: "查找" }).first().click();
+    if ((await frame.locator("[data-browse-panel]").count()) > 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    await frame.locator("button", { hasText: "浏览" }).first().click();
     await page.waitForTimeout(600);
     const geo = await frame.evaluate(() => {
       const c = document.querySelector("[data-callout]")?.getBoundingClientRect();
-      const p = document.querySelector("[data-nav-panel]")?.getBoundingClientRect();
+      const p = document.querySelector("[data-browse-panel]")?.getBoundingClientRect();
       if (!c || !p) return null;
       const ox = Math.max(0, Math.min(c.right, p.right) - Math.max(c.left, p.left));
       const oy = Math.max(0, Math.min(c.bottom, p.bottom) - Math.max(c.top, p.top));
@@ -381,7 +433,7 @@ async function main(): Promise<void> {
 
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
-    check("Esc 关闭抽屉", (await frame.locator("[data-nav-panel]").count()) === 0);
+    check("Esc 关闭抽屉", (await frame.locator("[data-browse-panel]").count()) === 0);
 
     // ---------- 6. 定位自测 ----------
     console.log("\n[6] 定位自测");
@@ -506,7 +558,13 @@ async function main(): Promise<void> {
     t = await bodyText(frame);
     const ans = await snap(frame);
     check("answer_question 显示回答", t.includes("四关穴"));
-    check("answer_question 点亮涉及穴位", (ans?.selected.length ?? 0) >= 2, `selected=${ans?.selected.join(",")}`);
+    check("answer_question 点亮涉及穴位", (ans?.aiSelected.length ?? 0) >= 2, `aiSelected=${ans?.aiSelected.join(",")}`);
+    check("AI 结果单独成条", (await frame.locator("[data-ai-bar]").count()) === 1);
+    await page.waitForTimeout(200);
+    await frame.locator("[data-ai-bar] button").click();
+    await page.waitForTimeout(400);
+    check("点 × 清除 AI 结果条", (await frame.locator("[data-ai-bar]").count()) === 0);
+    check("清除后 AI 高亮也消失", ((await snap(frame))?.aiSelected.length ?? -1) === 0);
 
     check("全流程无 JS 报错", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "));
     ok = failed === 0;
