@@ -1,0 +1,372 @@
+{
+  "generatedAt": "2026-11-24",
+  "source": "中医笈成（jicheng.tw）整理本，CC0；原文为公有领域",
+  "books": [
+    {
+      "id": "zhenjiu_dajeng",
+      "name": "针灸大成",
+      "nameOriginal": "針灸大成",
+      "author": "杨继洲",
+      "dynasty": "明",
+      "volumes": [
+        {
+          "vol": 1,
+          "title": "卷一",
+          "sections": 3,
+          "chars": 23428
+        },
+        {
+          "vol": 2,
+          "title": "卷二",
+          "sections": 10,
+          "chars": 21702
+        },
+        {
+          "vol": 3,
+          "title": "卷三",
+          "sections": 21,
+          "chars": 19479
+        },
+        {
+          "vol": 4,
+          "title": "卷四",
+          "sections": 17,
+          "chars": 31304
+        },
+        {
+          "vol": 5,
+          "title": "卷五",
+          "sections": 29,
+          "chars": 18955
+        },
+        {
+          "vol": 6,
+          "title": "卷六",
+          "sections": 11,
+          "chars": 35723
+        },
+        {
+          "vol": 7,
+          "title": "卷七",
+          "sections": 19,
+          "chars": 32950
+        },
+        {
+          "vol": 8,
+          "title": "卷八",
+          "sections": 25,
+          "chars": 18904
+        },
+        {
+          "vol": 9,
+          "title": "卷九",
+          "sections": 35,
+          "chars": 25610
+        },
+        {
+          "vol": 10,
+          "title": "卷十",
+          "sections": 18,
+          "chars": 19364
+        }
+      ]
+    },
+    {
+      "id": "zhenjiu_jiayi",
+      "name": "针灸甲乙经",
+      "nameOriginal": "針灸甲乙經",
+      "author": "皇甫谧",
+      "dynasty": "晉",
+      "volumes": [
+        {
+          "vol": 1,
+          "title": "卷一",
+          "sections": 16,
+          "chars": 15421
+        },
+        {
+          "vol": 2,
+          "title": "卷二",
+          "sections": 8,
+          "chars": 13692
+        },
+        {
+          "vol": 3,
+          "title": "卷三",
+          "sections": 1,
+          "chars": 16153
+        },
+        {
+          "vol": 4,
+          "title": "卷四",
+          "sections": 6,
+          "chars": 10097
+        },
+        {
+          "vol": 5,
+          "title": "卷五",
+          "sections": 8,
+          "chars": 12353
+        },
+        {
+          "vol": 6,
+          "title": "卷六",
+          "sections": 12,
+          "chars": 13165
+        },
+        {
+          "vol": 7,
+          "title": "卷七",
+          "sections": 7,
+          "chars": 13329
+        },
+        {
+          "vol": 8,
+          "title": "卷八",
+          "sections": 6,
+          "chars": 8414
+        },
+        {
+          "vol": 9,
+          "title": "卷九",
+          "sections": 12,
+          "chars": 8821
+        },
+        {
+          "vol": 10,
+          "title": "卷十",
+          "sections": 8,
+          "chars": 7857
+        },
+        {
+          "vol": 11,
+          "title": "卷十一",
+          "sections": 10,
+          "chars": 7419
+        },
+        {
+          "vol": 12,
+          "title": "卷十二",
+          "sections": 11,
+          "chars": 8039
+        },
+        {
+          "vol": 13,
+          "title": "林序",
+          "sections": 1,
+          "chars": 448
+        },
+        {
+          "vol": 14,
+          "title": "皇甫序",
+          "sections": 1,
+          "chars": 756
+        },
+        {
+          "vol": 15,
+          "title": "序例",
+          "sections": 1,
+          "chars": 205
+        }
+      ]
+    },
+    {
+      "id": "zhenjiu_zisheng",
+      "name": "针灸资生经",
+      "nameOriginal": "針灸資生經",
+      "author": "王执中",
+      "dynasty": "南宋",
+      "volumes": [
+        {
+          "vol": 1,
+          "title": "針灸資生經第一",
+          "sections": 36,
+          "chars": 25112
+        },
+        {
+          "vol": 2,
+          "title": "針灸資生經第二",
+          "sections": 15,
+          "chars": 4128
+        },
+        {
+          "vol": 3,
+          "title": "針灸資生經第三",
+          "sections": 50,
+          "chars": 24455
+        },
+        {
+          "vol": 4,
+          "title": "針灸資生經第四",
+          "sections": 45,
+          "chars": 29981
+        },
+        {
+          "vol": 5,
+          "title": "針灸資生經第五",
+          "sections": 32,
+          "chars": 18062
+        },
+        {
+          "vol": 6,
+          "title": "針灸資生經第六",
+          "sections": 40,
+          "chars": 17534
+        },
+        {
+          "vol": 7,
+          "title": "針灸資生經第七",
+          "sections": 29,
+          "chars": 16142
+        },
+        {
+          "vol": 8,
+          "title": "序",
+          "sections": 1,
+          "chars": 329
+        }
+      ]
+    },
+    {
+      "id": "zhenjiu_juying",
+      "name": "针灸聚英",
+      "nameOriginal": "針灸聚英",
+      "author": "高武",
+      "dynasty": "明",
+      "volumes": [
+        {
+          "vol": 1,
+          "title": "卷一上",
+          "sections": 10,
+          "chars": 26694
+        },
+        {
+          "vol": 2,
+          "title": "卷一下",
+          "sections": 19,
+          "chars": 24434
+        },
+        {
+          "vol": 3,
+          "title": "卷二",
+          "sections": 12,
+          "chars": 16694
+        },
+        {
+          "vol": 4,
+          "title": "卷三",
+          "sections": 43,
+          "chars": 9515
+        },
+        {
+          "vol": 5,
+          "title": "卷四上",
+          "sections": 26,
+          "chars": 16527
+        },
+        {
+          "vol": 6,
+          "title": "卷四下",
+          "sections": 40,
+          "chars": 19863
+        },
+        {
+          "vol": 7,
+          "title": "引",
+          "sections": 1,
+          "chars": 625
+        },
+        {
+          "vol": 8,
+          "title": "凡例",
+          "sections": 1,
+          "chars": 771
+        }
+      ]
+    },
+    {
+      "id": "lingshu_jizhu",
+      "name": "黄帝内经灵枢集注",
+      "nameOriginal": "黃帝內經靈樞集注",
+      "author": "张志聪",
+      "dynasty": "清",
+      "volumes": [
+        {
+          "vol": 1,
+          "title": "卷一",
+          "sections": 9,
+          "chars": 44230
+        },
+        {
+          "vol": 2,
+          "title": "卷二",
+          "sections": 9,
+          "chars": 51414
+        },
+        {
+          "vol": 3,
+          "title": "卷三",
+          "sections": 9,
+          "chars": 36788
+        },
+        {
+          "vol": 4,
+          "title": "卷四",
+          "sections": 9,
+          "chars": 16702
+        },
+        {
+          "vol": 5,
+          "title": "卷五",
+          "sections": 9,
+          "chars": 17995
+        },
+        {
+          "vol": 6,
+          "title": "卷六",
+          "sections": 9,
+          "chars": 27362
+        },
+        {
+          "vol": 7,
+          "title": "卷七",
+          "sections": 9,
+          "chars": 20302
+        },
+        {
+          "vol": 8,
+          "title": "卷八",
+          "sections": 8,
+          "chars": 31095
+        },
+        {
+          "vol": 9,
+          "title": "卷九",
+          "sections": 10,
+          "chars": 40454
+        },
+        {
+          "vol": 10,
+          "title": "序",
+          "sections": 1,
+          "chars": 808
+        }
+      ]
+    },
+    {
+      "id": "lingshu",
+      "name": "黄帝内经·灵枢",
+      "nameOriginal": "黃帝內經·靈樞",
+      "author": "佚名",
+      "dynasty": "春秋戰國",
+      "volumes": [
+        {
+          "vol": 1,
+          "title": "靈樞",
+          "sections": 81,
+          "chars": 85191
+        }
+      ]
+    }
+  ]
+}

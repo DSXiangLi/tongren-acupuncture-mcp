@@ -3,7 +3,7 @@
  * 注册 18 个 AI 可见工具 + 4 个 app-only 工具 + App HTML 资源
  */
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
-import { McpServer, type CallToolResult, type ReadResourceResult } from "@modelcontextprotocol/server";
+import { McpServer, ResourceTemplate, type CallToolResult, type ReadResourceResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, dirname } from "node:path";
@@ -27,6 +27,7 @@ const ATLAS_PATH = join(MODELS_DIR, "atlas-simple.json");
 const SURFACE_PATH = join(MODELS_DIR, "meridian-surface.json");
 const EXTRA_PATH = join(MODELS_DIR, "extra-surface.json");
 const RELATIONS_PATH = join(DATA_DIR, "relations.json");
+const BOOKS_DIR = join(DATA_DIR, "books");
 const CHUNK_SIZE = 512 * 1024; // 512KB per chunk（base64 后 ~700KB，块数 31→16，兼顾单条消息体积安全）
 
 // body 分块 base64 预编码缓存（7.92MB → 8 段 base64，只编码一次）
@@ -503,22 +504,42 @@ export function createServer(): McpServer {
   // === open_book ===
   registerAppTool(server, "open_book", {
     title: "打开古籍",
-    description: "打开古籍阅读器，定位到指定锚点。",
+    description:
+      "打开古籍阅读器：可指定书目与卷（原文，繁体原样）。书目与卷目先读 data://books。",
     inputSchema: z.object({
-      classic_id: z.string().describe("古籍ID，如 zhenjiu_dajeng、lingshu"),
-      anchor: z.string().optional().describe("锚点，如 LI4、meridian-LU"),
-      highlight_terms: z.array(z.string()).optional(),
+      book_id: z.string().optional().describe("书目 ID，如 zhenjiu_dajeng / zhenjiu_jiayi / lingshu"),
+      classic_id: z.string().optional().describe("兼容旧参数，等同 book_id"),
+      volume: z.number().int().min(1).optional().describe("卷号，从 1 开始；不给则保持当前卷"),
+      anchor: z.string().optional().describe("穴位锚点，如 LI4"),
+      highlight_terms: z.array(z.string()).optional().describe("要在正文里标黄的词"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
-    const entry = CLASSIC_CATALOG[args.classic_id];
+    const bookId = args.book_id ?? args.classic_id ?? "";
+    // 新阅读器只认 data/books/manifest.json 里的书；其余旧 id 退回 wiki 摘录页
+    const manifestPath = join(BOOKS_DIR, "manifest.json");
+    const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, "utf-8")) : { books: [] };
+    const book = (manifest.books as any[]).find((b) => b.id === bookId);
+
+    if (book) {
+      const volume = args.volume ?? 1;
+      const volMeta = book.volumes.find((v: any) => v.vol === volume) ?? book.volumes[0];
+      return {
+        content: [{ type: "text", text: `打开《${book.name}》${volMeta.title}` }],
+        structuredContent: {
+          book_id: book.id, book_name: book.name, volume: volMeta.vol, volume_title: volMeta.title,
+          source: "data://book/{bookId}/{vol}", anchor: args.anchor,
+          highlight_terms: args.highlight_terms ?? [],
+        },
+      };
+    }
+
+    const entry = CLASSIC_CATALOG[bookId];
     return {
-      content: [{ type: "text", text: `打开古籍 ${entry?.name ?? args.classic_id}` }],
+      content: [{ type: "text", text: `打开古籍 ${entry?.name ?? bookId}` }],
       structuredContent: {
-        classic_id: args.classic_id,
-        classic_name: entry?.name ?? args.classic_id,
-        files: entry?.files ?? [],
-        anchor: args.anchor,
+        classic_id: bookId, classic_name: entry?.name ?? bookId,
+        files: entry?.files ?? [], anchor: args.anchor,
         highlight_terms: args.highlight_terms ?? [],
       },
     };
@@ -983,7 +1004,9 @@ export function createServer(): McpServer {
 ## 2. 古籍条文
 - 量：${classics} 条 / ${classicPoints} 穴 / 书：${books}
 - 阅读：\`data://point-classics\`（按穴聚合，带书名+卷+篇）
-- 全文：\`data://book/{classic_id}\`（整本原文，先读 \`data://index\` 确认 book id）
+- 书目：\`data://books\`（6 部 / 52 卷 / 100 万字，含作者与卷目）
+- 全文：\`data://book/{bookId}/{vol}\`（**按卷读原文**，繁体原样，无摘录与校注）
+- 打开阅读器：\`open_book\`（book_id + volume）
 - 工具：\`get_classic_text\`（按穴返回分组条文，含出处；不含整本）
 
 ## 3. 病名与配穴
@@ -1033,6 +1056,32 @@ export function createServer(): McpServer {
       return {
         contents: [{ uri: "data://point-classics", mimeType: "application/json", text: JSON.stringify({ count: rows.length, byPoint }) }],
       };
+    },
+  );
+
+  // 古籍书目（6 部 / 52 卷）：阅读器用它做「书 → 卷」导航
+  server.registerResource(
+    "data-books", "data://books",
+    { mimeType: "application/json", description: "古籍书目与卷目（书名/作者/卷数/字数）" },
+    async () => {
+      const p = join(BOOKS_DIR, "manifest.json");
+      const text = existsSync(p) ? readFileSync(p, "utf-8") : JSON.stringify({ books: [] });
+      return { contents: [{ uri: "data://books", mimeType: "application/json", text }] };
+    },
+  );
+
+  // 某部书某一卷的完整原文（繁体原样，已去扫描件图占位与元数据块）
+  server.registerResource(
+    "data-book-vol", new ResourceTemplate("data://book/{bookId}/{vol}", { list: undefined }),
+    { mimeType: "application/json", description: "某部古籍某一卷的完整原文（按卷/篇切分）" },
+    async (uri, variables) => {
+      const bookId = String(variables.bookId ?? "");
+      const vol = Number(variables.vol ?? 0);
+      const p = join(BOOKS_DIR, bookId, `v${vol}.json`);
+      if (!bookId || !vol || !existsSync(p)) {
+        return { contents: [{ uri: uri.href, mimeType: "text/plain", text: `未找到 ${bookId} 第 ${vol} 卷；先读 data://books 取卷目` }] };
+      }
+      return { contents: [{ uri: uri.href, mimeType: "application/json", text: readFileSync(p, "utf-8") }] };
     },
   );
 

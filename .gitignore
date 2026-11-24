@@ -19,6 +19,8 @@ Thumbs.db
 
 # Cloned reference projects (can be re-cloned)
 docs/source/
+ref/*
+!ref/MANIFEST.md
 
 # Logs
 *.log

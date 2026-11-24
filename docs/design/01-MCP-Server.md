@@ -4,7 +4,7 @@
 
 ## 职责
 
-- 注册 18 个面向 AI 的 MCP 工具 + 4 个 app-only 工具
+- 注册 14 个 AI 可见 MCP 工具 + 14 个 data:// 资源
 - 注册 App HTML 资源（`ui://tcm-acupuncture/mcp-app.html`）
 - 工具实现读取 `data/tcm.db`（固定数据）和 `wiki/`（知识库）
 - 支持 HTTP + stdio 两种传输

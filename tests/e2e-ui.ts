@@ -191,6 +191,14 @@ async function main(): Promise<void> {
     check("找到 App iframe", !!frame);
     if (!frame) throw new Error("App iframe 未出现");
 
+    // 经络卷内元素在 Playwright 的 actionability 检查里会卡在「stable」（实测 20 帧位置完全不变却仍超时），
+    // 但真实鼠标点击是有效的；这里统一用坐标点击，既真实又稳定。
+    const clickByBox = async (sel: string) => {
+      const box = await frame.locator(sel).first().boundingBox();
+      if (!box) throw new Error(`元素不可见：${sel}`);
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    };
+
     const ready = await waitAppReady(frame);
     check("3D 数据加载完成（无「加载中」）", ready);
     await frame.waitForSelector("canvas", { timeout: 20000 });
@@ -720,12 +728,40 @@ async function main(): Promise<void> {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
 
-    // open_book.highlight_terms → 原文里出现 <mark>
-    // 用卷六里确实出现的词（「中風」在卷六正文没有，用它测会得到 0 高亮，测不出接线）
-    await page.evaluate(() => (window as any).__host.callTool("open_book", { classic_id: "zhenjiu_dajeng", highlight_terms: ["頭痛"] }));
-    await page.waitForTimeout(1500);
-    const marks = await frame.evaluate(() => document.querySelectorAll("mark.highlight").length);
-    check("open_book.highlight_terms 生效（原文高亮）", marks > 0, `marks=${marks}`);
+    // open_book 打开新阅读器（卷六），highlight_terms 生效
+    await page.evaluate(() => (window as any).__host.callTool("open_book", {
+      book_id: "zhenjiu_dajeng", volume: 6, highlight_terms: ["頭痛"],
+    }));
+    await page.waitForTimeout(2200);
+    const reader = await frame.evaluate(() => {
+      const bookSel = document.querySelector("[data-book-select]") as HTMLSelectElement | null;
+      const volSel = document.querySelector("[data-vol-select]") as HTMLSelectElement | null;
+      const text = document.body.innerText;
+      return {
+        books: bookSel ? [...bookSel.options].map((o) => o.textContent) : [],
+        vols: volSel ? [...volSel.options].map((o) => o.textContent) : [],
+        marks: document.querySelectorAll("mark.highlight").length,
+        hasAnchorComment: text.includes("anchor:"),
+        hasExcerptNote: text.includes("本页为") || text.includes("白话摘要"),
+        chars: text.length,
+        sample: text.replace(/\s+/g, " ").slice(0, 120),
+      };
+    });
+    check("古籍阅读器列出全部 6 部书", reader.books.length === 6, JSON.stringify(reader.books));
+    check("阅读器有卷目录且卷六存在", reader.vols.includes("卷六"), JSON.stringify(reader.vols.slice(0, 3)));
+    check("正文是原文（无 anchor 注释/摘录说明）", !reader.hasAnchorComment && !reader.hasExcerptNote);
+    check("open_book.highlight_terms 在原文里生效", reader.marks > 0, `marks=${reader.marks}`);
+    check("卷六正文体量合理（>5000 字）", reader.chars > 5000, `chars=${reader.chars}`);
+
+    // 换书：选《针灸甲乙经》→ 卷目录换成 15 卷
+    await frame.locator("[data-book-select]").selectOption("zhenjiu_jiayi");
+    await page.waitForTimeout(1600);
+    const jiayi = await frame.evaluate(() => {
+      const volSel = document.querySelector("[data-vol-select]") as HTMLSelectElement | null;
+      return { vols: volSel ? [...volSel.options].map((o) => o.textContent) : [], text: document.body.innerText.slice(0, 400) };
+    });
+    check("换书后卷目录随之变化（甲乙经 15 卷）", jiayi.vols.length === 15, `vols=${jiayi.vols.length}`);
+    check("换书后正文确实换成甲乙经（繁体原文）", /甲乙|主之|黃帝/.test(jiayi.text));
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
 
@@ -735,9 +771,22 @@ async function main(): Promise<void> {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(200);
     }
-    await page.evaluate(() => (window as any).__host.callTool("trace_meridian", { meridian_id: "LU" }));
-    await page.waitForTimeout(1100);
+    // 底栏「经络」是入口（不是图层开关）：点它 → 抽屉 + 经络视角 + 列表
+    if ((await frame.locator("[data-browse-panel]").count()) > 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(250);
+    }
+    await frame.locator('[data-bar="meridian"]').first().click();
+    await page.waitForTimeout(500);
+    check("底栏「经络」打开浏览抽屉并切到经络视角",
+      (await frame.locator("[data-browse-panel]").count()) === 1
+      && (await frame.locator('[data-meridian="LU"]').count()) === 1);
+    await frame.locator('[data-meridian="LU"]').first().click();
+    await page.waitForTimeout(1000);
     check("选中经络 → 出现横版经卷", (await frame.locator('[data-meridian-scroll][data-meridian-id="LU"]').count()) === 1);
+    check("图层开关移到右上视图组（穴标 / 经线）",
+      (await frame.locator('[data-layer="points"]').count()) === 1
+      && (await frame.locator('[data-layer="meridians"]').count()) === 1);
     const scrollText = await frame.evaluate(() =>
       (document.querySelector("[data-meridian-scroll]")?.textContent ?? "").replace(/\s+/g, " "));
     check("经卷显示流注时辰（寅 03–05）", scrollText.includes("寅时") && scrollText.includes("03–05"), scrollText.slice(0, 40));
@@ -750,7 +799,7 @@ async function main(): Promise<void> {
       && (await frame.locator('[data-meridian-point="LU1"]').count()) === 1);
 
     // 经卷点穴 → 开卡
-    await frame.locator('[data-meridian-point="LU7"]').first().click();
+    await clickByBox('[data-meridian-point="LU7"]');
     await page.waitForTimeout(900);
     check("经卷里点穴直接开卡", (await cardText(frame)).includes("LU7"));
     const noOverlap = await frame.evaluate(() => {
@@ -761,7 +810,7 @@ async function main(): Promise<void> {
     check("卡片自动让位，不被经卷压住", noOverlap);
 
     // 表里经切换
-    await frame.locator("[data-paired]").first().click();
+    await clickByBox("[data-paired]");
     await page.waitForTimeout(900);
     check("点「表里」切到相表里的经", (await frame.locator('[data-meridian-scroll][data-meridian-id="LI"]').count()) === 1);
 
@@ -772,9 +821,9 @@ async function main(): Promise<void> {
       (document.querySelector("[data-meridian-scroll]")?.textContent ?? "").replace(/\s+/g, " "));
     check("奇经显示所辖穴位（冲脉 12 穴）", vesselText.includes("冲脉") && vesselText.includes("12 穴"), vesselText.slice(0, 40));
     check("奇经不伪造十二经病候", !vesselText.includes("是动则病"));
-    await frame.locator('[aria-label="关闭经络"]').first().click();
+    await clickByBox('[data-close="meridian"]');
     await page.waitForTimeout(400);
-    check("关闭经卷", (await frame.locator("[data-meridian-scroll]").count()) === 0);
+    check("关闭经卷（26×26 热区可点）", (await frame.locator("[data-meridian-scroll]").count()) === 0);
 
     // ---------- 14. AI 侧：查穴 / 全字段 / 配穴 / 古籍 / 区域 ----------
     console.log("\n[14] AI 侧工具：search_points / query_point / get_combination / get_classic_text / query_by_region");
@@ -822,6 +871,7 @@ async function main(): Promise<void> {
     check("query_by_region 用归一区域（手背有穴）",
       rg?.structuredContent?.source === "location_facts.region" && rg?.structuredContent?.count > 0,
       JSON.stringify({ s: rg?.structuredContent?.source, c: rg?.structuredContent?.count }));
+
 
     check("全流程无 JS 报错", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "));
     ok = failed === 0;

@@ -19,7 +19,7 @@ import type { PointCalloutData, PointDetail } from "./point-callout.tsx";
 import { BottomBar, type ToolId } from "./bottom-bar.tsx";
 import { DialogFloat } from "./dialog-float.tsx";
 import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
-import { BookDrawer } from "./book-drawer.tsx";
+import { BookDrawer, type BookMeta, type VolumeData } from "./book-drawer.tsx";
 import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx";
 import { MeridianScroll, type MeridianInfoData } from "./meridian-scroll.tsx";
 import { QuizBar, type QuizState } from "./quiz-bar.tsx";
@@ -85,6 +85,11 @@ function TcmApp() {
   const [points, setPoints] = useState<PointData[]>([]);
   const [meridianSurface, setMeridianSurface] = useState<any>(null);
   const [bookContent, setBookContent] = useState("");
+  /** 古籍书目（data://books，6 部 52 卷） */
+  const [books, setBooks] = useState<BookMeta[]>([]);
+  /** 当前阅读的书卷（原文，结构化） */
+  const [bookVolume, setBookVolume] = useState<VolumeData | null>(null);
+  const [bookSel, setBookSel] = useState<{ bookId: string; vol: number }>({ bookId: "zhenjiu_dajeng", vol: 1 });
   const [bookAnchor, setBookAnchor] = useState<string | null>(null);
   const [bookAnnotation, setBookAnnotation] = useState<string | null>(null);
   const [pointNames, setPointNames] = useState<[string, string][]>([]);
@@ -466,11 +471,18 @@ function TcmApp() {
             break;
           }
           case "write_analysis_cards": callbacks.writeAnalysisCards(args.cards || [], args.analysis_type); break;
-          case "open_book":
-            if (args.classic_id) setClassicId(args.classic_id);
+          case "open_book": {
+            const bid = args.book_id ?? args.classic_id;
+            if (bid) {
+              setClassicId(bid);
+              setBookSel((prev) => ({ bookId: bid, vol: args.volume ?? (prev.bookId === bid ? prev.vol : 1) }));
+            } else if (args.volume) {
+              setBookSel((prev) => ({ ...prev, vol: args.volume }));
+            }
             setBookHighlightTerms(Array.isArray(args.highlight_terms) ? args.highlight_terms : []);
             callbacks.openBookDrawer(args);
             break;
+          }
           case "answer_question": {
             // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍
             setAiAnswer({ question: args.question || "", answer: args.answer || "", points: args.points || [] });
@@ -521,10 +533,12 @@ function TcmApp() {
   const [immersive, setImmersive] = useState(false);
   // 经络卡（横版经卷）：选中任一经络/奇经即出现；自测与沉浸模式让位
   const meridianScrollVisible = !!highlightedMeridian && !immersive && !quiz && !!meridianInfo;
+  /** 选中了经络但经络数据没加载成功：给出明确提示，而不是「点了什么都不发生」 */
+  const meridianDataMissing = !!highlightedMeridian && !meridianInfo;
   // 底栏在窄窗口会折成两行（58px），56 会让经卷压住底栏 → 固定留 78
   const scrollBottom = immersive ? 16 : 78;
   /** 经卷实际高度 = min(216, 32vh)，卡片据此让位 */
-  const scrollHeight = meridianScrollVisible ? Math.min(216, Math.round(viewport.height * 0.32)) : 0;
+  const scrollHeight = meridianScrollVisible ? Math.min(240, Math.round(viewport.height * 0.34)) : 0;
 
 
   useEffect(() => {
@@ -723,6 +737,15 @@ function TcmApp() {
         const regRes: any = await app.readServerResource({ uri: "data://regions" });
         if (!cancelled) setRegions(JSON.parse(regRes?.contents?.[0]?.text ?? '{"regions":[],"byPoint":{}}'));
 
+        // 古籍书目（阅读器导航用）
+        const booksRes: any = await app.readServerResource({ uri: "data://books" });
+        if (!cancelled) {
+          try {
+            const m = JSON.parse(booksRes?.contents?.[0]?.text ?? '{"books":[]}');
+            setBooks(m.books ?? []);
+          } catch { setBooks([]); }
+        }
+
         // 经络属性 + 病候 + 本经穴序（经络卡用）
         const miRes: any = await app.readServerResource({ uri: "data://meridian-info" });
         if (!cancelled) {
@@ -745,17 +768,32 @@ function TcmApp() {
     return () => { cancelled = true; };
   }, [app, reloadNonce]);
 
-  // Load book content via resource（免授权）
+  // 古籍正文：有新书目就读「某书某卷」的原文；否则退回旧摘录页
   useEffect(() => {
     if (!bookOpen || !app) return;
-    app.readServerResource({ uri: `data://book/${classicId}` })
+    if (books.length === 0) {
+      app.readServerResource({ uri: `data://book/${classicId}` })
+        .then((r: any) => {
+          const data = JSON.parse(r?.contents?.[0]?.text ?? "{}");
+          setBookContent(data.content || "# 古籍\n\n加载失败");
+          if (data.name) setClassicName(data.name);
+        })
+        .catch(() => setBookContent("# 古籍\n\n加载失败"));
+      return;
+    }
+    let cancelled = false;
+    app.readServerResource({ uri: `data://book/${bookSel.bookId}/${bookSel.vol}` })
       .then((r: any) => {
-        const data = JSON.parse(r?.contents?.[0]?.text ?? "{}");
-        setBookContent(data.content || "# 古籍\n\n加载失败");
-        if (data.name) setClassicName(data.name);
+        if (cancelled) return;
+        try {
+          const v = JSON.parse(r?.contents?.[0]?.text ?? "null");
+          if (v?.sections) { setBookVolume(v); setClassicName(v.bookName); }
+          else setBookVolume(null);
+        } catch { setBookVolume(null); }
       })
-      .catch(() => setBookContent("# 古籍\n\n加载失败"));
-  }, [bookOpen, app, classicId]);
+      .catch(() => setBookVolume(null));
+    return () => { cancelled = true; };
+  }, [bookOpen, app, books.length, bookSel.bookId, bookSel.vol, classicId]);
 
   // Teaching overlay
   const overlayApi = useTeachingOverlay({
@@ -840,6 +878,17 @@ function TcmApp() {
           if (pts.length) linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
         }}
       />
+
+      {meridianDataMissing && (
+        <div style={{
+          position: "absolute", left: browseOpen ? 284 : 56, bottom: scrollBottom, zIndex: 10,
+          padding: "8px 12px", borderRadius: 8, fontSize: 12,
+          background: "rgba(120,40,40,0.9)", color: "#ffd7d7",
+          border: "1px solid rgba(255,120,120,0.5)",
+        }} data-meridian-error="">
+          经络数据未加载（data://meridian-info），请刷新或检查服务端
+        </div>
+      )}
 
       <MeridianScroll
         selectedId={highlightedMeridian}
@@ -934,12 +983,9 @@ function TcmApp() {
         quizActive={!!quiz}
         onLibrary={() => linkageRef.current?.dispatch({ type: "book_requested" })}
         onAsk={() => setDialogVisible(true)}
-        onBrowse={() => setPanel(browseOpen ? null : "browse")}
+        onBrowseLens={(lens) => { setBrowseLens(lens); setPanel("browse"); }}
         browseOpen={browseOpen}
-        showPoints={showPoints}
-        showMeridians={showMeridians}
-        onTogglePoints={() => setShowPoints(!showPoints)}
-        onToggleMeridians={() => setShowMeridians(!showMeridians)}
+        browseLens={browseLens}
         soloMeridian={soloMeridian}
         onToggleSolo={() => setSoloMeridian(!soloMeridian)}
       />}
@@ -989,6 +1035,9 @@ function TcmApp() {
           <button onClick={toggleDisplayMode} title="全屏 / 退出全屏" style={viewBtn(false)}>
             {isDomFullscreen || immersive || displayMode === "fullscreen" ? "退全屏" : "全屏"}
           </button>
+          {/* 图层属于「视图」，不属于导航：从底栏挪到这里，避免「经络」被误当成入口 */}
+          <button onClick={() => setShowPoints(!showPoints)} title="显示/隐藏穴位标记" style={viewBtn(showPoints)} data-layer="points">穴标</button>
+          <button onClick={() => setShowMeridians(!showMeridians)} title="显示/隐藏经络线" style={viewBtn(showMeridians)} data-layer="meridians">经线</button>
           <div style={{ width: 1, alignSelf: "stretch", background: "rgba(255,255,255,0.12)", margin: "2px 2px" }} />
           {([["正", "front"], ["背", "back"], ["左", "left"], ["右", "right"]] as const).map(([label, v]) => (
             <button key={v} onClick={() => sendControl("view", undefined, v)} title={`转到${label}面`} style={presetBtn} data-view={v}>
@@ -1079,6 +1128,9 @@ function TcmApp() {
       <BookDrawer
         visible={bookOpen} app={app} content={bookContent} classicId={classicId} classicName={classicName}
         anchor={bookAnchor} highlightTerms={bookHighlightTerms} pointNames={pointNames}
+        books={books}
+        volume={bookVolume}
+        onPickVolume={(bookId, vol) => setBookSel({ bookId, vol })}
         meridianNames={MERIDIAN_DATA.map((m) => [m.id, m.name])}
         annotation={bookAnnotation}
         onRequestAnnotation={(text) => {

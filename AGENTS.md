@@ -12,7 +12,7 @@
 | App 前端 | React + Three.js（原生） |
 | 3D 模型 | BodyParts3D 4.0（CC BY 4.0） |
 | 固定数据 | SQLite（sql.js / WASM，穴位坐标/经络/解剖等结构化事实） |
-| 知识库 | 纯 Markdown wiki（LLM 编译式，无向量库） |
+| 知识库 | **SQLite 为唯一事实源**（古籍/主治/配穴/病候均已入库）；wiki 仅保留穴位页与经络页作为长文叙述 |
 | 构建 | Vite + vite-plugin-singlefile |
 | 许可证 | MIT |
 
@@ -57,7 +57,10 @@ tcm-acupuncture-app/
 │   ├── book-drawer.tsx            # 古籍抽屉
 │   ├── markdown-renderer.ts       # Markdown 渲染
 │   ├── linkage-engine.ts          # 联动引擎
-│   ├── bottom-bar.tsx             # 底部工具栏
+│   ├── bottom-bar.tsx             # 底部入口（穴位 / 经络 / 浏览 / 自测 / 典籍 / 提问）
+│   ├── browse-panel.tsx           # 浏览抽屉（症状 / 部位 / 经络 / 穴位 四视角）
+│   ├── meridian-scroll.tsx        # 经络卡（横版经卷：时辰/表里/病候/穴序）
+│   ├── relations.ts               # 关系图类型（由 scripts/compile-relations.ts 生成）
 │   └── dialog-float.tsx           # 对话浮层
 ├── wiki/                          # 知识库（纯 Markdown）
 │   ├── AGENTS.md                  # LLM 维护 wiki 的规则
@@ -72,15 +75,22 @@ tcm-acupuncture-app/
 │   ├── sources/                   # 古籍原文（不可变）
 │   └── explorations/              # AI 分析记录
 ├── data/
-│   ├── tcm.db                     # SQLite 固定数据
+│   ├── tcm.db                     # SQLite 固定数据（事实源）
+│   ├── relations.json             # 关系图（编译产物，data://relations）
+│   ├── regions.json               # 9 区归一（区域过滤）
+│   ├── books/                     # 古籍全文（6 部 52 卷，按卷切分 + manifest.json）
 │   └── models/                    # 3D 模型（body-*.bin，从 tcm-3d 复制）
-├── scripts/                       # 数据迁移/编译脚本
-│   ├── migrate-points.ts
-│   ├── migrate-meridians.ts
-│   ├── migrate-all.ts
-│   ├── fetch-classics.ts
-│   ├── compile-wiki.ts
-│   └── build-index.ts
+├── ref/jicheng/book/              # 笈成古籍全文（不入库，CC0；见 ref/MANIFEST.md）
+├── scripts/                       # 数据迁移/抽取脚本
+│   ├── lib/chinese.ts             # **繁简唯一入口**（opencc-js）
+│   ├── lib/point-match.ts         # 穴名解析（正名/别名/唯一后缀/歧义）
+│   ├── migrate-all.ts             # 基础结构（穴位/经络/络脉/解剖/配伍）
+│   ├── migrate-b2.ts              # 抽取管线（主治/别名/刺灸/配穴/多书条文/病候/检索键）
+│   ├── migrate-books.ts           # 古籍全文切卷
+│   ├── migrate-search-index.ts    # 检索列 + char_simp 单字繁简表
+│   ├── migrate-duplicates.ts      # 重复穴位登记（不删行）
+│   ├── compile-relations.ts       # 关系图编译
+│   └── audit-data.ts              # 数据覆盖审计（38 项）
 ├── mcp-app.html                   # 构建产物（vite-plugin-singlefile）
 ├── vite.config.ts
 ├── package.json
@@ -90,11 +100,13 @@ tcm-acupuncture-app/
 ## 关键设计决策
 
 1. **3D 全屏为主体**，卡片/古籍都是浮层
-2. **知识库是 Markdown wiki**，不是数据库——参考 Karpathy LLM Wiki + OpenKB
-3. **固定数据用 SQLite**，知识库用 wiki 文件——两者分离（SQLite 存坐标/编码，wiki 存原理/推理链）
-4. **搜索用 grep + INDEX.md**，不用向量库
-5. **LLM 编译知识**（导入时写 wiki），不只是检索（查询时读 wiki）
-6. **原理层是核心**：`wiki/principles/` 页面承载"为什么"的推理链
+2. **SQLite 是唯一事实源**：穴位/主治/刺灸/配穴/病名/古籍条文/病候/检索键全部入库；
+   wiki 只保留「穴位页 / 经络页」这类长文叙述，不再作为知识主存储
+3. **数据必须来自书或结构化开源项目，禁止 AI 造数据**：没有源就不做界面（无占位、无编造）
+4. **检索靠落库的检索列 + char_simp 单字表**，不用向量库、不引 FTS（当前 LIKE 已够）
+5. **繁简只有一个入口** `scripts/lib/chinese.ts`（opencc-js）；服务端不引 opencc，靠 `char_simp` 查表
+6. **AI 访问分两层**：查询类走工具（search_points / query_point / get_combination …），
+   阅读类走资源（`data://index` 导航 + `data://book/{bookId}/{vol}` 原文）
 7. **古籍抽屉不自动打开**，用户点「古籍」按钮才滑入，打开后自动跟随
 8. **标注卡空间跟随**：浮在选中穴位旁边，旋转人体时卡片跟随移动
 9. **三层交互**：UI2UI（callServerTool 直接更新）、UI→AI（updateModelContext）、AI→UI（ontoolinput）
@@ -107,11 +119,15 @@ tcm-acupuncture-app/
 | 穴位 3D 坐标 | tcm-3d `app/teaching-points.json` | MIT |
 | 穴位国标编码 | meridian-atlas `lib/national-standard.json` | 事实（不受 AGPL 约束） |
 | 结构化定位 | meridian-atlas `lib/standard-location-facts.json` | 事实 |
-| 古籍主治 | meridian-atlas `lib/primary-indication-scan.json` | 事实 |
-| 经脉循行 | meridian-atlas `lib/jingmai.ts` | 事实 |
-| 络脉/奇经 | meridian-atlas `lib/luo-data.ts` + `vessel-points.ts` | 事实 |
-| 神经节段 | vAcuGene GitHub | MIT |
-| 古籍原文 | Wikisource / ctext.org | 公有领域 |
+| 现代主治 | WHO 2008（经 meridian-atlas `point-reference.json`，361 条带页码） | 事实引用 |
+| 古籍条文 | 笈成《针灸大成/甲乙经/资生经/聚英》**1570 条** | CC0 |
+| 古籍全文 | 同上 **6 部 52 卷 100.7 万字**（按卷切分，繁体原样） | CC0 |
+| 经脉病候 | 《灵枢集注·经脉第十》12 经（是动/所生病原文） | CC0 |
+| 络脉/奇经 | meridian-atlas `lib/luo-data.ts` + `vessel-points.ts`（15 条 / 6 脉 54 穴） | 事实 |
+| 配穴方案 | 《针灸大成》卷九「治症總要」149 方 / 143 病名 | CC0 |
+| 别名 | 《针灸甲乙经》卷三「一名X」83 条 / 65 穴 | CC0 |
+| 刺灸法 | 《针灸甲乙经》卷三「刺入X分 / 灸X壮」249 穴 | CC0 |
+| 神经节段 | **无可用源**（`innervation` 表 0 行，界面不显示） | — |
 
 **许可证注意**：meridian-atlas 是 AGPL-3.0，不复制其代码，只引用公开事实数据。tcm-3d 是 MIT，可直接复用代码。
 
@@ -124,11 +140,15 @@ tcm-acupuncture-app/
 - 古籍原文不可变（sources/ 目录一旦写入不修改）
 - wiki/ 页面可由 LLM 编译和人工编辑，用 git 版本管理
 - 不引入向量数据库、不引入 ORM、不引入 Redux
+- **每轮改动必须跑 `npm run test:ui`**（真实 MCP 协议 + 真鼠标 + 3D 内部快照断言），失败先修实现
+- 数据脚本自带事实性验收（逐条回源比对），验收不过不写库
+- 界面只做「库里已有数据」；缺数据的字段整行不渲染，不留占位
 
 ## 参考资源
 
 - MCP Apps SDK: `@modelcontextprotocol/ext-apps` 2.x（已 clone 到 /tmp/mcp-ext-apps）
 - tcm-3d 源码: `docs/source/tcm-3d/`
 - meridian-atlas 源码: `docs/source/meridian-atlas/`
-- 设计文档: `docs/design/00-总览.md` 到 `08-数据编译.md`
+- 设计文档: `docs/design/00-总览.md` … `21-数据底图与AI访问分层.md`（21 份）
+- 进度与实施记录: `docs/progress/`（含每轮真实数据与取舍）
 - 全屏与排查: `docs/MCP-App全屏展示与排查指南.md`（displayMode 协议、四级降级、宿主权限链、排查四步）

@@ -6,12 +6,33 @@ import { useEffect, useRef, useState } from "react";
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { renderMarkdown, scrollToAnchor, setPointNames, setMeridianNames } from "./markdown-renderer.ts";
 
+export interface VolumeSection { title: string; paragraphs: string[] }
+export interface VolumeData {
+  bookId: string;
+  bookName: string;
+  vol: number;
+  title: string;
+  sections: VolumeSection[];
+}
+export interface BookMeta {
+  id: string;
+  name: string;
+  author: string;
+  dynasty?: string;
+  volumes: Array<{ vol: number; title: string; sections: number; chars: number }>;
+}
+
 export interface BookDrawerProps {
   visible: boolean;
   app: App | null;
+  /** 旧版摘录页内容（仅在书籍清单缺失时兜底） */
   content: string;
   classicId: string;
   classicName?: string;
+  /** 新阅读器：书目清单 + 当前卷原文 */
+  books?: BookMeta[];
+  volume?: VolumeData | null;
+  onPickVolume?: (bookId: string, vol: number) => void;
   anchor: string | null;
   highlightTerms: string[];
   pointNames: [string, string][];
@@ -23,8 +44,18 @@ export interface BookDrawerProps {
   onRequestAnnotation?: (text: string) => void;
 }
 
+const selectStyle: React.CSSProperties = {
+  padding: "4px 6px", fontSize: 12.5, borderRadius: 4,
+  border: "1px solid rgba(101,217,235,0.28)", background: "rgba(255,255,255,0.06)",
+  color: "#cfd8e6", fontFamily: "'Noto Serif SC', serif", cursor: "pointer", maxWidth: 170,
+};
+
 export function BookDrawer(props: BookDrawerProps) {
-  const { visible, content, anchor, highlightTerms, pointNames, meridianNames, classicName, annotation, onRequestAnnotation } = props;
+  const {
+    visible, content, anchor, highlightTerms, pointNames, meridianNames, classicName,
+    annotation, onRequestAnnotation, books, volume, onPickVolume,
+  } = props;
+  const bookList = books ?? [];
   const containerRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0.35);
   const [selectedText, setSelectedText] = useState("");
@@ -85,7 +116,12 @@ export function BookDrawer(props: BookDrawerProps) {
 
   if (!visible) return null;
 
-  const html = content ? renderMarkdown(content, highlightTerms) : "<p>暂无内容</p>";
+  // 新阅读器：把结构化原文拼成 markdown（篇名做标题），复用同一套渲染器，
+  // 这样穴位名依然可点、highlight_terms 依然生效，但正文是干净的原文。
+  const sourceMd = volume
+    ? volume.sections.map((sec) => `## ${sec.title}\n\n${sec.paragraphs.join("\n\n")}`).join("\n\n")
+    : content;
+  const html = sourceMd ? renderMarkdown(sourceMd, highlightTerms) : "<p>暂无内容</p>";
 
   // Resize handle
   const onResizeStart = (e: React.MouseEvent) => {
@@ -128,16 +164,48 @@ export function BookDrawer(props: BookDrawerProps) {
         cursor: "col-resize", background: "rgba(101,217,235,0.2)",
       }} />
 
-      {/* Header */}
+      {/* Header：书名 + 卷（原文阅读器要能换书换卷，而不是只给一本摘录） */}
       <div style={{
-        display: "flex", justifyContent: "space-between", alignItems: "center",
-        padding: "12px 16px", borderBottom: "1px solid rgba(255,255,255,0.08)",
+        display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap",
+        padding: "10px 14px", borderBottom: "1px solid rgba(255,255,255,0.08)",
         flexShrink: 0,
       }}>
-        <span style={{ color: "#65d9eb", fontSize: 14, fontWeight: 600 }}>{classicName || "古籍"}</span>
-        <button onClick={props.onClose} style={{
+        {bookList.length > 0 ? (
+          <>
+            <select
+              data-book-select=""
+              value={volume?.bookId ?? bookList[0].id}
+              onChange={(e) => {
+                const b = bookList.find((x) => x.id === e.target.value);
+                if (b) props.onPickVolume?.(b.id, b.volumes[0]?.vol ?? 1);
+              }}
+              style={selectStyle}
+            >
+              {bookList.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            <select
+              data-vol-select=""
+              value={volume?.vol ?? 1}
+              onChange={(e) => props.onPickVolume?.(volume?.bookId ?? bookList[0].id, Number(e.target.value))}
+              style={selectStyle}
+            >
+              {(bookList.find((b) => b.id === (volume?.bookId ?? bookList[0].id))?.volumes ?? []).map((v) => (
+                <option key={v.vol} value={v.vol}>{v.title}</option>
+              ))}
+            </select>
+            {volume && (
+              <span style={{ fontSize: 11, color: "#7c869b" }}>
+                {volume.sections.length} 篇 · {volume.sections.reduce((n, x) => n + x.paragraphs.join("").length, 0)} 字
+              </span>
+            )}
+          </>
+        ) : (
+          <span style={{ color: "#65d9eb", fontSize: 14, fontWeight: 600 }}>{classicName || "古籍"}</span>
+        )}
+        <div style={{ flex: 1 }} />
+        <button onClick={props.onClose} aria-label="关闭典籍" style={{
           border: "none", background: "transparent", color: "#888",
-          cursor: "pointer", fontSize: 18,
+          cursor: "pointer", fontSize: 20, lineHeight: 1, padding: "0 4px",
         }}>×</button>
       </div>
 
