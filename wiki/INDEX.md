@@ -1,7 +1,8 @@
 # 中医针灸知识库索引
 
-> 自动生成，勿手工编辑。运行 `npx tsx scripts/init-wiki-skeleton.ts` 重建。
-> 数据来源：GB/T 12346-2021 + 《针灸大成》+ tcm-3d + meridian-atlas
+> 自动生成（穴位/经络/穴类三节），勿手工编辑；运行 `npm run init-wiki` 重建。
+> 本索引只列**页面**（人/离线 LLM 阅读用）。运行时的「哪类数据用什么工具/资源」看 `data://index`。
+> 数据来源：GB/T 12346-2021 + 笈成古籍（CC0）+ tcm-3d；规范见 `docs/design/22-数据分层与清理规范.md`
 
 ## 穴位（413）
 
@@ -492,12 +493,17 @@
 
 ## 配穴原理
 
-（待编译填充）
+6 篇：`wiki/principles/`（消渴、头痛、失眠等）。跨穴的"为什么"在页面里，取穴清单在库里。
 
-## 症状
+## 症状 / 古籍病名
 
-（待编译填充）
+- 常见症状 7 个：`wiki/symptoms/`
+- 古籍病名 149 方（含出处卷·篇·条目号）：`data/tcm.db` 的 `combinations`
+  → 界面「浏览 → 症状 → 古籍病名」，AI 用 `get_combination`
+- 不在此处重复抄写方剂，避免与库不同步
 
 ## 古籍
 
-（待编译填充）
+- **原文全文**：`data/books/`（6 部 52 卷，逐字繁体）→ `data://books`、`data://book/{bookId}/{vol}`
+- **按穴条文**：`point_classics`（1570 条 / 4 部）→ 卡片「古籍」tab、`get_classic_text`
+- wiki 只保留「读后叙述」与引用，不存原文（规范 §1 L4）

@@ -1,0 +1,114 @@
+/**
+ * audit-layout.ts — 数据落位校验（规范 docs/design/22 的可执行部分）
+ *
+ * 只做「结构/落位」检查，不做覆盖率（那是 audit-data.ts）也不做界面（那是 test:ui）。
+ * 任何一条不过 → 退出码 1。
+ *
+ * 七条断言：
+ *   1. data/books/manifest.json 存在，≥1 部书；卷目录与磁盘文件一一对应
+ *   2. wiki/sources 不存在（原文只在 data/books）
+ *   3. ref/ 每个子目录在 ref/MANIFEST.md 有登记；legacy-excerpts 有 README
+ *   4. package.json 里每个 scripts/*.ts 目标存在
+ *   5. point_classics.book_id ⊆ manifest 书 id（不能引用不存在的书）
+ *   6. 运行时目录不得出现 docs/source/（AGPL 项目只在构建期用）
+ *   7. README 必须提到 data/books 与 ref/MANIFEST.md
+ */
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { join } from "node:path";
+import initSqlJs from "sql.js";
+
+const ROOT = process.cwd();
+const rows: Array<[string, string, boolean, string]> = [];
+const add = (name: string, detail: string, ok: boolean) => rows.push([name, detail, ok, ok ? "✔" : "✘"]);
+
+void (async () => {
+  // ---------- 1. 书目与磁盘 ----------
+  const manifestPath = join(ROOT, "data/books/manifest.json");
+  const manifest = existsSync(manifestPath)
+    ? JSON.parse(readFileSync(manifestPath, "utf-8"))
+    : { books: [] };
+  const books: any[] = manifest.books ?? [];
+  add("1.1 书目存在", `data/books/manifest.json（${books.length} 部）`, books.length > 0);
+
+  let volMismatch: string[] = [];
+  let volTotal = 0;
+  for (const b of books) {
+    const dir = join(ROOT, "data/books", b.id);
+    if (!existsSync(dir)) { volMismatch.push(`${b.id} 目录缺失`); continue; }
+    const files = readdirSync(dir).filter((f) => /^v\d+\.json$/.test(f));
+    volTotal += files.length;
+    const declared = new Set(b.volumes.map((v: any) => `v${v.vol}.json`));
+    for (const f of files) if (!declared.has(f)) volMismatch.push(`${b.id}/${f} 未在 manifest`);
+    for (const d of declared) if (!files.includes(d as string)) volMismatch.push(`${b.id}/${d} 文件缺失`);
+  }
+  add("1.2 卷目录与磁盘一致", `${books.length} 部 / ${volTotal} 卷${volMismatch.length ? "：" + volMismatch.slice(0, 3).join("；") : ""}`,
+    volMismatch.length === 0);
+
+  // ---------- 2. wiki/sources 必须为空 ----------
+  const sourcesDir = join(ROOT, "wiki/sources");
+  add("2. wiki 不得存原文摘录", sourcesDir, !existsSync(sourcesDir));
+
+  // ---------- 3. ref 登记 ----------
+  const refDir = join(ROOT, "ref");
+  const refManifest = existsSync(join(refDir, "MANIFEST.md")) ? readFileSync(join(refDir, "MANIFEST.md"), "utf-8") : "";
+  const unregistered = readdirSync(refDir).filter((n) => {
+    const p = join(refDir, n);
+    if (!statSync(p).isDirectory()) return false;
+    return !refManifest.includes(n);
+  });
+  add("3.1 ref 目录全部登记", unregistered.length ? `未登记：${unregistered.join("、")}` : "全部在 ref/MANIFEST.md",
+    unregistered.length === 0);
+  add("3.2 legacy-excerpts 有限制说明",
+    "只参考、不入库、不分发",
+    existsSync(join(refDir, "legacy-excerpts/README.md"))
+    && readFileSync(join(refDir, "legacy-excerpts/README.md"), "utf-8").includes("不得"));
+
+  // ---------- 4. npm scripts 目标存在 ----------
+  const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf-8"));
+  const missing: string[] = [];
+  for (const [name, cmd] of Object.entries(pkg.scripts as Record<string, string>)) {
+    const m = String(cmd).match(/scripts\/[\w.-]+\.ts/);
+    if (m && !existsSync(join(ROOT, m[0]))) missing.push(`${name} → ${m[0]}`);
+  }
+  add("4. npm 脚本无失效目标", missing.length ? missing.join("；") : `${Object.keys(pkg.scripts).length} 个命令全部有效`,
+    missing.length === 0);
+
+  // ---------- 5. point_classics 的书必须在 manifest 里 ----------
+  const SQL = await initSqlJs();
+  const db = new SQL.Database(readFileSync(join(ROOT, "data/tcm.db")));
+  const bookIds = new Set(books.map((b) => b.id));
+  const classicBooks = (db.exec("SELECT DISTINCT book_id FROM point_classics")[0]?.values ?? []).map((r) => String(r[0]));
+  const unknown = classicBooks.filter((id) => !bookIds.has(id));
+  add("5. 条文引用的书都在书目里", unknown.length ? `未知书：${unknown.join("、")}` : `${classicBooks.length} 部：${classicBooks.join("、")}`,
+    unknown.length === 0);
+
+  // ---------- 6. 运行时不得依赖 docs/source ----------
+  const runtimeHits: string[] = [];
+  for (const dir of ["server", "src"]) {
+    for (const f of readdirSync(join(ROOT, dir))) {
+      if (!/\.(ts|tsx)$/.test(f)) continue;
+      const text = readFileSync(join(ROOT, dir, f), "utf-8");
+      if (text.includes("docs/source")) runtimeHits.push(`${dir}/${f}`);
+    }
+  }
+  add("6. 运行时不含 docs/source 路径", runtimeHits.length ? runtimeHits.join("、") : "server/ 与 src/ 均无",
+    runtimeHits.length === 0);
+
+  // ---------- 7. README 提到规范入口 ----------
+  const readme = readFileSync(join(ROOT, "README.md"), "utf-8");
+  add("7. README 登记数据规范与清单", "data/books + ref/MANIFEST.md + 22-数据分层",
+    readme.includes("data/books") && readme.includes("ref/MANIFEST.md") && readme.includes("22-数据分层"));
+
+  // ---------- 输出 ----------
+  const width = Math.max(...rows.map((r) => r[0].length));
+  for (const [name, detail, , mark] of rows) {
+    console.log(`${mark} ${name.padEnd(width)}  ${detail}`);
+  }
+  const failed = rows.filter((r) => !r[2]);
+  console.log(`\n[落位] ${rows.length - failed.length}/${rows.length} 通过`);
+  if (failed.length) {
+    console.error("[落位] 失败项：" + failed.map((f) => f[0]).join("；"));
+    console.error("规范见 docs/design/22-数据分层与清理规范.md");
+    process.exit(1);
+  }
+})();

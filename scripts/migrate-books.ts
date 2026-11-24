@@ -27,7 +27,7 @@ interface BookSpec { id: string; dir: string; fallbackName: string; fallbackAuth
 
 const BOOKS: BookSpec[] = [
   { id: "zhenjiu_dajeng", dir: "針灸大成", fallbackName: "针灸大成", fallbackAuthor: "杨继洲" },
-  { id: "zhenjiu_jiayi", dir: "針灸甲乙經", fallbackName: "针灸甲乙经", fallbackAuthor: "皇甫谧" },
+  { id: "zhenjiu_jiaji", dir: "針灸甲乙經", fallbackName: "针灸甲乙经", fallbackAuthor: "皇甫谧" },
   { id: "zhenjiu_zisheng", dir: "針灸資生經", fallbackName: "针灸资生经", fallbackAuthor: "王执中" },
   { id: "zhenjiu_juying", dir: "針灸聚英", fallbackName: "针灸聚英", fallbackAuthor: "高武" },
   { id: "lingshu_jizhu", dir: "黃帝內經靈樞集注", fallbackName: "黄帝内经灵枢集注", fallbackAuthor: "张志聪" },
@@ -190,7 +190,7 @@ function main(): void {
   // 1) 6 部书都在、卷数与源文件数一致
   // 源目录里的 .txt 含「序/引/跋」等非卷文件，这里按实际卷数断言
   const expectVols: Record<string, number> = {
-    zhenjiu_dajeng: 10, zhenjiu_jiayi: 15, zhenjiu_zisheng: 8,
+    zhenjiu_dajeng: 10, zhenjiu_jiaji: 15, zhenjiu_zisheng: 8,
     zhenjiu_juying: 8, lingshu_jizhu: 10, lingshu: 1,
   };
   for (const [id, n] of Object.entries(expectVols)) {
@@ -216,7 +216,7 @@ function main(): void {
   if (!dajeng6.includes("合谷")) problems.push("大成卷六里找不到「合谷」");
   const dajeng9 = JSON.stringify(volOf("zhenjiu_dajeng", 9));
   if (!dajeng9.includes("治症總要")) problems.push("大成卷九里找不到「治症總要」");
-  const jiayi = JSON.stringify(volOf("zhenjiu_jiayi", 9));
+  const jiayi = JSON.stringify(volOf("zhenjiu_jiaji", 9));
   if (!jiayi.includes("主之")) problems.push("甲乙经卷九里找不到「主之」");
 
   console.log(`\n[书] 合计 ${all.length} 卷 / ${totalChars} 字；manifest: data/books/manifest.json`);

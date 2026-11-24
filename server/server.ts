@@ -10,7 +10,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { getDB, queryAll, queryOne, closeDB } from "./db.ts";
-import { WikiReader, CLASSIC_CATALOG, listClassics } from "./wiki-reader.ts";
+import { WikiReader } from "./wiki-reader.ts";
 import { WIKI_DIR, MODELS_DIR, DATA_DIR, REGIONS_PATH } from "./paths.ts";
 
 const SERVER_FILE = fileURLToPath(import.meta.url);
@@ -490,14 +490,12 @@ export function createServer(): McpServer {
       };
     }
 
-    // 兜底：wiki 锚点（覆盖 point_classics 抽取范围之外的页）
-    const fallback = wiki.searchSourcesForCode(args.point_code, args.classic_id);
-    if (fallback.length === 0) {
-      return { content: [{ type: "text", text: `未找到 ${args.point_code} 的古籍记载` }] };
-    }
+    // 不再有「wiki 摘录页」兜底：point_classics 覆盖 360 穴，未覆盖的多为奇穴；
+    // 需要整本原文时用 data://book/{bookId}/{vol} 或 open_book。
+    const bookHint = "可改用 data://books 查书目，再读 data://book/{bookId}/{vol} 原文";
     return {
-      content: [{ type: "text", text: `${args.point_code} 古籍记载：${fallback.length} 条（wiki 锚点）` }],
-      structuredContent: { point_code: args.point_code, source: "wiki", classic_id: args.classic_id ?? null, entries: fallback },
+      content: [{ type: "text", text: `未找到 ${args.point_code} 的按穴条文；${bookHint}` }],
+      structuredContent: { point_code: args.point_code, source: "point_classics", total: 0, entries: [], hint: bookHint },
     };
   });
 
@@ -507,7 +505,7 @@ export function createServer(): McpServer {
     description:
       "打开古籍阅读器：可指定书目与卷（原文，繁体原样）。书目与卷目先读 data://books。",
     inputSchema: z.object({
-      book_id: z.string().optional().describe("书目 ID，如 zhenjiu_dajeng / zhenjiu_jiayi / lingshu"),
+      book_id: z.string().optional().describe("书目 ID，如 zhenjiu_dajeng / zhenjiu_jiaji / lingshu"),
       classic_id: z.string().optional().describe("兼容旧参数，等同 book_id"),
       volume: z.number().int().min(1).optional().describe("卷号，从 1 开始；不给则保持当前卷"),
       anchor: z.string().optional().describe("穴位锚点，如 LI4"),
@@ -534,14 +532,10 @@ export function createServer(): McpServer {
       };
     }
 
-    const entry = CLASSIC_CATALOG[bookId];
+    const ids = (manifest.books as any[]).map((b) => b.id).join("、");
     return {
-      content: [{ type: "text", text: `打开古籍 ${entry?.name ?? bookId}` }],
-      structuredContent: {
-        classic_id: bookId, classic_name: entry?.name ?? bookId,
-        files: entry?.files ?? [], anchor: args.anchor,
-        highlight_terms: args.highlight_terms ?? [],
-      },
+      content: [{ type: "text", text: `未找到书目 ${bookId}；可用：${ids}` }],
+      structuredContent: { book_id: bookId, error: "book_not_found", available: manifest.books.map((b: any) => ({ id: b.id, name: b.name })) },
     };
   });
 
@@ -681,7 +675,7 @@ export function createServer(): McpServer {
         uri: "data://manifest", mimeType: "application/json",
         text: JSON.stringify({
           body: { totalChunks: bodyTotalChunks, chunkSize: CHUNK_SIZE, byteLength: bodyByteLength },
-          classics: listClassics(),
+          classics: JSON.parse(existsSync(join(BOOKS_DIR, "manifest.json")) ? readFileSync(join(BOOKS_DIR, "manifest.json"), "utf-8") : "{\"books\":[]}").books ?? [],
         }),
       }],
     }),
@@ -1085,26 +1079,6 @@ export function createServer(): McpServer {
     },
   );
 
-  // 古籍原文（每本一个 resource）
-  for (const [id, entry] of Object.entries(CLASSIC_CATALOG)) {
-    server.registerResource(
-      `data-book-${id}`, `data://book/${id}`,
-      { mimeType: "application/json", description: `${entry.name} 古籍原文` },
-      async () => {
-        const classic = wiki.readClassic(id);
-        return {
-          contents: [{
-            uri: `data://book/${id}`, mimeType: "application/json",
-            text: JSON.stringify({
-              name: classic?.name ?? entry.name,
-              files: classic?.files ?? entry.files,
-              content: classic?.content ?? "",
-            }),
-          }],
-        };
-      },
-    );
-  }
 
   registerAppTool(server, "answer_question", {
     title: "回答学生提问",

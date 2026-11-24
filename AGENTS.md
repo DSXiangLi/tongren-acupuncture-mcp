@@ -97,6 +97,19 @@ tcm-acupuncture-app/
 └── tsconfig.json
 ```
 
+## 数据分层（改数据前必读）
+
+| 层 | 位置 | 放什么 | 谁读 |
+|---|---|---|---|
+| L0 外部参考 | `ref/`（不入库） | 他人仓库、标准 PDF、历史摘录 | 只做比对 |
+| L1 原文 | `data/books/`（6 部 52 卷，逐字繁体） | 整卷原文，不改一个字 | `data://books` / `data://book/{id}/{vol}` |
+| L2 结构化 | `data/tcm.db` | 可查/可数/可排序的事实（带来源列） | 工具 + 资源 + 界面 |
+| L3 关系 | `data/relations.json` + 关系表 | 穴-经、穴-条、穴-病等，必须有出处 | 界面关系 tab / AI |
+| L4 叙述 | `wiki/` | 人读长文 + `INDEX.md` 目录 | 离线阅读 |
+
+完整规范与判据：**`docs/design/22-数据分层与清理规范.md`**
+落位校验：`npm run audit:layout`（9 条断言：书目/卷、wiki 无摘录、ref 登记、脚本有效、书 id 一致、运行时不引 AGPL、README 登记）
+
 ## 关键设计决策
 
 1. **3D 全屏为主体**，卡片/古籍都是浮层

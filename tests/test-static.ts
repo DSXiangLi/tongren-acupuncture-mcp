@@ -13,8 +13,8 @@ app.listen(PORT, () => {
   import("node:http").then(({ default: http }) => {
     http.get(`http://localhost:${PORT}/data/models/atlas.json`, (res) => {
       console.log("atlas.json status:", res.statusCode);
-      http.get(`http://localhost:${PORT}/wiki/sources/zhenjiu_dajeng/vol6.md`, (res2) => {
-        console.log("vol6.md status:", res2.statusCode);
+      http.get(`http://localhost:${PORT}/data/books/zhenjiu_dajeng/v6.json`, (res2) => {
+        console.log("books v6.json status:", res2.statusCode);
         process.exit(0);
       });
     });

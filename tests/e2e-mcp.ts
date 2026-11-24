@@ -130,9 +130,15 @@ async function main(): Promise<void> {
   const pts = JSON.parse(ptsRes.contents?.[0] && "text" in ptsRes.contents[0] ? ptsRes.contents[0].text : '{"points":[]}');
   check("data://points", pts.count > 400, `${pts.count} points`);
 
-  const bookRes = await client.readResource({ uri: "data://book/zhenjiu_dajeng" });
-  const book = JSON.parse(bookRes.contents?.[0] && "text" in bookRes.contents[0] ? bookRes.contents[0].text : "{}");
-  check("data://book/zhenjiu_dajeng", book.content?.length > 1000, `${Math.round((book.content?.length ?? 0) / 1024)}KB`);
+  // 原文改为「按卷」读取（data://book/{bookId}/{vol}）；整本不再一次性下发
+  const booksRes = await client.readResource({ uri: "data://books" });
+  const books = JSON.parse(booksRes.contents?.[0] && "text" in booksRes.contents[0] ? booksRes.contents[0].text : '{"books":[]}');
+  check("data://books 书目（6 部）", (books.books?.length ?? 0) === 6, `${books.books?.length} 部`);
+
+  const volRes = await client.readResource({ uri: "data://book/zhenjiu_dajeng/6" });
+  const vol = JSON.parse(volRes.contents?.[0] && "text" in volRes.contents[0] ? volRes.contents[0].text : "{}");
+  const volChars = (vol.sections ?? []).reduce((n: number, x: any) => n + x.paragraphs.join("").length, 0);
+  check("data://book/zhenjiu_dajeng/6 卷六原文", volChars > 10000 && !JSON.stringify(vol).includes("anchor:"), `${volChars} 字`);
 
   await client.close();
 

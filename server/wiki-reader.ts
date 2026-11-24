@@ -5,18 +5,15 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join, basename } from "node:path";
 import { globSync } from "glob";
 
-/** 古籍目录：classic_id → 名称 + 相对 wiki/sources/ 的文件列表 */
-export const CLASSIC_CATALOG: Record<string, { name: string; files: string[] }> = {
-  zhenjiu_dajeng: { name: "针灸大成", files: ["zhenjiu_dajeng/vol6.md"] },
-  lingshu: { name: "灵枢经", files: ["lingshu/jingmai.md", "lingshu/luo-vessels.md"] },
-  qijing_bamai: { name: "奇经八脉考", files: ["qijing-bamai.md"] },
-  classics_songs: { name: "经典歌诀", files: ["classics_songs.md"] },
-};
-
-/** 列出可用古籍 */
-export function listClassics(): { id: string; name: string; files: string[] }[] {
-  return Object.entries(CLASSIC_CATALOG).map(([id, c]) => ({ id, name: c.name, files: c.files }));
-}
+/**
+ * 注意：这里**不再有**古书目`CLASSIC_CATALOG`。
+ *
+ * 原文只有一个来源：`data/books/`（6 部 52 卷，逐字切分），由 `data://books` /
+ * `data://book/{bookId}/{vol}` 下发。原来的 `wiki/sources/*` 是为穴位卡做的**摘录页**
+ * （含第三方白话与校勘），已移到 `ref/legacy-excerpts/`，产品与 AI 都不再读取。
+ *
+ * 规范见 `docs/design/22-数据分层与清理规范.md` §2（L1 原文层）。
+ */
 
 export class WikiReader {
   constructor(private wikiRoot: string) {}
@@ -77,59 +74,8 @@ export class WikiReader {
     return links;
   }
 
-  /** Read source anchor section */
-  readSourceAnchor(classicId: string, anchor: string): string | null {
-    const sourceDir = join(this.wikiRoot, "sources", classicId);
-    if (!existsSync(sourceDir)) return null;
 
-    const files = globSync("**/*.md", { cwd: sourceDir });
-    for (const file of files) {
-      const content = readFileSync(join(sourceDir, file), "utf-8").replace(/\r\n/g, "\n");
-      const regex = new RegExp(`<!-- anchor: ${anchor}.*?-->([\\s\\S]*?)(?=<!-- anchor:|$)`);
-      const match = content.match(regex);
-      if (match) return match[1].trim();
-    }
-    return null;
-  }
 
-  /** Search sources for a point code anchor, optionally scoped to one classic */
-  searchSourcesForCode(code: string, classicId?: string): { source: string; excerpt: string; summary: string }[] {
-    const results: { source: string; excerpt: string; summary: string }[] = [];
-    const sourcesDir = join(this.wikiRoot, "sources");
-    if (!existsSync(sourcesDir)) return results;
-
-    const files = classicId
-      ? (CLASSIC_CATALOG[classicId]?.files ?? [])
-      : globSync("**/*.md", { cwd: sourcesDir });
-    for (const file of files) {
-      const content = readFileSync(join(sourcesDir, file), "utf-8").replace(/\r\n/g, "\n");
-      const regex = new RegExp(
-        `<!-- anchor: ${code}[^>]*-->\\n###\\s*\\S+（([^）]+)）\\n\\n>\\s*([^\\n]+)\\n\\n白话摘要：([^\\n]+)`
-      );
-      const match = content.match(regex);
-      if (match) {
-        results.push({
-          source: file,
-          excerpt: match[2],
-          summary: match[3],
-        });
-      }
-    }
-    return results;
-  }
-
-  /** Read a whole classic (multi-file joined) */
-  readClassic(classicId: string): { name: string; files: string[]; content: string } | null {
-    const entry = CLASSIC_CATALOG[classicId];
-    if (!entry) return null;
-    const parts: string[] = [];
-    for (const f of entry.files) {
-      const p = this.readPage(join("sources", f));
-      if (p) parts.push(p);
-    }
-    if (parts.length === 0) return null;
-    return { name: entry.name, files: entry.files, content: parts.join("\n\n---\n\n") };
-  }
 
   /** Get all point files */
   listPointFiles(): string[] {

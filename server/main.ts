@@ -22,7 +22,7 @@ async function startStreamableHTTPServer(): Promise<void> {
   app.use(cors());
   app.use(express.json());
 
-  // Serve static files: data/models/* and wiki/sources/* for App iframe
+  // Serve static files: data/（含 books/models）与 wiki/ 供 App iframe 取静态资源
   app.use("/data", express.static(DATA_DIR));
   app.use("/wiki", express.static(WIKI_DIR));
 

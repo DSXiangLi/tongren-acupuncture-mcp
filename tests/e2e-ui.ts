@@ -754,7 +754,7 @@ async function main(): Promise<void> {
     check("卷六正文体量合理（>5000 字）", reader.chars > 5000, `chars=${reader.chars}`);
 
     // 换书：选《针灸甲乙经》→ 卷目录换成 15 卷
-    await frame.locator("[data-book-select]").selectOption("zhenjiu_jiayi");
+    await frame.locator("[data-book-select]").selectOption("zhenjiu_jiaji");
     await page.waitForTimeout(1600);
     const jiayi = await frame.evaluate(() => {
       const volSel = document.querySelector("[data-vol-select]") as HTMLSelectElement | null;
