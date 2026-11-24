@@ -116,7 +116,7 @@ function TcmApp() {
   const navPoints = useMemo<NavPoint[]>(() =>
     Array.from(pointDetails.values()).map((d) => ({
       code: d.code, name: d.name, pinyin: (d as any).pinyin, meridianId: d.meridianId,
-      aliases: d.aliases,
+      aliases: d.aliases, catalog: (d as any).catalog,
     })), [pointDetails]);
 
   const toastTimerRef = useRef<number | null>(null);
@@ -649,6 +649,8 @@ function TcmApp() {
                 locationRelations: p.locationRelations ?? [],
                 indicationsModern: p.indicationsModern ?? "",
                 indicationsModernPage: p.indicationsModernPage ?? null,
+                technique: p.technique ?? null,
+                catalog: p.catalog ?? "standard",
               });
             }
             setPointDetails(details);

@@ -605,6 +605,50 @@ async function main(): Promise<void> {
     check("点 × 清除 AI 结果条", (await frame.locator("[data-ai-bar]").count()) === 0);
     check("清除后 AI 高亮也消失", ((await snap(frame))?.aiSelected.length ?? -1) === 0);
 
+    // ---------- 10. 数据接线（U1-U4） ----------
+    console.log("\n[10] 数据接线：刺灸 / 配穴语义 / 骨度 / 奇穴");
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "GV20" }));
+    await page.waitForTimeout(800);
+    const expand = frame.locator('[data-callout] button:text-is("详情")').first();
+    if (await expand.count()) { await expand.click(); await page.waitForTimeout(300); }
+    await frame.locator('[data-callout] button:text-is("详情")').first().click().catch(() => {});
+    await page.waitForTimeout(300);
+    let wiringText = await cardText(frame);
+    check("详情显示古籍刺灸（刺入/灸）", /刺入|灸三/.test(wiringText), wiringText.slice(0, 80));
+
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4" }));
+    await page.waitForTimeout(800);
+    const exp2 = frame.locator('[data-callout] button:text-is("详情")').first();
+    if (await exp2.count()) { await exp2.click(); await page.waitForTimeout(300); }
+    await frame.locator('[data-callout] button:text-is("关系")').first().click();
+    await page.waitForTimeout(400);
+    wiringText = await cardText(frame);
+    check("配伍带出处（治症總要）", wiringText.includes("治症總要"), wiringText.slice(0, 60));
+    check("配伍标出主穴/复刺角色", wiringText.includes("主穴"), "");
+    const more = frame.locator('[data-callout] button', { hasText: "展开全部" }).first();
+    check("配穴可展开全部", (await more.count()) === 1);
+    if (await more.count()) {
+      await more.click();
+      await page.waitForTimeout(300);
+      check("展开后出现「收起」", (await cardText(frame)).includes("收起"));
+    }
+
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST14" }));
+    await page.waitForTimeout(800);
+    const exp3 = frame.locator('[data-callout] button:text-is("详情")').first();
+    if (await exp3.count()) { await exp3.click(); await page.waitForTimeout(300); }
+    check("骨度显示肋间隙（此前被丢弃的 19 条）", (await cardText(frame)).includes("肋间隙"), (await cardText(frame)).slice(0, 60));
+
+    if ((await frame.locator("[data-browse-panel]").count()) === 0) {
+      await frame.locator("button", { hasText: "浏览" }).first().click();
+      await page.waitForTimeout(300);
+    }
+    await frame.locator('[data-lens="point"]').click();
+    await page.waitForTimeout(400);
+    const browseText = await frame.evaluate(() => document.querySelector("[data-browse-panel]")?.textContent ?? "");
+    check("浏览出现「经外奇穴」分组", browseText.includes("经外奇穴"), "");
+    check("奇穴可点到（EX-HN1）", (await frame.locator('[data-browse-panel] [data-browse-point="EX-HN1"]').count()) > 0);
+
     check("全流程无 JS 报错", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "));
     ok = failed === 0;
   } catch (e) {

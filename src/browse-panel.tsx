@@ -28,6 +28,8 @@ export interface NavPoint {
   pointIndex?: number;
   /** 别名（甲乙经「一名X」），参与搜索 */
   aliases?: string[];
+  /** standard / extra：奇穴要在浏览里单独成组 */
+  catalog?: string;
 }
 
 export interface RegionRow { id: string; name: string; count: number }
@@ -90,6 +92,17 @@ export function BrowsePanel(props: BrowsePanelProps) {
     }
     for (const list of map.values()) list.sort((a, b) => (a.pointIndex ?? 0) - (b.pointIndex ?? 0));
     return map;
+  }, [points]);
+
+  /** 经外奇穴：按 EX-HN / EX-UE / EX-LE / EX-B 等归组（14 经列表里看不到它们） */
+  const extraGroups = useMemo(() => {
+    const map = new Map<string, NavPoint[]>();
+    for (const p of points) {
+      if (p.catalog !== "extra") continue;
+      const key = p.meridianId || "EX";
+      (map.get(key) ?? map.set(key, []).get(key)!).push(p);
+    }
+    return [...map.entries()].map(([id, list]) => ({ id, list }));
   }, [points]);
 
   const searchHits = useMemo(() => {
@@ -295,6 +308,23 @@ export function BrowsePanel(props: BrowsePanelProps) {
                 </div>
               );
             })}
+            {!searchHits && extraGroups.length > 0 && (
+              <div style={{ marginBottom: 8 }}>
+                <div style={{ color: "#c8a86b", fontSize: 11.5, margin: "10px 0 4px" }}>
+                  经外奇穴 · {extraGroups.reduce((n, g) => n + g.list.length, 0)}
+                </div>
+                {extraGroups.map((g) => (
+                  <div key={g.id} style={{ marginBottom: 6 }}>
+                    <div style={{ color: "#9a8a70", fontSize: 10.5, margin: "4px 0 2px" }}>{g.id}</div>
+                    {g.list.map((p) => (
+                      <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={rowStyle(false)} data-browse-point={p.code}>
+                        <span>{p.name}</span><span style={{ fontSize: 11, color: "#7c869b" }}>{p.code}</span>
+                      </button>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
           </>
         )}
       </div>

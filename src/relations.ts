@@ -3,11 +3,26 @@
  * 由 scripts/compile-relations.ts 编译，经 data://relations resource 加载。
  */
 
+export interface ComboPoint {
+  code: string;
+  /** main=主穴 / repeat=复刺 / core=核心 / addition=配穴 / classical=古籍 */
+  role: string;
+}
+
+export interface ComboRef {
+  id: string;
+  name: string;
+  disease?: string;
+  pattern?: string;
+  sourceName?: string;
+  points: ComboPoint[];
+}
+
 export interface PointRelations {
   meridian: string;
   pairedMeridian?: string;
   principles: string[];
-  combinations: { name: string; points: string[] }[];
+  combinations: ComboRef[];
   indications: string[];
 }
 

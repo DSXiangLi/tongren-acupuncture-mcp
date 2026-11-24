@@ -433,7 +433,7 @@ export function createServer(): McpServer {
     async () => {
       const db = await getDB();
       const points = queryAll(db,
-        "SELECT code, name, pinyin, meridian_id, point_index, pos_x, pos_y, pos_z, normal_x, normal_y, normal_z, bilateral, aliases, standard_clause, standard_page FROM points ORDER BY meridian_id, point_index");
+        "SELECT code, name, pinyin, meridian_id, point_index, pos_x, pos_y, pos_z, normal_x, normal_y, normal_z, bilateral, aliases, standard_clause, standard_page, catalog FROM points ORDER BY meridian_id, point_index");
 
       // 穴类（井/荥/输…）
       const catRows = queryAll(db, "SELECT point_code, category FROM point_categories");
@@ -451,20 +451,36 @@ export function createServer(): McpServer {
       // 骨度关系（"距前正中线旁开 6 寸" 这类可读事实）
       const relRows = queryAll(
         db,
-        "SELECT point_code, kind, reference, direction, cun, detail FROM location_relations ORDER BY point_code, ordinal",
+        "SELECT point_code, kind, reference, direction, cun, space, line_names, detail FROM location_relations ORDER BY point_code, ordinal",
       );
       const relMap = new Map<string, string[]>();
       for (const r of relRows) {
         const parts: string[] = [];
+        // 6 种 kind 都要覆盖：intercostal 只有 space（"第 3 肋间隙"），axis 在 reference（"腋中线"）
         if (r.kind === "distance") parts.push(`距${r.reference ?? ""}${r.direction ?? ""}${r.cun ?? ""}寸`);
         else if (r.kind === "level") parts.push(r.reference ?? "");
         else if (r.kind === "anatomical") parts.push(r.detail ?? "");
-        else parts.push([r.reference, r.detail].filter(Boolean).join(" "));
+        else if (r.kind === "intercostal") parts.push(r.space ? `第${r.space}肋间隙` : "");
+        else if (r.kind === "axis") parts.push(r.reference ?? "");
+        else parts.push(r.line_names ?? "");   // line：字段全空，无信息可展示
         const text = parts.filter(Boolean).join("");
         if (!text) continue;
         const list = relMap.get(r.point_code) ?? [];
         if (!list.includes(text)) list.push(text);
         relMap.set(r.point_code, list);
+      }
+
+      // 古籍刺灸法（甲乙经卷三）：一穴可能多条，取首条并标记禁忌
+      const techRows = queryAll(db, "SELECT point_code, needle, moxa, volume, chapter FROM point_technique ORDER BY id");
+      const techMap = new Map<string, { needle: string; moxa: string; source: string; forbidden: boolean }>();
+      for (const t of techRows) {
+        if (techMap.has(t.point_code)) continue;
+        const forbidden = /禁|不可/.test(`${t.needle ?? ""}${t.moxa ?? ""}`);
+        techMap.set(t.point_code, {
+          needle: t.needle ?? "", moxa: t.moxa ?? "",
+          source: `针灸甲乙经·${t.volume ?? "卷三"}·${t.chapter ?? "诸穴"}`,
+          forbidden,
+        });
       }
 
       // 现代主治（WHO 2008，带页码）
@@ -483,6 +499,7 @@ export function createServer(): McpServer {
         return {
           code: p.code,
           name: p.name,
+          catalog: p.catalog ?? "standard",
           pinyin: p.pinyin ?? "",
           meridianId: p.meridian_id,
           position: [p.pos_x, p.pos_y, p.pos_z],
@@ -498,6 +515,7 @@ export function createServer(): McpServer {
           locationRelations: relMap.get(p.code) ?? [],
           indicationsModern: modernMap.get(p.code)?.text ?? "",
           indicationsModernPage: modernMap.get(p.code)?.page ?? null,
+          technique: techMap.get(p.code) ?? null,
           keyIndications: extractWikiSection(wiki, "主治"),
         };
       });

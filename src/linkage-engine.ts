@@ -92,7 +92,9 @@ export class LinkageEngine {
         code: d.code,
         name: d.name,
         meridianId: d.meridianId,
-        meridianName: MERIDIAN_NAMES[d.meridianId] ?? d.meridianId,
+        meridianName: d.catalog === "extra"
+          ? `经外奇穴 · ${d.meridianId}`
+          : (MERIDIAN_NAMES[d.meridianId] ?? d.meridianId),
         categories: d.categories || [],
         aliases: d.aliases || [],
         standardClause: d.standardClause,
@@ -101,6 +103,7 @@ export class LinkageEngine {
         indicationsModern: d.indicationsModern,
         indicationsModernPage: d.indicationsModernPage,
         classics: d.classics || [],
+        technique: d.technique ?? null,
         keyIndications: d.keyIndications || "",
         location: d.location || d.region || "",
         position: d.position,

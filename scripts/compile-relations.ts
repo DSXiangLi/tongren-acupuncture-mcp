@@ -22,11 +22,20 @@ interface Relations {
   pointRelations: Record<string, PointRelations>;
 }
 
+interface ComboPoint { code: string; role: string }
+interface ComboRef {
+  id: string;
+  name: string;
+  disease?: string;
+  pattern?: string;
+  sourceName?: string;
+  points: ComboPoint[];       // 含本穴，role 标明主穴/配穴/复刺/古籍
+}
 interface PointRelations {
   meridian: string;
   pairedMeridian?: string;
   principles: string[];       // 该穴涉及的原理
-  combinations: { name: string; points: string[] }[]; // 配伍（含自己的组方）
+  combinations: ComboRef[];   // 配伍（含自己的组方）
   indications: string[];      // 该穴主治的症状（反向索引）
 }
 
@@ -139,23 +148,28 @@ async function main(): Promise<void> {
     }
   }
 
-  // 配伍：combination → points，反推 point → combination
-  const comboRes = db.exec("SELECT id, name FROM combinations");
-  const combos: { id: string; name: string; points: string[] }[] = [];
+  // 配伍：combination → points（带 role），反推 point → combination
+  // 关键：按 id 去重而不是按 name —— 否则同名同方（如"小便不通"两版）会被合并丢掉一版
+  const comboRes = db.exec("SELECT id, name, disease, pattern, source_name FROM combinations");
+  const combos: Array<{ id: string; name: string; disease?: string; pattern?: string; sourceName?: string; points: ComboPoint[] }> = [];
   if (comboRes[0]) {
     for (const row of comboRes[0].values) {
-      const [id, name] = row as [string, string];
-      const cpRes = db.exec("SELECT point_code FROM combination_points WHERE combination_id = ?", [id]);
-      const points = cpRes[0] ? cpRes[0].values.map((r) => r[0] as string) : [];
-      combos.push({ id, name, points });
+      const [id, name, disease, pattern, sourceName] = row as [string, string, string | null, string | null, string | null];
+      const cpRes = db.exec("SELECT point_code, role FROM combination_points WHERE combination_id = ?", [id]);
+      const points: ComboPoint[] = cpRes[0]
+        ? cpRes[0].values.map((r) => ({ code: r[0] as string, role: (r[1] as string) ?? "main" }))
+        : [];
+      combos.push({ id, name, disease: disease ?? undefined, pattern: pattern ?? undefined, sourceName: sourceName ?? undefined, points });
     }
   }
   for (const combo of combos) {
     for (const p of combo.points) {
-      const pr = (relations.pointRelations[p] ??= { meridian: "", principles: [], combinations: [], indications: [] });
-      const existing = pr.combinations.find((c) => c.name === combo.name);
-      if (!existing) {
-        pr.combinations.push({ name: combo.name, points: combo.points.filter((x) => x !== p) });
+      const pr = (relations.pointRelations[p.code] ??= { meridian: "", principles: [], combinations: [], indications: [] });
+      if (!pr.combinations.some((c) => c.id === combo.id)) {
+        pr.combinations.push({
+          id: combo.id, name: combo.name, disease: combo.disease, pattern: combo.pattern,
+          sourceName: combo.sourceName, points: combo.points,
+        });
       }
     }
   }

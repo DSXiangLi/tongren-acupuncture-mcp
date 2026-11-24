@@ -4,9 +4,9 @@
  * - 内容区带滚动条，长内容不再被截断
  * - 关系面板中穴位名优先显示中文
  */
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { marked } from "marked";
-import type { PointRelations } from "./relations.ts";
+import type { PointRelations, ComboPoint } from "./relations.ts";
 
 export interface PointCalloutData {
   code: string;
@@ -31,6 +31,8 @@ export interface PointCalloutData {
   indicationsModernPage?: number | null;
   /** 多书古籍条文（书名/卷/篇/原文） */
   classics?: Array<{ book: string; volume: string; chapter: string; excerpt: string }>;
+  /** 古籍刺灸法（甲乙经卷三） */
+  technique?: { needle: string; moxa: string; source: string; forbidden: boolean } | null;
   /** 该穴的知识关系（配伍/主治/归经/原理），来自 relations.json */
   relations?: PointRelations | null;
   screenX: number;
@@ -61,6 +63,8 @@ export interface PointDetail {
   indicationsModern?: string;
   indicationsModernPage?: number | null;
   classics?: Array<{ book: string; volume: string; chapter: string; excerpt: string }>;
+  technique?: { needle: string; moxa: string; source: string; forbidden: boolean } | null;
+  catalog?: string;
 }
 
 export interface PointCalloutProps {
@@ -90,6 +94,13 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
   const baseY = data.manualOffset ? data.anchorY + data.manualOffset.y : data.screenY;
 
   const indicationsHtml = useMemo(() => renderMarkdown(data.keyIndications), [data.keyIndications]);
+  // 紧凑卡也过滤「待古籍编译填充」占位：没有正文时退回现代主治，二者都没有就不渲染这一段
+  const compactHtml = useMemo(() => {
+    const k = data.keyIndications ?? "";
+    const isPlaceholder = !k.trim() || k.includes("待古籍编译填充") || k.includes("待编译");
+    const text = isPlaceholder ? (data.indicationsModern ?? "") : k;
+    return renderMarkdown(text);
+  }, [data.keyIndications, data.indicationsModern]);
   const locationHtml = useMemo(() => renderMarkdown(data.location), [data.location]);
 
   if (!data.visible) return null;
@@ -118,7 +129,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
           {data.meridianName}{data.categories.length > 0 ? ` · ${data.categories.join("")}` : ""}
         </div>
         <div className="md" style={{ fontSize: 11, color: "#5a4a30", marginBottom: 6, maxHeight: 90, overflowY: "auto", paddingRight: 2 }}
-          dangerouslySetInnerHTML={{ __html: indicationsHtml }} />
+          dangerouslySetInnerHTML={{ __html: compactHtml }} />
         <div style={{ display: "flex", gap: 6 }}>
           <button style={gBtn} onClick={onDetail}>详情</button>
           <button style={gBtn} onClick={onClassic}>古籍</button>
@@ -188,7 +199,15 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
             <FactGroup title="定位">
               {data.location && <FactRow label="部位" value={data.location.replace(/（[^）]*GB\/T[^）]*）/g, "").trim()} />}
               {data.locationRelations && data.locationRelations.length > 0 && (
-                <FactRow label="骨度" value={data.locationRelations.slice(0, 4).join("；")} source="甲乙经/国标" />
+                <FactRow label="骨度" value={data.locationRelations.slice(0, 6).join("；")} source="甲乙经/国标" />
+              )}
+              {data.technique && (data.technique.needle || data.technique.moxa) && (
+                <FactRow
+                  label="刺灸"
+                  value={[data.technique.needle, data.technique.moxa].filter(Boolean).join(" · ")}
+                  source={data.technique.forbidden ? "禁" : "甲乙经卷三"}
+                  danger={data.technique.forbidden}
+                />
               )}
             </FactGroup>
           </>
@@ -227,6 +246,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
 }
 
 const srcHint: React.CSSProperties = { marginTop: 4, fontSize: 10.5, color: "#9a8a70" };
+const ROLE_LABEL: Record<string, string> = { main: "主穴", core: "主穴", repeat: "复刺", addition: "配穴", classical: "古籍" };
 const emptyHint: React.CSSProperties = { fontSize: 12, color: "#9a8a70", marginBottom: 8 };
 
 function pnum(p?: number | null): string {
@@ -246,12 +266,12 @@ function FactGroup({ title, children }: { title: string; children: React.ReactNo
   );
 }
 
-function FactRow({ label, value, source }: { label: string; value: string; source?: string }) {
+function FactRow({ label, value, source, danger }: { label: string; value: string; source?: string; danger?: boolean }) {
   return (
     <div style={{ display: "flex", gap: 8, fontSize: 12.5, lineHeight: 1.6, padding: "2px 0", borderBottom: "1px dashed rgba(184,134,11,0.18)" }}>
       <span style={{ flex: "0 0 44px", color: "#8b6a20" }}>{label}</span>
-      <span style={{ flex: 1, color: "#3a2e1e", wordBreak: "break-word" }}>{value}</span>
-      {source && <span style={{ flex: "0 0 auto", fontSize: 10, color: "#a89878" }}>{source}</span>}
+      <span style={{ flex: 1, color: danger ? "#8b2500" : "#3a2e1e", fontWeight: danger ? 600 : 400, wordBreak: "break-word" }}>{value}</span>
+      {source && <span style={{ flex: "0 0 auto", fontSize: 10, color: danger ? "#8b2500" : "#a89878" }}>{source}</span>}
     </div>
   );
 }
@@ -319,6 +339,7 @@ function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, o
   onRelationPrinciple?: (principle: string) => void;
 }) {
   const rel = data.relations;
+  const [expandedCombos, setExpandedCombos] = useState(false);
   // 归经与表里经也是关系（420 穴都有），漏算会让大量穴位显示「暂无关联关系数据」
   const hasRel = !!rel && (
     rel.combinations.length > 0 || rel.indications.length > 0 ||
@@ -347,25 +368,50 @@ function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, o
 
   return (
     <div>
-      {/* 配伍（穴位↔穴位）：一个方最多 6 个配穴，方名只做标签（点它跳原理是死链） */}
+      {/* 配伍（穴位↔穴位）：带病/证、出处、主配穴角色；默认 6 方，可展开 */}
       {rel!.combinations.length > 0 && (
         <div>
           <div style={sectionTitle}>配伍 · {rel!.combinations.length} 方</div>
-          {rel!.combinations.slice(0, 6).map((c) => (
-            <div key={c.name} style={{ marginBottom: 6 }}>
-              <div style={{ fontSize: 11.5, color: "#8b2500", marginBottom: 2 }}>{c.name}</div>
-              <div style={chipRow}>
-                {c.points.slice(0, 8).map((p) => (
-                  <button key={p} title={p} onClick={() => onRelationPoint?.(p)} style={chip}>{renderPointChip(p)}</button>
+          {(expandedCombos ? rel!.combinations : rel!.combinations.slice(0, 6)).map((c) => {
+            const groups = new Map<string, ComboPoint[]>();
+            for (const p of c.points ?? []) {
+              const list = groups.get(p.role) ?? [];
+              list.push(p);
+              groups.set(p.role, list);
+            }
+            const order = ["main", "core", "repeat", "addition", "classical"];
+            return (
+              <div key={c.id} style={{ marginBottom: 8 }}>
+                <div style={{ fontSize: 11.5, color: "#8b2500" }}>{c.name}</div>
+                {(c.pattern || c.sourceName) && (
+                  <div style={{ fontSize: 10, color: "#9a8a70", marginBottom: 2 }}>
+                    {[c.pattern, c.sourceName].filter(Boolean).join(" · ")}
+                  </div>
+                )}
+                {[...groups.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((role) => (
+                  <div key={role} style={{ ...chipRow, marginBottom: 4 }}>
+                    <span style={{ fontSize: 10, color: "#9a8a70", alignSelf: "center", minWidth: 28 }}>
+                      {ROLE_LABEL[role] ?? role}
+                    </span>
+                    {groups.get(role)!.map((p) => (
+                      <button
+                        key={p.code}
+                        title={p.code}
+                        onClick={() => onRelationPoint?.(p.code)}
+                        style={p.code === data.code ? { ...chip, color: "#8b2500", borderColor: "#8b250055" } : chip}
+                      >
+                        {renderPointChip(p.code)}{p.code === data.code ? "（本穴）" : ""}
+                      </button>
+                    ))}
+                  </div>
                 ))}
-                {c.points.length > 8 && <span style={{ ...chip, cursor: "default" }}>+{c.points.length - 8}</span>}
               </div>
-            </div>
-          ))}
+            );
+          })}
           {rel!.combinations.length > 6 && (
-            <div style={{ fontSize: 11, color: "#9a8a70", marginBottom: 8 }}>
-              仅显示前 6 方，共 {rel!.combinations.length} 方
-            </div>
+            <button onClick={() => setExpandedCombos(!expandedCombos)} style={{ ...chip, fontSize: 11 }}>
+              {expandedCombos ? "收起" : `展开全部 ${rel!.combinations.length} 方`}
+            </button>
           )}
         </div>
       )}
