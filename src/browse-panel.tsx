@@ -26,6 +26,8 @@ export interface NavPoint {
   pinyin?: string;
   meridianId: string;
   pointIndex?: number;
+  /** 别名（甲乙经「一名X」），参与搜索 */
+  aliases?: string[];
 }
 
 export interface RegionRow { id: string; name: string; count: number }
@@ -99,7 +101,14 @@ export function BrowsePanel(props: BrowsePanelProps) {
     const byPinyin = points.filter(
       (p) => !byCode.includes(p) && !byName.includes(p) && qp.length > 0 && normPinyin(p.pinyin).includes(qp),
     );
-    return { byCode, byName, byPinyin, total: byCode.length + byName.length + byPinyin.length };
+    const byAlias = points.filter(
+      (p) => !byCode.includes(p) && !byName.includes(p) && !byPinyin.includes(p)
+        && (p.aliases ?? []).some((a) => a.includes(query.trim())),
+    );
+    return {
+      byCode, byName, byPinyin, byAlias,
+      total: byCode.length + byName.length + byPinyin.length + byAlias.length,
+    };
   }, [query, points]);
 
   // 跨视角搜索：症状名 / 经络名也参与命中
@@ -158,7 +167,7 @@ export function BrowsePanel(props: BrowsePanelProps) {
         <input
           value={query}
           onChange={(e) => { setQuery(e.target.value); if (e.target.value) onLens("point"); }}
-          placeholder="编码 / 穴名 / 拼音"
+          placeholder="编码 / 穴名 / 拼音 / 别名"
           style={{
             width: "100%", boxSizing: "border-box", padding: "6px 9px", fontSize: 12.5,
             borderRadius: 6, border: "1px solid rgba(255,255,255,0.14)",
@@ -258,7 +267,7 @@ export function BrowsePanel(props: BrowsePanelProps) {
             {searchHits && (
               <>
                 {searchHits.total === 0 && <div style={{ color: "#8a93a8", fontSize: 12 }}>没有匹配的穴位</div>}
-                {[["编码", searchHits.byCode], ["穴名", searchHits.byName], ["拼音", searchHits.byPinyin]].map(([label, list]) => (
+                {[["编码", searchHits.byCode], ["穴名", searchHits.byName], ["拼音", searchHits.byPinyin], ["别名", searchHits.byAlias]].map(([label, list]) => (
                   (list as NavPoint[]).length > 0 && (
                     <div key={label as string} style={{ marginBottom: 10 }}>
                       <div style={{ color: "#8a93a8", fontSize: 11.5, margin: "4px 0 5px" }}>{label as string} {(list as NavPoint[]).length}</div>

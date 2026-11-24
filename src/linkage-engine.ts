@@ -32,7 +32,7 @@ export interface LinkageCallbacks {
   showCallout: (data: Partial<PointCalloutData> & { code: string }) => void;
   closeCallout: (code: string) => void;
   setCalloutMode: (code: string, mode: "compact" | "expanded") => void;
-  setCalloutTab: (code: string, tab: "basic" | "relations") => void;
+  setCalloutTab: (code: string, tab: "basic" | "indications" | "classics" | "relations") => void;
   openBookDrawer: (data?: any) => void;
   scrollBookToPoint: (code: string) => void;
   scrollBookToMeridian: (id: string) => void;
@@ -94,6 +94,13 @@ export class LinkageEngine {
         meridianId: d.meridianId,
         meridianName: MERIDIAN_NAMES[d.meridianId] ?? d.meridianId,
         categories: d.categories || [],
+        aliases: d.aliases || [],
+        standardClause: d.standardClause,
+        standardPage: d.standardPage,
+        locationRelations: d.locationRelations || [],
+        indicationsModern: d.indicationsModern,
+        indicationsModernPage: d.indicationsModernPage,
+        classics: d.classics || [],
         keyIndications: d.keyIndications || "",
         location: d.location || d.region || "",
         position: d.position,

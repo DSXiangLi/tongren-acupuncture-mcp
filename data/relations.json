@@ -182,6 +182,77 @@
             "KI3",
             "SP6"
           ]
+        },
+        {
+          "name": "肩背紅腫疼痛",
+          "points": [
+            "BL11",
+            "BL12",
+            "BL43",
+            "TE3"
+          ]
+        },
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL43",
+            "CV12",
+            "CV17",
+            "CV22",
+            "CV4",
+            "CV6",
+            "KI27",
+            "ST18"
+          ]
+        },
+        {
+          "name": "咳嗽紅痰",
+          "points": [
+            "BL23",
+            "BL43",
+            "CV12",
+            "EX-HN15",
+            "ST18"
+          ]
+        },
+        {
+          "name": "肺壅咳嗽",
+          "points": [
+            "BL12",
+            "CV17",
+            "PC7",
+            "TE6"
+          ]
+        },
+        {
+          "name": "久嗽不愈",
+          "points": [
+            "BL12",
+            "CV17",
+            "ST12",
+            "ST18"
+          ]
+        },
+        {
+          "name": "傳尸癆瘵",
+          "points": [
+            "BL43",
+            "CV12",
+            "CV15",
+            "CV17",
+            "CV3",
+            "GV20",
+            "KI1"
+          ]
+        },
+        {
+          "name": "咳逆發噫",
+          "points": [
+            "CV12",
+            "CV17",
+            "LR2",
+            "PC7"
+          ]
         }
       ],
       "indications": [],
@@ -201,7 +272,65 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "遺精白濁",
+          "points": [
+            "BL23",
+            "BL30",
+            "CV4",
+            "GV4",
+            "SP6"
+          ]
+        },
+        {
+          "name": "心煩熱，頭目昏沉",
+          "points": [
+            "EX-HN15",
+            "EX-UE3",
+            "KI1",
+            "LI11",
+            "LI4",
+            "LU11",
+            "PC8"
+          ]
+        },
+        {
+          "name": "五癇等症",
+          "points": [
+            "CV15",
+            "GV20",
+            "GV23",
+            "KI1"
+          ]
+        },
+        {
+          "name": "馬癇",
+          "points": [
+            "CV15",
+            "KI6"
+          ]
+        },
+        {
+          "name": "豬癇",
+          "points": [
+            "CV12",
+            "CV14",
+            "CV15",
+            "KI1",
+            "LU11"
+          ]
+        },
+        {
+          "name": "健忘失記",
+          "points": [
+            "CV12",
+            "HT3",
+            "HT7",
+            "LU7"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -210,7 +339,18 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "豬癇",
+          "points": [
+            "BL15",
+            "CV12",
+            "CV15",
+            "KI1",
+            "LU11"
+          ]
+        }
+      ],
       "indications": []
     },
     "BL18": {
@@ -227,7 +367,34 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脅肋疼痛",
+          "points": [
+            "GB34",
+            "LR13",
+            "LR2",
+            "LR4",
+            "TE5",
+            "TE6"
+          ]
+        },
+        {
+          "name": "傷寒胸脅痛",
+          "points": [
+            "CV17",
+            "PC7",
+            "PC8"
+          ]
+        },
+        {
+          "name": "傷寒發狂",
+          "points": [
+            "CV6",
+            "LI11"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "GB"
     },
@@ -246,6 +413,35 @@
             "KI3",
             "SP6"
           ]
+        },
+        {
+          "name": "臟毒下血",
+          "points": [
+            "BL57",
+            "GV1"
+          ]
+        },
+        {
+          "name": "翻胃吐食",
+          "points": [
+            "CV12",
+            "EX-UE4"
+          ]
+        },
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL21",
+            "CV10",
+            "CV12",
+            "CV13",
+            "CV17",
+            "EX-UE4",
+            "PC7",
+            "PC8",
+            "SP3",
+            "TE6"
+          ]
         }
       ],
       "indications": [
@@ -258,7 +454,42 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脅肋疼痛",
+          "points": [
+            "GB34",
+            "LR14",
+            "LR2",
+            "LR4",
+            "TE5",
+            "TE6"
+          ]
+        },
+        {
+          "name": "大便秘結，不通",
+          "points": [
+            "KI6",
+            "SP3"
+          ]
+        },
+        {
+          "name": "傷寒脅痛",
+          "points": [
+            "BL40",
+            "GB34",
+            "TE6"
+          ]
+        },
+        {
+          "name": "大便不通",
+          "points": [
+            "KI6",
+            "SP3",
+            "TE6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "GB"
     },
@@ -285,6 +516,115 @@
             "KI3",
             "SP6"
           ]
+        },
+        {
+          "name": "眼紅腫痛",
+          "points": [
+            "BL1",
+            "KI3",
+            "LI4",
+            "LR2",
+            "PC8",
+            "ST2"
+          ]
+        },
+        {
+          "name": "下片牙疼",
+          "points": [
+            "CV24",
+            "LI3",
+            "LI4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "耳內虛鳴",
+          "points": [
+            "GB2",
+            "KI3",
+            "LI4"
+          ]
+        },
+        {
+          "name": "腎虛腰痛",
+          "points": [
+            "BL30",
+            "BL40",
+            "KI3"
+          ]
+        },
+        {
+          "name": "小便滑數",
+          "points": [
+            "CV3",
+            "SP9"
+          ]
+        },
+        {
+          "name": "咳嗽紅痰",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "EX-HN15",
+            "ST18"
+          ]
+        },
+        {
+          "name": "消渴",
+          "points": [
+            "CV23",
+            "CV24",
+            "CV6",
+            "EX-HN11",
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "遺精白濁",
+          "points": [
+            "BL15",
+            "BL30",
+            "CV4",
+            "GV4",
+            "SP6"
+          ]
+        },
+        {
+          "name": "婦女赤白帶下",
+          "points": [
+            "BL30",
+            "CV3",
+            "CV6"
+          ]
+        },
+        {
+          "name": "經事不調",
+          "points": [
+            "CV3",
+            "CV6",
+            "SP6"
+          ]
+        },
+        {
+          "name": "婦女血崩不止",
+          "points": [
+            "BL43",
+            "CV3",
+            "CV5",
+            "EX-CA1",
+            "GB20",
+            "LI11",
+            "SP6"
+          ]
+        },
+        {
+          "name": "月水斷絕",
+          "points": [
+            "CV3",
+            "LI4",
+            "SP6"
+          ]
         }
       ],
       "indications": [
@@ -306,7 +646,23 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "CV10",
+            "CV12",
+            "CV13",
+            "CV17",
+            "EX-UE4",
+            "PC7",
+            "PC8",
+            "SP3",
+            "TE6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -315,7 +671,182 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "腹內疼痛",
+          "points": [
+            "CV4",
+            "CV9",
+            "PC6",
+            "ST25"
+          ]
+        },
+        {
+          "name": "小腹脹滿",
+          "points": [
+            "CV6",
+            "KI6",
+            "LR1",
+            "SP6",
+            "ST44"
+          ]
+        },
+        {
+          "name": "兩膝紅腫疼痛",
+          "points": [
+            "BL40",
+            "GB34",
+            "LR7",
+            "ST40"
+          ]
+        },
+        {
+          "name": "大便泄瀉不止",
+          "points": [
+            "CV3",
+            "ST25"
+          ]
+        },
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "BL62",
+            "CV6",
+            "KI6",
+            "PC6",
+            "SP1",
+            "ST25",
+            "ST44",
+            "TE5"
+          ]
+        },
+        {
+          "name": "翻胃吐食",
+          "points": [
+            "BL20",
+            "EX-UE4"
+          ]
+        },
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV10",
+            "CV13",
+            "CV17",
+            "EX-UE4",
+            "PC7",
+            "PC8",
+            "SP3",
+            "TE6"
+          ]
+        },
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV17",
+            "CV22",
+            "CV4",
+            "CV6",
+            "KI27",
+            "ST18"
+          ]
+        },
+        {
+          "name": "咳嗽紅痰",
+          "points": [
+            "BL13",
+            "BL23",
+            "BL43",
+            "EX-HN15",
+            "ST18"
+          ]
+        },
+        {
+          "name": "吐血等症",
+          "points": [
+            "CV17",
+            "CV6",
+            "ST18",
+            "TE6"
+          ]
+        },
+        {
+          "name": "傳尸癆瘵",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV15",
+            "CV17",
+            "CV3",
+            "GV20",
+            "KI1"
+          ]
+        },
+        {
+          "name": "黃膽發虛浮",
+          "points": [
+            "BL43",
+            "CV5",
+            "EX-HN15",
+            "KI1",
+            "SI4",
+            "SP9"
+          ]
+        },
+        {
+          "name": "食癇",
+          "points": [
+            "CV15",
+            "LU11"
+          ]
+        },
+        {
+          "name": "豬癇",
+          "points": [
+            "BL15",
+            "CV14",
+            "CV15",
+            "KI1",
+            "LU11"
+          ]
+        },
+        {
+          "name": "霍亂吐瀉",
+          "points": [
+            "ST25"
+          ]
+        },
+        {
+          "name": "咳逆發噫",
+          "points": [
+            "BL13",
+            "CV17",
+            "LR2",
+            "PC7"
+          ]
+        },
+        {
+          "name": "健忘失記",
+          "points": [
+            "BL15",
+            "HT3",
+            "HT7",
+            "LU7"
+          ]
+        },
+        {
+          "name": "口吐清涎",
+          "points": [
+            "CV17",
+            "PC7",
+            "PC8"
+          ]
+        }
+      ],
       "indications": [
         "胃痛"
       ]
@@ -325,7 +856,15 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "小兒脫肛",
+          "points": [
+            "GV1",
+            "GV20"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -334,7 +873,43 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "腹內疼痛",
+          "points": [
+            "CV12",
+            "CV4",
+            "CV9",
+            "PC6"
+          ]
+        },
+        {
+          "name": "大便泄瀉不止",
+          "points": [
+            "CV12",
+            "CV3"
+          ]
+        },
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "BL62",
+            "CV12",
+            "CV6",
+            "KI6",
+            "PC6",
+            "SP1",
+            "ST44",
+            "TE5"
+          ]
+        },
+        {
+          "name": "霍亂吐瀉",
+          "points": [
+            "CV12"
+          ]
+        }
+      ],
       "indications": [
         "便秘"
       ],
@@ -354,7 +929,125 @@
       "principles": [
         "俞募配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV6",
+            "GV20",
+            "LI11",
+            "LI4",
+            "LR2",
+            "PC9",
+            "SI1",
+            "ST44"
+          ]
+        },
+        {
+          "name": "小便滑數",
+          "points": [
+            "BL23",
+            "SP9"
+          ]
+        },
+        {
+          "name": "大便泄瀉不止",
+          "points": [
+            "CV12",
+            "ST25"
+          ]
+        },
+        {
+          "name": "傳尸癆瘵",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV15",
+            "CV17",
+            "GV20",
+            "KI1"
+          ]
+        },
+        {
+          "name": "陰莖虛痛",
+          "points": [
+            "KI3",
+            "KI7",
+            "PC6",
+            "SP6",
+            "SP9"
+          ]
+        },
+        {
+          "name": "婦女赤白帶下",
+          "points": [
+            "BL23",
+            "BL30",
+            "CV6"
+          ]
+        },
+        {
+          "name": "婦女無子",
+          "points": [
+            "EX-CA1"
+          ]
+        },
+        {
+          "name": "經事不調",
+          "points": [
+            "BL23",
+            "CV6",
+            "SP6"
+          ]
+        },
+        {
+          "name": "血崩漏下",
+          "points": [
+            "EX-CA1"
+          ]
+        },
+        {
+          "name": "胎衣不下",
+          "points": [
+            "SP6"
+          ]
+        },
+        {
+          "name": "陰門忽然紅腫疼",
+          "points": [
+            "CV1",
+            "SP6"
+          ]
+        },
+        {
+          "name": "婦女血崩不止",
+          "points": [
+            "BL23",
+            "BL43",
+            "CV5",
+            "EX-CA1",
+            "GB20",
+            "LI11",
+            "SP6"
+          ]
+        },
+        {
+          "name": "月水斷絕",
+          "points": [
+            "BL23",
+            "LI4",
+            "SP6"
+          ]
+        },
+        {
+          "name": "六脈俱無",
+          "points": [
+            "KI7",
+            "LI4"
+          ]
+        }
+      ],
       "indications": []
     },
     "PC6": {
@@ -362,7 +1055,47 @@
       "principles": [
         "八脉交会穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "心胸疼痛",
+          "points": [
+            "PC3",
+            "PC7"
+          ]
+        },
+        {
+          "name": "腹內疼痛",
+          "points": [
+            "CV12",
+            "CV4",
+            "CV9",
+            "ST25"
+          ]
+        },
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "BL62",
+            "CV12",
+            "CV6",
+            "KI6",
+            "SP1",
+            "ST25",
+            "ST44",
+            "TE5"
+          ]
+        },
+        {
+          "name": "陰莖虛痛",
+          "points": [
+            "CV3",
+            "KI3",
+            "KI7",
+            "SP6",
+            "SP9"
+          ]
+        }
+      ],
       "indications": [
         "胃痛"
       ],
@@ -373,7 +1106,14 @@
       "principles": [
         "八脉交会穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "腳弱無力",
+          "points": [
+            "BL62"
+          ]
+        }
+      ],
       "indications": [
         "胃痛"
       ],
@@ -384,7 +1124,40 @@
       "principles": [
         "八脉交会穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脅肋疼痛",
+          "points": [
+            "GB34",
+            "LR13",
+            "LR14",
+            "LR2",
+            "LR4",
+            "TE6"
+          ]
+        },
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "BL62",
+            "CV12",
+            "CV6",
+            "KI6",
+            "PC6",
+            "SP1",
+            "ST25",
+            "ST44"
+          ]
+        },
+        {
+          "name": "傷寒發黃",
+          "points": [
+            "BL62",
+            "KI1",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
@@ -402,7 +1175,33 @@
       "principles": [
         "八脉交会穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脾寒發瘧",
+          "points": [
+            "BL43",
+            "GV12",
+            "GV14",
+            "LI4",
+            "PC5"
+          ]
+        },
+        {
+          "name": "熱多寒少",
+          "points": [
+            "EX-HN15",
+            "LI11",
+            "PC5"
+          ]
+        },
+        {
+          "name": "寒多熱少",
+          "points": [
+            "EX-HN15",
+            "LI11"
+          ]
+        }
+      ],
       "indications": [
         "腰痛"
       ],
@@ -413,7 +1212,35 @@
       "principles": [
         "八脉交会穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "腳弱無力",
+          "points": [
+            "SP4"
+          ]
+        },
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "CV12",
+            "CV6",
+            "KI6",
+            "PC6",
+            "SP1",
+            "ST25",
+            "ST44",
+            "TE5"
+          ]
+        },
+        {
+          "name": "傷寒發黃",
+          "points": [
+            "KI1",
+            "SI4",
+            "TE5"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -423,7 +1250,33 @@
         "八脉交会穴",
         "四总穴歌"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "兩頰紅腫生瘡（一名枯曹風、豬腮風）",
+          "points": [
+            "LI4",
+            "ST4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "手臂麻木不仁",
+          "points": [
+            "GB21",
+            "LI11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "健忘失記",
+          "points": [
+            "BL15",
+            "CV12",
+            "HT3",
+            "HT7"
+          ]
+        }
+      ],
       "indications": [
         "感冒"
       ],
@@ -434,7 +1287,71 @@
       "principles": [
         "八脉交会穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "小腹脹滿",
+          "points": [
+            "CV12",
+            "CV6",
+            "LR1",
+            "SP6",
+            "ST44"
+          ]
+        },
+        {
+          "name": "紅腫香港腳生瘡",
+          "points": [
+            "BL40",
+            "BL60",
+            "BL64"
+          ]
+        },
+        {
+          "name": "穿跟草鞋風",
+          "points": [
+            "BL60",
+            "GB40",
+            "LR3",
+            "SP5",
+            "ST41"
+          ]
+        },
+        {
+          "name": "大便秘結，不通",
+          "points": [
+            "LR13",
+            "SP3"
+          ]
+        },
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "BL62",
+            "CV12",
+            "CV6",
+            "PC6",
+            "SP1",
+            "ST25",
+            "ST44",
+            "TE5"
+          ]
+        },
+        {
+          "name": "大便不通",
+          "points": [
+            "LR13",
+            "SP3",
+            "TE6"
+          ]
+        },
+        {
+          "name": "馬癇",
+          "points": [
+            "BL15",
+            "CV15"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "BL"
     },
@@ -449,6 +1366,17 @@
           "points": [
             "HT8"
           ]
+        },
+        {
+          "name": "鼻窒不聞香臭",
+          "points": [
+            "BL5",
+            "EX-HN15",
+            "GV16",
+            "GV23",
+            "GV26",
+            "LI20"
+          ]
         }
       ],
       "indications": [],
@@ -462,7 +1390,480 @@
         "四总穴歌",
         "面口合谷收"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "BL40",
+            "GB21",
+            "GB30",
+            "GB31",
+            "GB34",
+            "GV20",
+            "LI10",
+            "ST36"
+          ]
+        },
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV3",
+            "CV6",
+            "GV20",
+            "LI11",
+            "LR2",
+            "PC9",
+            "SI1",
+            "ST44"
+          ]
+        },
+        {
+          "name": "中風不省人事",
+          "points": [
+            "PC9"
+          ]
+        },
+        {
+          "name": "中風口噤不開",
+          "points": [
+            "CV23",
+            "CV24",
+            "GV20",
+            "ST6"
+          ]
+        },
+        {
+          "name": "半身不遂，中風",
+          "points": [
+            "BL60",
+            "GB21",
+            "LI10",
+            "LI11",
+            "ST36"
+          ]
+        },
+        {
+          "name": "口眼斜，中風",
+          "points": [
+            "ST4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "中風，左癱右瘓",
+          "points": [
+            "BL60",
+            "GB38",
+            "LI5",
+            "LR2",
+            "TE3"
+          ]
+        },
+        {
+          "name": "正頭大痛及腦頂痛",
+          "points": [
+            "GV20",
+            "GV23"
+          ]
+        },
+        {
+          "name": "偏正頭風",
+          "points": [
+            "GB20",
+            "TE23"
+          ]
+        },
+        {
+          "name": "頭風頂痛",
+          "points": [
+            "GV19",
+            "GV20"
+          ]
+        },
+        {
+          "name": "目生翳膜",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "EX-UE5",
+            "EX-UE6",
+            "GB37",
+            "ST2"
+          ]
+        },
+        {
+          "name": "目生內障",
+          "points": [
+            "BL1"
+          ]
+        },
+        {
+          "name": "目患外瘴",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "EX-UE6"
+          ]
+        },
+        {
+          "name": "風沿眼紅澀爛",
+          "points": [
+            "BL1",
+            "GB37",
+            "LI2",
+            "ST2"
+          ]
+        },
+        {
+          "name": "眼赤暴痛",
+          "points": [
+            "BL1",
+            "BL2",
+            "EX-HN5",
+            "TE23"
+          ]
+        },
+        {
+          "name": "眼紅腫痛",
+          "points": [
+            "BL1",
+            "BL23",
+            "KI3",
+            "LR2",
+            "PC8",
+            "ST2"
+          ]
+        },
+        {
+          "name": "肉侵睛",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "GB20"
+          ]
+        },
+        {
+          "name": "怕日羞明",
+          "points": [
+            "BL2",
+            "EX-UE6",
+            "LI2"
+          ]
+        },
+        {
+          "name": "腦寒瀉臭",
+          "points": [
+            "BL4",
+            "GV23",
+            "GV26"
+          ]
+        },
+        {
+          "name": "鼻衄不止",
+          "points": [
+            "BL64",
+            "EX-HN15",
+            "EX-HN3",
+            "GV16",
+            "GV23",
+            "LI20"
+          ]
+        },
+        {
+          "name": "口內生瘡",
+          "points": [
+            "CV24",
+            "EX-HN11",
+            "EX-HN12",
+            "GV1"
+          ]
+        },
+        {
+          "name": "口眼斜",
+          "points": [
+            "CV24",
+            "GV20",
+            "ST4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "兩頰紅腫生瘡（一名枯曹風、豬腮風）",
+          "points": [
+            "LU7",
+            "ST4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "牙齒腫痛",
+          "points": [
+            "ST6"
+          ]
+        },
+        {
+          "name": "下片牙疼",
+          "points": [
+            "BL23",
+            "CV24",
+            "LI3",
+            "ST6"
+          ]
+        },
+        {
+          "name": "耳內虛鳴",
+          "points": [
+            "BL23",
+            "GB2",
+            "KI3"
+          ]
+        },
+        {
+          "name": "耳紅腫痛",
+          "points": [
+            "GB2",
+            "ST6",
+            "TE17"
+          ]
+        },
+        {
+          "name": "耳生瘡，出膿水",
+          "points": [
+            "GB2",
+            "TE17",
+            "TE21"
+          ]
+        },
+        {
+          "name": "耳聾氣閉",
+          "points": [
+            "GB2",
+            "SI19",
+            "TE17"
+          ]
+        },
+        {
+          "name": "手臂麻木不仁",
+          "points": [
+            "GB21",
+            "LI11",
+            "LU7"
+          ]
+        },
+        {
+          "name": "手臂紅腫疼痛",
+          "points": [
+            "HT5",
+            "LI11",
+            "LU5",
+            "TE3"
+          ]
+        },
+        {
+          "name": "手臂紅腫及疽",
+          "points": [
+            "LI11",
+            "TE2",
+            "TE3",
+            "TE4"
+          ]
+        },
+        {
+          "name": "手臂拘攣，兩手筋緊不開",
+          "points": [
+            "LI11",
+            "LU5",
+            "TE3",
+            "TE4"
+          ]
+        },
+        {
+          "name": "渾身浮腫生瘡",
+          "points": [
+            "LI11",
+            "LR2",
+            "SP6",
+            "ST44"
+          ]
+        },
+        {
+          "name": "四肢浮腫",
+          "points": [
+            "LI11",
+            "LR6",
+            "TE2",
+            "TE3"
+          ]
+        },
+        {
+          "name": "雙蠱脹",
+          "points": [
+            "CV9",
+            "LI11",
+            "TE6"
+          ]
+        },
+        {
+          "name": "脾寒發瘧",
+          "points": [
+            "BL43",
+            "GV12",
+            "GV14",
+            "PC5",
+            "SI3"
+          ]
+        },
+        {
+          "name": "瘧，先寒後熱",
+          "points": [
+            "BL43",
+            "GV20"
+          ]
+        },
+        {
+          "name": "婦女難產",
+          "points": [
+            "EX-LE11",
+            "SP6"
+          ]
+        },
+        {
+          "name": "心煩熱，頭目昏沉",
+          "points": [
+            "BL15",
+            "EX-HN15",
+            "EX-UE3",
+            "KI1",
+            "LI11",
+            "LU11",
+            "PC8"
+          ]
+        },
+        {
+          "name": "婦人元乳",
+          "points": [
+            "CV17",
+            "SI1"
+          ]
+        },
+        {
+          "name": "月水斷絕",
+          "points": [
+            "BL23",
+            "CV3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "渾身生瘡",
+          "points": [
+            "LI11",
+            "LR2"
+          ]
+        },
+        {
+          "name": "疔瘡（以針挑，有血可治；無血不可治）",
+          "points": [
+            "BL40",
+            "LI11"
+          ]
+        },
+        {
+          "name": "傷寒頭痛",
+          "points": [
+            "BL2",
+            "EX-HN5"
+          ]
+        },
+        {
+          "name": "傷寒大熱不退",
+          "points": [
+            "GV14",
+            "KI1",
+            "LI11"
+          ]
+        },
+        {
+          "name": "傷寒熱退後余熱",
+          "points": [
+            "BL12",
+            "LR2"
+          ]
+        },
+        {
+          "name": "傷寒發，不省人事",
+          "points": [
+            "KI7",
+            "LI11"
+          ]
+        },
+        {
+          "name": "傷寒無汗",
+          "points": [
+            "EX-HN15",
+            "KI7",
+            "ST44"
+          ]
+        },
+        {
+          "name": "傷寒汗多",
+          "points": [
+            "EX-HN15",
+            "KI7",
+            "ST44"
+          ]
+        },
+        {
+          "name": "六脈俱無",
+          "points": [
+            "CV3",
+            "KI7"
+          ]
+        },
+        {
+          "name": "咽喉腫痛",
+          "points": [
+            "CV22",
+            "LU11"
+          ]
+        },
+        {
+          "name": "單乳蛾症",
+          "points": [
+            "EX-HN11",
+            "LU11"
+          ]
+        },
+        {
+          "name": "重舌，腰痛",
+          "points": [
+            "CV24",
+            "EX-HN11",
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "牙關脫臼",
+          "points": [
+            "CV24",
+            "GV20",
+            "ST6"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL40",
+            "BL60",
+            "GB31",
+            "GB34",
+            "HT5",
+            "LI11",
+            "LR2",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [
         "头痛",
         "感冒",
@@ -484,7 +1885,38 @@
       "principles": [
         "原络配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "大便秘結，不通",
+          "points": [
+            "KI6",
+            "LR13"
+          ]
+        },
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV10",
+            "CV12",
+            "CV13",
+            "CV17",
+            "EX-UE4",
+            "PC7",
+            "PC8",
+            "TE6"
+          ]
+        },
+        {
+          "name": "大便不通",
+          "points": [
+            "KI6",
+            "LR13",
+            "TE6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "ST"
     },
@@ -493,7 +1925,24 @@
       "principles": [
         "原络配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "失志痴呆",
+          "points": [
+            "CV15",
+            "GV20"
+          ]
+        },
+        {
+          "name": "健忘失記",
+          "points": [
+            "BL15",
+            "CV12",
+            "HT3",
+            "LU7"
+          ]
+        }
+      ],
       "indications": [
         "失眠"
       ],
@@ -504,7 +1953,40 @@
       "principles": [
         "原络配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "傷寒發黃",
+          "points": [
+            "BL62",
+            "KI1",
+            "TE5"
+          ]
+        },
+        {
+          "name": "黃膽發虛浮",
+          "points": [
+            "BL43",
+            "CV12",
+            "CV5",
+            "EX-HN15",
+            "KI1",
+            "SP9"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL40",
+            "BL60",
+            "GB31",
+            "GB34",
+            "HT5",
+            "LI11",
+            "LI4",
+            "LR2"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "HT"
     },
@@ -513,7 +1995,27 @@
       "principles": [
         "原络配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "鼻衄不止",
+          "points": [
+            "EX-HN15",
+            "EX-HN3",
+            "GV16",
+            "GV23",
+            "LI20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "紅腫香港腳生瘡",
+          "points": [
+            "BL40",
+            "BL60",
+            "KI6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -540,6 +2042,43 @@
             "GV26",
             "SP6"
           ]
+        },
+        {
+          "name": "眼紅腫痛",
+          "points": [
+            "BL1",
+            "BL23",
+            "LI4",
+            "LR2",
+            "PC8",
+            "ST2"
+          ]
+        },
+        {
+          "name": "耳內虛鳴",
+          "points": [
+            "BL23",
+            "GB2",
+            "LI4"
+          ]
+        },
+        {
+          "name": "腎虛腰痛",
+          "points": [
+            "BL23",
+            "BL30",
+            "BL40"
+          ]
+        },
+        {
+          "name": "陰莖虛痛",
+          "points": [
+            "CV3",
+            "KI7",
+            "PC6",
+            "SP6",
+            "SP9"
+          ]
         }
       ],
       "indications": [
@@ -553,7 +2092,89 @@
       "principles": [
         "原络配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "心胸疼痛",
+          "points": [
+            "PC3",
+            "PC6"
+          ]
+        },
+        {
+          "name": "小便不通",
+          "points": [
+            "CV6",
+            "KI10",
+            "SP6",
+            "SP9"
+          ]
+        },
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV10",
+            "CV12",
+            "CV13",
+            "CV17",
+            "EX-UE4",
+            "PC8",
+            "SP3",
+            "TE6"
+          ]
+        },
+        {
+          "name": "肺壅咳嗽",
+          "points": [
+            "BL12",
+            "BL13",
+            "CV17",
+            "TE6"
+          ]
+        },
+        {
+          "name": "乳癰",
+          "points": [
+            "BL40",
+            "CV17",
+            "KI27",
+            "SI1"
+          ]
+        },
+        {
+          "name": "傷寒胸脅痛",
+          "points": [
+            "CV17",
+            "LR14",
+            "PC8"
+          ]
+        },
+        {
+          "name": "咳逆發噫",
+          "points": [
+            "BL13",
+            "CV12",
+            "CV17",
+            "LR2"
+          ]
+        },
+        {
+          "name": "發痧等症",
+          "points": [
+            "BL40",
+            "EX-HN15"
+          ]
+        },
+        {
+          "name": "口吐清涎",
+          "points": [
+            "CV12",
+            "CV17",
+            "PC8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "TE"
     },
@@ -562,7 +2183,26 @@
       "principles": [
         "原络配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "手臂紅腫及疽",
+          "points": [
+            "LI11",
+            "LI4",
+            "TE2",
+            "TE3"
+          ]
+        },
+        {
+          "name": "手臂拘攣，兩手筋緊不開",
+          "points": [
+            "LI11",
+            "LI4",
+            "LU5",
+            "TE3"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
@@ -571,7 +2211,29 @@
       "principles": [
         "原络配穴"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "足不能行",
+          "points": [
+            "BL60",
+            "GB38",
+            "KI7",
+            "LR2",
+            "LR3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "穿跟草鞋風",
+          "points": [
+            "BL60",
+            "KI6",
+            "LR3",
+            "SP5",
+            "ST41"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
@@ -586,6 +2248,34 @@
           "name": "消渴病·下消",
           "points": [
             "KI7"
+          ]
+        },
+        {
+          "name": "足不能行",
+          "points": [
+            "BL60",
+            "GB38",
+            "GB40",
+            "KI7",
+            "LR2",
+            "SP6"
+          ]
+        },
+        {
+          "name": "腳背紅腫痛",
+          "points": [
+            "LR2",
+            "ST44"
+          ]
+        },
+        {
+          "name": "穿跟草鞋風",
+          "points": [
+            "BL60",
+            "GB40",
+            "KI6",
+            "SP5",
+            "ST41"
           ]
         }
       ],
@@ -602,7 +2292,31 @@
       "principles": [
         "四总穴歌"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "BL40",
+            "GB21",
+            "GB30",
+            "GB31",
+            "GB34",
+            "GV20",
+            "LI10",
+            "LI4"
+          ]
+        },
+        {
+          "name": "半身不遂，中風",
+          "points": [
+            "BL60",
+            "GB21",
+            "LI10",
+            "LI11",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [
         "便秘",
         "胃痛"
@@ -614,7 +2328,126 @@
       "principles": [
         "四总穴歌"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "GB21",
+            "GB30",
+            "GB31",
+            "GB34",
+            "GV20",
+            "LI10",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "兩膝紅腫疼痛",
+          "points": [
+            "CV12",
+            "GB34",
+            "LR7",
+            "ST40"
+          ]
+        },
+        {
+          "name": "紅腫香港腳生瘡",
+          "points": [
+            "BL60",
+            "BL64",
+            "KI6"
+          ]
+        },
+        {
+          "name": "腎虛腰痛",
+          "points": [
+            "BL23",
+            "BL30",
+            "KI3"
+          ]
+        },
+        {
+          "name": "挫閃腰脅痛",
+          "points": [
+            "BL60",
+            "BL65",
+            "LU5",
+            "TE6"
+          ]
+        },
+        {
+          "name": "乳癰",
+          "points": [
+            "CV17",
+            "KI27",
+            "PC7",
+            "SI1"
+          ]
+        },
+        {
+          "name": "發背癰疽",
+          "points": [
+            "GB21"
+          ]
+        },
+        {
+          "name": "疔瘡（以針挑，有血可治；無血不可治）",
+          "points": [
+            "LI11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "夾黃（脅退毒也）",
+          "points": [
+            "GB21",
+            "GB34",
+            "TE6"
+          ]
+        },
+        {
+          "name": "傷寒脅痛",
+          "points": [
+            "GB34",
+            "LR13",
+            "TE6"
+          ]
+        },
+        {
+          "name": "小兒赤游風",
+          "points": [
+            "GV20"
+          ]
+        },
+        {
+          "name": "渾身發紅丹",
+          "points": [
+            "GV20",
+            "LI11"
+          ]
+        },
+        {
+          "name": "發痧等症",
+          "points": [
+            "EX-HN15",
+            "PC7"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL60",
+            "GB31",
+            "GB34",
+            "HT5",
+            "LI11",
+            "LI4",
+            "LR2",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [
         "腰痛"
       ],
@@ -625,14 +2458,251 @@
       "principles": [
         "面口合谷收"
       ],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "鼻窒不聞香臭",
+          "points": [
+            "BL5",
+            "EX-HN15",
+            "GV16",
+            "GV23",
+            "GV26",
+            "LU9"
+          ]
+        },
+        {
+          "name": "鼻衄不止",
+          "points": [
+            "BL64",
+            "EX-HN15",
+            "EX-HN3",
+            "GV16",
+            "GV23",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LU"
     },
     "LI11": {
       "meridian": "LI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV3",
+            "CV6",
+            "GV20",
+            "LI4",
+            "LR2",
+            "PC9",
+            "SI1",
+            "ST44"
+          ]
+        },
+        {
+          "name": "半身不遂，中風",
+          "points": [
+            "BL60",
+            "GB21",
+            "LI10",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "手臂麻木不仁",
+          "points": [
+            "GB21",
+            "LI4",
+            "LU7"
+          ]
+        },
+        {
+          "name": "手臂冷風酸痛",
+          "points": [
+            "GB21",
+            "LI10",
+            "LI13",
+            "LI8",
+            "LI9",
+            "LU8"
+          ]
+        },
+        {
+          "name": "手臂紅腫疼痛",
+          "points": [
+            "HT5",
+            "LI4",
+            "LU5",
+            "TE3"
+          ]
+        },
+        {
+          "name": "手臂紅腫及疽",
+          "points": [
+            "LI4",
+            "TE2",
+            "TE3",
+            "TE4"
+          ]
+        },
+        {
+          "name": "手臂拘攣，兩手筋緊不開",
+          "points": [
+            "LI4",
+            "LU5",
+            "TE3",
+            "TE4"
+          ]
+        },
+        {
+          "name": "渾身浮腫生瘡",
+          "points": [
+            "LI4",
+            "LR2",
+            "SP6",
+            "ST44"
+          ]
+        },
+        {
+          "name": "四肢浮腫",
+          "points": [
+            "LI4",
+            "LR6",
+            "TE2",
+            "TE3"
+          ]
+        },
+        {
+          "name": "雙蠱脹",
+          "points": [
+            "CV9",
+            "LI4",
+            "TE6"
+          ]
+        },
+        {
+          "name": "瘧，先熱後寒",
+          "points": [
+            "BL43",
+            "EX-HN15"
+          ]
+        },
+        {
+          "name": "熱多寒少",
+          "points": [
+            "EX-HN15",
+            "PC5",
+            "SI3"
+          ]
+        },
+        {
+          "name": "寒多熱少",
+          "points": [
+            "EX-HN15",
+            "SI3"
+          ]
+        },
+        {
+          "name": "心煩熱，頭目昏沉",
+          "points": [
+            "BL15",
+            "EX-HN15",
+            "EX-UE3",
+            "KI1",
+            "LI4",
+            "LU11",
+            "PC8"
+          ]
+        },
+        {
+          "name": "婦女血崩不止",
+          "points": [
+            "BL23",
+            "BL43",
+            "CV3",
+            "CV5",
+            "EX-CA1",
+            "GB20",
+            "SP6"
+          ]
+        },
+        {
+          "name": "渾身生瘡",
+          "points": [
+            "LI4",
+            "LR2"
+          ]
+        },
+        {
+          "name": "疔瘡（以針挑，有血可治；無血不可治）",
+          "points": [
+            "BL40",
+            "LI4"
+          ]
+        },
+        {
+          "name": "傷寒大熱不退",
+          "points": [
+            "GV14",
+            "KI1",
+            "LI4"
+          ]
+        },
+        {
+          "name": "發狂，不識尊卑",
+          "points": [
+            "EX-HN15",
+            "KI1"
+          ]
+        },
+        {
+          "name": "傷寒發，不省人事",
+          "points": [
+            "KI7",
+            "LI4"
+          ]
+        },
+        {
+          "name": "傷寒發狂",
+          "points": [
+            "CV6",
+            "LR14"
+          ]
+        },
+        {
+          "name": "渾身發紅丹",
+          "points": [
+            "BL40",
+            "GV20"
+          ]
+        },
+        {
+          "name": "瘰結核",
+          "points": [
+            "GB21",
+            "SP9",
+            "TE10",
+            "TE8"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL40",
+            "BL60",
+            "GB31",
+            "GB34",
+            "HT5",
+            "LI4",
+            "LR2",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [
         "便秘",
         "感冒"
@@ -648,6 +2718,82 @@
           "points": [
             "SP8"
           ]
+        },
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV3",
+            "CV6",
+            "GV20",
+            "LI11",
+            "LI4",
+            "LR2",
+            "PC9",
+            "SI1"
+          ]
+        },
+        {
+          "name": "小腹脹滿",
+          "points": [
+            "CV12",
+            "CV6",
+            "KI6",
+            "LR1",
+            "SP6"
+          ]
+        },
+        {
+          "name": "腳背紅腫痛",
+          "points": [
+            "LR2",
+            "LR3"
+          ]
+        },
+        {
+          "name": "渾身浮腫生瘡",
+          "points": [
+            "LI11",
+            "LI4",
+            "LR2",
+            "SP6"
+          ]
+        },
+        {
+          "name": "單蠱脹",
+          "points": [
+            "CV6",
+            "CV9",
+            "LR2"
+          ]
+        },
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "BL62",
+            "CV12",
+            "CV6",
+            "KI6",
+            "PC6",
+            "SP1",
+            "ST25",
+            "TE5"
+          ]
+        },
+        {
+          "name": "傷寒無汗",
+          "points": [
+            "EX-HN15",
+            "KI7",
+            "LI4"
+          ]
+        },
+        {
+          "name": "傷寒汗多",
+          "points": [
+            "EX-HN15",
+            "KI7",
+            "LI4"
+          ]
         }
       ],
       "indications": [
@@ -660,7 +2806,104 @@
     "TE6": {
       "meridian": "TE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脅肋疼痛",
+          "points": [
+            "GB34",
+            "LR13",
+            "LR14",
+            "LR2",
+            "LR4",
+            "TE5"
+          ]
+        },
+        {
+          "name": "風痛不能轉側，舉步艱難",
+          "points": [
+            "BL60",
+            "GB27",
+            "GB30",
+            "GB31",
+            "GB34",
+            "GB38"
+          ]
+        },
+        {
+          "name": "挫閃腰脅痛",
+          "points": [
+            "BL40",
+            "BL60",
+            "BL65",
+            "LU5"
+          ]
+        },
+        {
+          "name": "雙蠱脹",
+          "points": [
+            "CV9",
+            "LI11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV10",
+            "CV12",
+            "CV13",
+            "CV17",
+            "EX-UE4",
+            "PC7",
+            "PC8",
+            "SP3"
+          ]
+        },
+        {
+          "name": "吐血等症",
+          "points": [
+            "CV12",
+            "CV17",
+            "CV6",
+            "ST18"
+          ]
+        },
+        {
+          "name": "肺壅咳嗽",
+          "points": [
+            "BL12",
+            "BL13",
+            "CV17",
+            "PC7"
+          ]
+        },
+        {
+          "name": "夾黃（脅退毒也）",
+          "points": [
+            "BL40",
+            "GB21",
+            "GB34"
+          ]
+        },
+        {
+          "name": "傷寒脅痛",
+          "points": [
+            "BL40",
+            "GB34",
+            "LR13"
+          ]
+        },
+        {
+          "name": "大便不通",
+          "points": [
+            "KI6",
+            "LR13",
+            "SP3"
+          ]
+        }
+      ],
       "indications": [
         "便秘"
       ],
@@ -696,6 +2939,164 @@
             "GV26",
             "KI3"
           ]
+        },
+        {
+          "name": "迎風冷淚",
+          "points": [
+            "BL2",
+            "EX-UE5",
+            "EX-UE6"
+          ]
+        },
+        {
+          "name": "小腹脹滿",
+          "points": [
+            "CV12",
+            "CV6",
+            "KI6",
+            "LR1",
+            "ST44"
+          ]
+        },
+        {
+          "name": "足不能行",
+          "points": [
+            "BL60",
+            "GB38",
+            "GB40",
+            "KI7",
+            "LR2",
+            "LR3"
+          ]
+        },
+        {
+          "name": "渾身浮腫生瘡",
+          "points": [
+            "LI11",
+            "LI4",
+            "LR2",
+            "ST44"
+          ]
+        },
+        {
+          "name": "小便不通",
+          "points": [
+            "CV6",
+            "KI10",
+            "PC7",
+            "SP9"
+          ]
+        },
+        {
+          "name": "遺精白濁",
+          "points": [
+            "BL15",
+            "BL23",
+            "BL30",
+            "CV4",
+            "GV4"
+          ]
+        },
+        {
+          "name": "陰莖虛痛",
+          "points": [
+            "CV3",
+            "KI3",
+            "KI7",
+            "PC6",
+            "SP9"
+          ]
+        },
+        {
+          "name": "木腎不痛，腫如升",
+          "points": [
+            "LR1",
+            "ST29"
+          ]
+        },
+        {
+          "name": "賁豚乳弦",
+          "points": [
+            "CV4",
+            "ST22",
+            "ST28"
+          ]
+        },
+        {
+          "name": "婦女多子",
+          "points": [
+            "CV5"
+          ]
+        },
+        {
+          "name": "經事不調",
+          "points": [
+            "BL23",
+            "CV3",
+            "CV6"
+          ]
+        },
+        {
+          "name": "婦女難產",
+          "points": [
+            "EX-LE11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "產後血塊痛",
+          "points": [
+            "CV6"
+          ]
+        },
+        {
+          "name": "胎衣不下",
+          "points": [
+            "CV3"
+          ]
+        },
+        {
+          "name": "陰門忽然紅腫疼",
+          "points": [
+            "CV1",
+            "CV3"
+          ]
+        },
+        {
+          "name": "婦女血崩不止",
+          "points": [
+            "BL23",
+            "BL43",
+            "CV3",
+            "CV5",
+            "EX-CA1",
+            "GB20",
+            "LI11"
+          ]
+        },
+        {
+          "name": "月水斷絕",
+          "points": [
+            "BL23",
+            "CV3",
+            "LI4"
+          ]
+        },
+        {
+          "name": "小便淋瀝",
+          "points": [
+            "CV4",
+            "CV6",
+            "KI10",
+            "SP9"
+          ]
+        },
+        {
+          "name": "便毒癰疽",
+          "points": [
+            "BL60",
+            "CV24"
+          ]
         }
       ],
       "indications": [
@@ -706,7 +3107,91 @@
     "KI1": {
       "meridian": "KI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "傳尸癆瘵",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV15",
+            "CV17",
+            "CV3",
+            "GV20"
+          ]
+        },
+        {
+          "name": "心煩熱，頭目昏沉",
+          "points": [
+            "BL15",
+            "EX-HN15",
+            "EX-UE3",
+            "LI11",
+            "LI4",
+            "LU11",
+            "PC8"
+          ]
+        },
+        {
+          "name": "傷寒大熱不退",
+          "points": [
+            "GV14",
+            "LI11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "發狂，不識尊卑",
+          "points": [
+            "EX-HN15",
+            "LI11"
+          ]
+        },
+        {
+          "name": "傷寒發黃",
+          "points": [
+            "BL62",
+            "SI4",
+            "TE5"
+          ]
+        },
+        {
+          "name": "黃膽發虛浮",
+          "points": [
+            "BL43",
+            "CV12",
+            "CV5",
+            "EX-HN15",
+            "SI4",
+            "SP9"
+          ]
+        },
+        {
+          "name": "五癇等症",
+          "points": [
+            "BL15",
+            "CV15",
+            "GV20",
+            "GV23"
+          ]
+        },
+        {
+          "name": "風癇",
+          "points": [
+            "GV24"
+          ]
+        },
+        {
+          "name": "豬癇",
+          "points": [
+            "BL15",
+            "CV12",
+            "CV14",
+            "CV15",
+            "LU11"
+          ]
+        }
+      ],
       "indications": [
         "失眠"
       ],
@@ -715,7 +3200,35 @@
     "GB20": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "偏正頭風",
+          "points": [
+            "LI4",
+            "TE23"
+          ]
+        },
+        {
+          "name": "肉侵睛",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "LI4"
+          ]
+        },
+        {
+          "name": "婦女血崩不止",
+          "points": [
+            "BL23",
+            "BL43",
+            "CV3",
+            "CV5",
+            "EX-CA1",
+            "LI11",
+            "SP6"
+          ]
+        }
+      ],
       "indications": [
         "失眠",
         "头痛"
@@ -741,7 +3254,136 @@
     "GV20": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "BL40",
+            "GB21",
+            "GB30",
+            "GB31",
+            "GB34",
+            "LI10",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV3",
+            "CV6",
+            "LI11",
+            "LI4",
+            "LR2",
+            "PC9",
+            "SI1",
+            "ST44"
+          ]
+        },
+        {
+          "name": "中風口噤不開",
+          "points": [
+            "CV23",
+            "CV24",
+            "LI4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "正頭大痛及腦頂痛",
+          "points": [
+            "GV23",
+            "LI4"
+          ]
+        },
+        {
+          "name": "頭風頂痛",
+          "points": [
+            "GV19",
+            "LI4"
+          ]
+        },
+        {
+          "name": "口眼斜",
+          "points": [
+            "CV24",
+            "LI4",
+            "ST4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "脫肛久痔",
+          "points": [
+            "EX-UE2",
+            "GV1"
+          ]
+        },
+        {
+          "name": "瘧，先寒後熱",
+          "points": [
+            "BL43",
+            "LI4"
+          ]
+        },
+        {
+          "name": "傳尸癆瘵",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV15",
+            "CV17",
+            "CV3",
+            "KI1"
+          ]
+        },
+        {
+          "name": "小兒赤游風",
+          "points": [
+            "BL40"
+          ]
+        },
+        {
+          "name": "渾身發紅丹",
+          "points": [
+            "BL40",
+            "LI11"
+          ]
+        },
+        {
+          "name": "五癇等症",
+          "points": [
+            "BL15",
+            "CV15",
+            "GV23",
+            "KI1"
+          ]
+        },
+        {
+          "name": "失志痴呆",
+          "points": [
+            "CV15",
+            "HT7"
+          ]
+        },
+        {
+          "name": "小兒脫肛",
+          "points": [
+            "BL25",
+            "GV1"
+          ]
+        },
+        {
+          "name": "牙關脫臼",
+          "points": [
+            "CV24",
+            "LI4",
+            "ST6"
+          ]
+        }
+      ],
       "indications": [
         "失眠",
         "头痛"
@@ -758,7 +3400,46 @@
     "BL2": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "醉頭風",
+          "points": [
+            "EX-HN3"
+          ]
+        },
+        {
+          "name": "迎風冷淚",
+          "points": [
+            "EX-UE5",
+            "EX-UE6",
+            "SP6"
+          ]
+        },
+        {
+          "name": "眼赤暴痛",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "LI4",
+            "TE23"
+          ]
+        },
+        {
+          "name": "怕日羞明",
+          "points": [
+            "EX-UE6",
+            "LI2",
+            "LI4"
+          ]
+        },
+        {
+          "name": "傷寒頭痛",
+          "points": [
+            "EX-HN5",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [
         "头痛"
       ],
@@ -767,7 +3448,51 @@
     "EX-HN5": {
       "meridian": "EX-HN",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "目生翳膜",
+          "points": [
+            "BL1",
+            "EX-UE5",
+            "EX-UE6",
+            "GB37",
+            "LI4",
+            "ST2"
+          ]
+        },
+        {
+          "name": "目患外瘴",
+          "points": [
+            "BL1",
+            "EX-UE6",
+            "LI4"
+          ]
+        },
+        {
+          "name": "眼赤暴痛",
+          "points": [
+            "BL1",
+            "BL2",
+            "LI4",
+            "TE23"
+          ]
+        },
+        {
+          "name": "肉侵睛",
+          "points": [
+            "BL1",
+            "GB20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "傷寒頭痛",
+          "points": [
+            "BL2",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [
         "头痛"
       ]
@@ -793,7 +3518,97 @@
     "BL60": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "半身不遂，中風",
+          "points": [
+            "GB21",
+            "LI10",
+            "LI11",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "中風，左癱右瘓",
+          "points": [
+            "GB38",
+            "LI4",
+            "LI5",
+            "LR2",
+            "TE3"
+          ]
+        },
+        {
+          "name": "足不能行",
+          "points": [
+            "GB38",
+            "GB40",
+            "KI7",
+            "LR2",
+            "LR3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "紅腫香港腳生瘡",
+          "points": [
+            "BL40",
+            "BL64",
+            "KI6"
+          ]
+        },
+        {
+          "name": "穿跟草鞋風",
+          "points": [
+            "GB40",
+            "KI6",
+            "LR3",
+            "SP5",
+            "ST41"
+          ]
+        },
+        {
+          "name": "風痛不能轉側，舉步艱難",
+          "points": [
+            "GB27",
+            "GB30",
+            "GB31",
+            "GB34",
+            "GB38",
+            "TE6"
+          ]
+        },
+        {
+          "name": "挫閃腰脅痛",
+          "points": [
+            "BL40",
+            "BL65",
+            "LU5",
+            "TE6"
+          ]
+        },
+        {
+          "name": "便毒癰疽",
+          "points": [
+            "CV24",
+            "SP6"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL40",
+            "GB31",
+            "GB34",
+            "HT5",
+            "LI11",
+            "LI4",
+            "LR2",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [
         "头痛"
       ],
@@ -802,7 +3617,26 @@
     "GV14": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脾寒發瘧",
+          "points": [
+            "BL43",
+            "GV12",
+            "LI4",
+            "PC5",
+            "SI3"
+          ]
+        },
+        {
+          "name": "傷寒大熱不退",
+          "points": [
+            "KI1",
+            "LI11",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [
         "感冒"
       ]
@@ -810,7 +3644,42 @@
     "BL12": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "肩背紅腫疼痛",
+          "points": [
+            "BL11",
+            "BL13",
+            "BL43",
+            "TE3"
+          ]
+        },
+        {
+          "name": "肺壅咳嗽",
+          "points": [
+            "BL13",
+            "CV17",
+            "PC7",
+            "TE6"
+          ]
+        },
+        {
+          "name": "久嗽不愈",
+          "points": [
+            "BL13",
+            "CV17",
+            "ST12",
+            "ST18"
+          ]
+        },
+        {
+          "name": "傷寒熱退後余熱",
+          "points": [
+            "LI4",
+            "LR2"
+          ]
+        }
+      ],
       "indications": [
         "感冒"
       ],
@@ -828,7 +3697,72 @@
     "ST6": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中風口噤不開",
+          "points": [
+            "CV23",
+            "CV24",
+            "GV20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "口眼斜，中風",
+          "points": [
+            "LI4",
+            "ST4"
+          ]
+        },
+        {
+          "name": "口眼斜",
+          "points": [
+            "CV24",
+            "GV20",
+            "LI4",
+            "ST4"
+          ]
+        },
+        {
+          "name": "兩頰紅腫生瘡（一名枯曹風、豬腮風）",
+          "points": [
+            "LI4",
+            "LU7",
+            "ST4"
+          ]
+        },
+        {
+          "name": "牙齒腫痛",
+          "points": [
+            "LI4"
+          ]
+        },
+        {
+          "name": "下片牙疼",
+          "points": [
+            "BL23",
+            "CV24",
+            "LI3",
+            "LI4"
+          ]
+        },
+        {
+          "name": "耳紅腫痛",
+          "points": [
+            "GB2",
+            "LI4",
+            "TE17"
+          ]
+        },
+        {
+          "name": "牙關脫臼",
+          "points": [
+            "CV24",
+            "GV20",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [
         "牙痛"
       ],
@@ -853,6 +3787,25 @@
             "BL23",
             "KI3",
             "SP6"
+          ]
+        },
+        {
+          "name": "鼻窒不聞香臭",
+          "points": [
+            "BL5",
+            "EX-HN15",
+            "GV16",
+            "GV23",
+            "LI20",
+            "LU9"
+          ]
+        },
+        {
+          "name": "腦寒瀉臭",
+          "points": [
+            "BL4",
+            "GV23",
+            "LI4"
           ]
         }
       ],
@@ -884,7 +3837,35 @@
     "LU5": {
       "meridian": "LU",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "手臂紅腫疼痛",
+          "points": [
+            "HT5",
+            "LI11",
+            "LI4",
+            "TE3"
+          ]
+        },
+        {
+          "name": "手臂拘攣，兩手筋緊不開",
+          "points": [
+            "LI11",
+            "LI4",
+            "TE3",
+            "TE4"
+          ]
+        },
+        {
+          "name": "挫閃腰脅痛",
+          "points": [
+            "BL40",
+            "BL60",
+            "BL65",
+            "TE6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LI"
     },
@@ -898,7 +3879,19 @@
     "LU8": {
       "meridian": "LU",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "手臂冷風酸痛",
+          "points": [
+            "GB21",
+            "LI10",
+            "LI11",
+            "LI13",
+            "LI8",
+            "LI9"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LI"
     },
@@ -912,7 +3905,57 @@
     "LU11": {
       "meridian": "LU",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "心煩熱，頭目昏沉",
+          "points": [
+            "BL15",
+            "EX-HN15",
+            "EX-UE3",
+            "KI1",
+            "LI11",
+            "LI4",
+            "PC8"
+          ]
+        },
+        {
+          "name": "咽喉腫痛",
+          "points": [
+            "CV22",
+            "LI4"
+          ]
+        },
+        {
+          "name": "雙乳蛾症",
+          "points": [
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "單乳蛾症",
+          "points": [
+            "EX-HN11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "食癇",
+          "points": [
+            "CV12",
+            "CV15"
+          ]
+        },
+        {
+          "name": "豬癇",
+          "points": [
+            "BL15",
+            "CV12",
+            "CV14",
+            "CV15",
+            "KI1"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LI"
     },
@@ -926,21 +3969,60 @@
     "LI2": {
       "meridian": "LI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "風沿眼紅澀爛",
+          "points": [
+            "BL1",
+            "GB37",
+            "LI4",
+            "ST2"
+          ]
+        },
+        {
+          "name": "怕日羞明",
+          "points": [
+            "BL2",
+            "EX-UE6",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LU"
     },
     "LI3": {
       "meridian": "LI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "下片牙疼",
+          "points": [
+            "BL23",
+            "CV24",
+            "LI4",
+            "ST6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LU"
     },
     "LI5": {
       "meridian": "LI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中風，左癱右瘓",
+          "points": [
+            "BL60",
+            "GB38",
+            "LI4",
+            "LR2",
+            "TE3"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LU"
     },
@@ -961,21 +4043,80 @@
     "LI8": {
       "meridian": "LI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "手臂冷風酸痛",
+          "points": [
+            "GB21",
+            "LI10",
+            "LI11",
+            "LI13",
+            "LI9",
+            "LU8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LU"
     },
     "LI9": {
       "meridian": "LI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "手臂冷風酸痛",
+          "points": [
+            "GB21",
+            "LI10",
+            "LI11",
+            "LI13",
+            "LI8",
+            "LU8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LU"
     },
     "LI10": {
       "meridian": "LI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "BL40",
+            "GB21",
+            "GB30",
+            "GB31",
+            "GB34",
+            "GV20",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "半身不遂，中風",
+          "points": [
+            "BL60",
+            "GB21",
+            "LI11",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "手臂冷風酸痛",
+          "points": [
+            "GB21",
+            "LI11",
+            "LI13",
+            "LI8",
+            "LI9",
+            "LU8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LU"
     },
@@ -989,7 +4130,19 @@
     "LI13": {
       "meridian": "LI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "手臂冷風酸痛",
+          "points": [
+            "GB21",
+            "LI10",
+            "LI11",
+            "LI8",
+            "LI9",
+            "LU8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LU"
     },
@@ -1045,7 +4198,39 @@
     "ST2": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "目生翳膜",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "EX-UE5",
+            "EX-UE6",
+            "GB37",
+            "LI4"
+          ]
+        },
+        {
+          "name": "風沿眼紅澀爛",
+          "points": [
+            "BL1",
+            "GB37",
+            "LI2",
+            "LI4"
+          ]
+        },
+        {
+          "name": "眼紅腫痛",
+          "points": [
+            "BL1",
+            "BL23",
+            "KI3",
+            "LI4",
+            "LR2",
+            "PC8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
@@ -1059,7 +4244,32 @@
     "ST4": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "口眼斜，中風",
+          "points": [
+            "LI4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "口眼斜",
+          "points": [
+            "CV24",
+            "GV20",
+            "LI4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "兩頰紅腫生瘡（一名枯曹風、豬腮風）",
+          "points": [
+            "LI4",
+            "LU7",
+            "ST6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
@@ -1101,7 +4311,17 @@
     "ST12": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "久嗽不愈",
+          "points": [
+            "BL12",
+            "BL13",
+            "CV17",
+            "ST18"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
@@ -1143,7 +4363,49 @@
     "ST18": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV17",
+            "CV22",
+            "CV4",
+            "CV6",
+            "KI27"
+          ]
+        },
+        {
+          "name": "咳嗽紅痰",
+          "points": [
+            "BL13",
+            "BL23",
+            "BL43",
+            "CV12",
+            "EX-HN15"
+          ]
+        },
+        {
+          "name": "吐血等症",
+          "points": [
+            "CV12",
+            "CV17",
+            "CV6",
+            "TE6"
+          ]
+        },
+        {
+          "name": "久嗽不愈",
+          "points": [
+            "BL12",
+            "BL13",
+            "CV17",
+            "ST12"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
@@ -1164,7 +4426,16 @@
     "ST22": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "賁豚乳弦",
+          "points": [
+            "CV4",
+            "SP6",
+            "ST28"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
@@ -1199,14 +4470,31 @@
     "ST28": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "賁豚乳弦",
+          "points": [
+            "CV4",
+            "SP6",
+            "ST22"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
     "ST29": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "木腎不痛，腫如升",
+          "points": [
+            "LR1",
+            "SP6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
@@ -1269,14 +4557,47 @@
     "ST40": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "頭風目眩",
+          "points": [
+            "ST41"
+          ]
+        },
+        {
+          "name": "兩膝紅腫疼痛",
+          "points": [
+            "BL40",
+            "CV12",
+            "GB34",
+            "LR7"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
     "ST41": {
       "meridian": "ST",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "頭風目眩",
+          "points": [
+            "ST40"
+          ]
+        },
+        {
+          "name": "穿跟草鞋風",
+          "points": [
+            "BL60",
+            "GB40",
+            "KI6",
+            "LR3",
+            "SP5"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SP"
     },
@@ -1297,7 +4618,21 @@
     "SP1": {
       "meridian": "SP",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "BL62",
+            "CV12",
+            "CV6",
+            "KI6",
+            "PC6",
+            "ST25",
+            "ST44",
+            "TE5"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "ST"
     },
@@ -1311,7 +4646,18 @@
     "SP5": {
       "meridian": "SP",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "穿跟草鞋風",
+          "points": [
+            "BL60",
+            "GB40",
+            "KI6",
+            "LR3",
+            "ST41"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "ST"
     },
@@ -1339,7 +4685,63 @@
     "SP9": {
       "meridian": "SP",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "小便不通",
+          "points": [
+            "CV6",
+            "KI10",
+            "PC7",
+            "SP6"
+          ]
+        },
+        {
+          "name": "小便滑數",
+          "points": [
+            "BL23",
+            "CV3"
+          ]
+        },
+        {
+          "name": "陰莖虛痛",
+          "points": [
+            "CV3",
+            "KI3",
+            "KI7",
+            "PC6",
+            "SP6"
+          ]
+        },
+        {
+          "name": "黃膽發虛浮",
+          "points": [
+            "BL43",
+            "CV12",
+            "CV5",
+            "EX-HN15",
+            "KI1",
+            "SI4"
+          ]
+        },
+        {
+          "name": "小便淋瀝",
+          "points": [
+            "CV4",
+            "CV6",
+            "KI10",
+            "SP6"
+          ]
+        },
+        {
+          "name": "瘰結核",
+          "points": [
+            "GB21",
+            "LI11",
+            "TE10",
+            "TE8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "ST"
     },
@@ -1444,7 +4846,17 @@
     "HT3": {
       "meridian": "HT",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "健忘失記",
+          "points": [
+            "BL15",
+            "CV12",
+            "HT7",
+            "LU7"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SI"
     },
@@ -1458,7 +4870,30 @@
     "HT5": {
       "meridian": "HT",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "手臂紅腫疼痛",
+          "points": [
+            "LI11",
+            "LI4",
+            "LU5",
+            "TE3"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL40",
+            "BL60",
+            "GB31",
+            "GB34",
+            "LI11",
+            "LI4",
+            "LR2",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "SI"
     },
@@ -1493,7 +4928,37 @@
     "SI1": {
       "meridian": "SI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV3",
+            "CV6",
+            "GV20",
+            "LI11",
+            "LI4",
+            "LR2",
+            "PC9",
+            "ST44"
+          ]
+        },
+        {
+          "name": "婦人元乳",
+          "points": [
+            "CV17",
+            "LI4"
+          ]
+        },
+        {
+          "name": "乳癰",
+          "points": [
+            "BL40",
+            "CV17",
+            "KI27",
+            "PC7"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "HT"
     },
@@ -1605,14 +5070,86 @@
     "SI19": {
       "meridian": "SI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "耳聾氣閉",
+          "points": [
+            "GB2",
+            "LI4",
+            "TE17"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "HT"
     },
     "BL1": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "目生翳膜",
+          "points": [
+            "EX-HN5",
+            "EX-UE5",
+            "EX-UE6",
+            "GB37",
+            "LI4",
+            "ST2"
+          ]
+        },
+        {
+          "name": "目生內障",
+          "points": [
+            "LI4"
+          ]
+        },
+        {
+          "name": "目患外瘴",
+          "points": [
+            "EX-HN5",
+            "EX-UE6",
+            "LI4"
+          ]
+        },
+        {
+          "name": "風沿眼紅澀爛",
+          "points": [
+            "GB37",
+            "LI2",
+            "LI4",
+            "ST2"
+          ]
+        },
+        {
+          "name": "眼赤暴痛",
+          "points": [
+            "BL2",
+            "EX-HN5",
+            "LI4",
+            "TE23"
+          ]
+        },
+        {
+          "name": "眼紅腫痛",
+          "points": [
+            "BL23",
+            "KI3",
+            "LI4",
+            "LR2",
+            "PC8",
+            "ST2"
+          ]
+        },
+        {
+          "name": "肉侵睛",
+          "points": [
+            "EX-HN5",
+            "GB20",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -1626,14 +5163,35 @@
     "BL4": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "腦寒瀉臭",
+          "points": [
+            "GV23",
+            "GV26",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
     "BL5": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "鼻窒不聞香臭",
+          "points": [
+            "EX-HN15",
+            "GV16",
+            "GV23",
+            "GV26",
+            "LI20",
+            "LU9"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -1668,7 +5226,17 @@
     "BL11": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "肩背紅腫疼痛",
+          "points": [
+            "BL12",
+            "BL13",
+            "BL43",
+            "TE3"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -1738,7 +5306,34 @@
     "BL30": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "腎虛腰痛",
+          "points": [
+            "BL23",
+            "BL40",
+            "KI3"
+          ]
+        },
+        {
+          "name": "遺精白濁",
+          "points": [
+            "BL15",
+            "BL23",
+            "CV4",
+            "GV4",
+            "SP6"
+          ]
+        },
+        {
+          "name": "婦女赤白帶下",
+          "points": [
+            "BL23",
+            "CV3",
+            "CV6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -1822,7 +5417,99 @@
     "BL43": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "肩背紅腫疼痛",
+          "points": [
+            "BL11",
+            "BL12",
+            "BL13",
+            "TE3"
+          ]
+        },
+        {
+          "name": "脾寒發瘧",
+          "points": [
+            "GV12",
+            "GV14",
+            "LI4",
+            "PC5",
+            "SI3"
+          ]
+        },
+        {
+          "name": "瘧，先寒後熱",
+          "points": [
+            "GV20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "瘧，先熱後寒",
+          "points": [
+            "EX-HN15",
+            "LI11"
+          ]
+        },
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL13",
+            "CV12",
+            "CV17",
+            "CV22",
+            "CV4",
+            "CV6",
+            "KI27",
+            "ST18"
+          ]
+        },
+        {
+          "name": "咳嗽紅痰",
+          "points": [
+            "BL13",
+            "BL23",
+            "CV12",
+            "EX-HN15",
+            "ST18"
+          ]
+        },
+        {
+          "name": "傳尸癆瘵",
+          "points": [
+            "BL13",
+            "CV12",
+            "CV15",
+            "CV17",
+            "CV3",
+            "GV20",
+            "KI1"
+          ]
+        },
+        {
+          "name": "婦女血崩不止",
+          "points": [
+            "BL23",
+            "CV3",
+            "CV5",
+            "EX-CA1",
+            "GB20",
+            "LI11",
+            "SP6"
+          ]
+        },
+        {
+          "name": "黃膽發虛浮",
+          "points": [
+            "CV12",
+            "CV5",
+            "EX-HN15",
+            "KI1",
+            "SI4",
+            "SP9"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -1920,7 +5607,21 @@
     "BL57": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "臟毒下血",
+          "points": [
+            "BL20",
+            "GV1"
+          ]
+        },
+        {
+          "name": "霍亂轉筋",
+          "points": [
+            "LR4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -1955,7 +5656,17 @@
     "BL65": {
       "meridian": "BL",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "挫閃腰脅痛",
+          "points": [
+            "BL40",
+            "BL60",
+            "LU5",
+            "TE6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "KI"
     },
@@ -2003,6 +5714,57 @@
           "points": [
             "LR3"
           ]
+        },
+        {
+          "name": "足不能行",
+          "points": [
+            "BL60",
+            "GB38",
+            "GB40",
+            "LR2",
+            "LR3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "陰莖虛痛",
+          "points": [
+            "CV3",
+            "KI3",
+            "PC6",
+            "SP6",
+            "SP9"
+          ]
+        },
+        {
+          "name": "傷寒發，不省人事",
+          "points": [
+            "LI11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "傷寒無汗",
+          "points": [
+            "EX-HN15",
+            "LI4",
+            "ST44"
+          ]
+        },
+        {
+          "name": "傷寒汗多",
+          "points": [
+            "EX-HN15",
+            "LI4",
+            "ST44"
+          ]
+        },
+        {
+          "name": "六脈俱無",
+          "points": [
+            "CV3",
+            "LI4"
+          ]
         }
       ],
       "indications": [],
@@ -2025,7 +5787,26 @@
     "KI10": {
       "meridian": "KI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "小便不通",
+          "points": [
+            "CV6",
+            "PC7",
+            "SP6",
+            "SP9"
+          ]
+        },
+        {
+          "name": "小便淋瀝",
+          "points": [
+            "CV4",
+            "CV6",
+            "SP6",
+            "SP9"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "BL"
     },
@@ -2144,7 +5925,30 @@
     "KI27": {
       "meridian": "KI",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV17",
+            "CV22",
+            "CV4",
+            "CV6",
+            "ST18"
+          ]
+        },
+        {
+          "name": "乳癰",
+          "points": [
+            "BL40",
+            "CV17",
+            "PC7",
+            "SI1"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "BL"
     },
@@ -2165,7 +5969,15 @@
     "PC3": {
       "meridian": "PC",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "心胸疼痛",
+          "points": [
+            "PC6",
+            "PC7"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "TE"
     },
@@ -2179,21 +5991,115 @@
     "PC5": {
       "meridian": "PC",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脾寒發瘧",
+          "points": [
+            "BL43",
+            "GV12",
+            "GV14",
+            "LI4",
+            "SI3"
+          ]
+        },
+        {
+          "name": "熱多寒少",
+          "points": [
+            "EX-HN15",
+            "LI11",
+            "SI3"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "TE"
     },
     "PC8": {
       "meridian": "PC",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "眼紅腫痛",
+          "points": [
+            "BL1",
+            "BL23",
+            "KI3",
+            "LI4",
+            "LR2",
+            "ST2"
+          ]
+        },
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV10",
+            "CV12",
+            "CV13",
+            "CV17",
+            "EX-UE4",
+            "PC7",
+            "SP3",
+            "TE6"
+          ]
+        },
+        {
+          "name": "心煩熱，頭目昏沉",
+          "points": [
+            "BL15",
+            "EX-HN15",
+            "EX-UE3",
+            "KI1",
+            "LI11",
+            "LI4",
+            "LU11"
+          ]
+        },
+        {
+          "name": "傷寒胸脅痛",
+          "points": [
+            "CV17",
+            "LR14",
+            "PC7"
+          ]
+        },
+        {
+          "name": "口吐清涎",
+          "points": [
+            "CV12",
+            "CV17",
+            "PC7"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "TE"
     },
     "PC9": {
       "meridian": "PC",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV3",
+            "CV6",
+            "GV20",
+            "LI11",
+            "LI4",
+            "LR2",
+            "SI1",
+            "ST44"
+          ]
+        },
+        {
+          "name": "中風不省人事",
+          "points": [
+            "LI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "TE"
     },
@@ -2207,14 +6113,89 @@
     "TE2": {
       "meridian": "TE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "手臂紅腫及疽",
+          "points": [
+            "LI11",
+            "LI4",
+            "TE3",
+            "TE4"
+          ]
+        },
+        {
+          "name": "四肢浮腫",
+          "points": [
+            "LI11",
+            "LI4",
+            "LR6",
+            "TE3"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
     "TE3": {
       "meridian": "TE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中風，左癱右瘓",
+          "points": [
+            "BL60",
+            "GB38",
+            "LI4",
+            "LI5",
+            "LR2"
+          ]
+        },
+        {
+          "name": "手臂紅腫疼痛",
+          "points": [
+            "HT5",
+            "LI11",
+            "LI4",
+            "LU5"
+          ]
+        },
+        {
+          "name": "手臂紅腫及疽",
+          "points": [
+            "LI11",
+            "LI4",
+            "TE2",
+            "TE4"
+          ]
+        },
+        {
+          "name": "手臂拘攣，兩手筋緊不開",
+          "points": [
+            "LI11",
+            "LI4",
+            "LU5",
+            "TE4"
+          ]
+        },
+        {
+          "name": "肩背紅腫疼痛",
+          "points": [
+            "BL11",
+            "BL12",
+            "BL13",
+            "BL43"
+          ]
+        },
+        {
+          "name": "四肢浮腫",
+          "points": [
+            "LI11",
+            "LI4",
+            "LR6",
+            "TE2"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
@@ -2228,7 +6209,17 @@
     "TE8": {
       "meridian": "TE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "瘰結核",
+          "points": [
+            "GB21",
+            "LI11",
+            "SP9",
+            "TE10"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
@@ -2242,7 +6233,17 @@
     "TE10": {
       "meridian": "TE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "瘰結核",
+          "points": [
+            "GB21",
+            "LI11",
+            "SP9",
+            "TE8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
@@ -2291,7 +6292,32 @@
     "TE17": {
       "meridian": "TE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "耳紅腫痛",
+          "points": [
+            "GB2",
+            "LI4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "耳生瘡，出膿水",
+          "points": [
+            "GB2",
+            "LI4",
+            "TE21"
+          ]
+        },
+        {
+          "name": "耳聾氣閉",
+          "points": [
+            "GB2",
+            "LI4",
+            "SI19"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
@@ -2319,7 +6345,16 @@
     "TE21": {
       "meridian": "TE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "耳生瘡，出膿水",
+          "points": [
+            "GB2",
+            "LI4",
+            "TE17"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
@@ -2333,7 +6368,24 @@
     "TE23": {
       "meridian": "TE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "偏正頭風",
+          "points": [
+            "GB20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "眼赤暴痛",
+          "points": [
+            "BL1",
+            "BL2",
+            "EX-HN5",
+            "LI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "PC"
     },
@@ -2347,7 +6399,40 @@
     "GB2": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "耳內虛鳴",
+          "points": [
+            "BL23",
+            "KI3",
+            "LI4"
+          ]
+        },
+        {
+          "name": "耳紅腫痛",
+          "points": [
+            "LI4",
+            "ST6",
+            "TE17"
+          ]
+        },
+        {
+          "name": "耳生瘡，出膿水",
+          "points": [
+            "LI4",
+            "TE17",
+            "TE21"
+          ]
+        },
+        {
+          "name": "耳聾氣閉",
+          "points": [
+            "LI4",
+            "SI19",
+            "TE17"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
@@ -2466,7 +6551,73 @@
     "GB21": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "BL40",
+            "GB30",
+            "GB31",
+            "GB34",
+            "GV20",
+            "LI10",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "半身不遂，中風",
+          "points": [
+            "BL60",
+            "LI10",
+            "LI11",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "手臂麻木不仁",
+          "points": [
+            "LI11",
+            "LI4",
+            "LU7"
+          ]
+        },
+        {
+          "name": "手臂冷風酸痛",
+          "points": [
+            "LI10",
+            "LI11",
+            "LI13",
+            "LI8",
+            "LI9",
+            "LU8"
+          ]
+        },
+        {
+          "name": "發背癰疽",
+          "points": [
+            "BL40"
+          ]
+        },
+        {
+          "name": "夾黃（脅退毒也）",
+          "points": [
+            "BL40",
+            "GB34",
+            "TE6"
+          ]
+        },
+        {
+          "name": "瘰結核",
+          "points": [
+            "LI11",
+            "SP9",
+            "TE10",
+            "TE8"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
@@ -2501,7 +6652,19 @@
     "GB27": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "風痛不能轉側，舉步艱難",
+          "points": [
+            "BL60",
+            "GB30",
+            "GB31",
+            "GB34",
+            "GB38",
+            "TE6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
@@ -2522,14 +6685,77 @@
     "GB30": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "BL40",
+            "GB21",
+            "GB31",
+            "GB34",
+            "GV20",
+            "LI10",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "風痛不能轉側，舉步艱難",
+          "points": [
+            "BL60",
+            "GB27",
+            "GB31",
+            "GB34",
+            "GB38",
+            "TE6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
     "GB31": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "BL40",
+            "GB21",
+            "GB30",
+            "GB34",
+            "GV20",
+            "LI10",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "風痛不能轉側，舉步艱難",
+          "points": [
+            "BL60",
+            "GB27",
+            "GB30",
+            "GB34",
+            "GB38",
+            "TE6"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL40",
+            "BL60",
+            "GB34",
+            "HT5",
+            "LI11",
+            "LI4",
+            "LR2",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
@@ -2550,14 +6776,96 @@
     "GB34": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陽症，中風不語，手足癱瘓",
+          "points": [
+            "BL40",
+            "GB21",
+            "GB30",
+            "GB31",
+            "GV20",
+            "LI10",
+            "LI4",
+            "ST36"
+          ]
+        },
+        {
+          "name": "脅肋疼痛",
+          "points": [
+            "LR13",
+            "LR14",
+            "LR2",
+            "LR4",
+            "TE5",
+            "TE6"
+          ]
+        },
+        {
+          "name": "兩膝紅腫疼痛",
+          "points": [
+            "BL40",
+            "CV12",
+            "LR7",
+            "ST40"
+          ]
+        },
+        {
+          "name": "風痛不能轉側，舉步艱難",
+          "points": [
+            "BL60",
+            "GB27",
+            "GB30",
+            "GB31",
+            "GB38",
+            "TE6"
+          ]
+        },
+        {
+          "name": "夾黃（脅退毒也）",
+          "points": [
+            "BL40",
+            "GB21",
+            "TE6"
+          ]
+        },
+        {
+          "name": "傷寒脅痛",
+          "points": [
+            "BL40",
+            "LR13",
+            "TE6"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL40",
+            "BL60",
+            "GB31",
+            "HT5",
+            "LI11",
+            "LI4",
+            "LR2",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
     "GB35": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "兩足麻木",
+          "points": [
+            "GB38",
+            "LR2"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
@@ -2571,14 +6879,75 @@
     "GB37": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "目生翳膜",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "EX-UE5",
+            "EX-UE6",
+            "LI4",
+            "ST2"
+          ]
+        },
+        {
+          "name": "風沿眼紅澀爛",
+          "points": [
+            "BL1",
+            "LI2",
+            "LI4",
+            "ST2"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
     "GB38": {
       "meridian": "GB",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中風，左癱右瘓",
+          "points": [
+            "BL60",
+            "LI4",
+            "LI5",
+            "LR2",
+            "TE3"
+          ]
+        },
+        {
+          "name": "兩足麻木",
+          "points": [
+            "GB35",
+            "LR2"
+          ]
+        },
+        {
+          "name": "足不能行",
+          "points": [
+            "BL60",
+            "GB40",
+            "KI7",
+            "LR2",
+            "LR3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "風痛不能轉側，舉步艱難",
+          "points": [
+            "BL60",
+            "GB27",
+            "GB30",
+            "GB31",
+            "GB34",
+            "TE6"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "LR"
     },
@@ -2613,21 +6982,181 @@
     "LR1": {
       "meridian": "LR",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "小腹脹滿",
+          "points": [
+            "CV12",
+            "CV6",
+            "KI6",
+            "SP6",
+            "ST44"
+          ]
+        },
+        {
+          "name": "木腎不痛，腫如升",
+          "points": [
+            "SP6",
+            "ST29"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "GB"
     },
     "LR2": {
       "meridian": "LR",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV3",
+            "CV6",
+            "GV20",
+            "LI11",
+            "LI4",
+            "PC9",
+            "SI1",
+            "ST44"
+          ]
+        },
+        {
+          "name": "中風，左癱右瘓",
+          "points": [
+            "BL60",
+            "GB38",
+            "LI4",
+            "LI5",
+            "TE3"
+          ]
+        },
+        {
+          "name": "眼紅腫痛",
+          "points": [
+            "BL1",
+            "BL23",
+            "KI3",
+            "LI4",
+            "PC8",
+            "ST2"
+          ]
+        },
+        {
+          "name": "脅肋疼痛",
+          "points": [
+            "GB34",
+            "LR13",
+            "LR14",
+            "LR4",
+            "TE5",
+            "TE6"
+          ]
+        },
+        {
+          "name": "兩足麻木",
+          "points": [
+            "GB35",
+            "GB38"
+          ]
+        },
+        {
+          "name": "足不能行",
+          "points": [
+            "BL60",
+            "GB38",
+            "GB40",
+            "KI7",
+            "LR3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "腳背紅腫痛",
+          "points": [
+            "LR3",
+            "ST44"
+          ]
+        },
+        {
+          "name": "渾身浮腫生瘡",
+          "points": [
+            "LI11",
+            "LI4",
+            "SP6",
+            "ST44"
+          ]
+        },
+        {
+          "name": "單蠱脹",
+          "points": [
+            "CV6",
+            "CV9",
+            "ST44"
+          ]
+        },
+        {
+          "name": "渾身生瘡",
+          "points": [
+            "LI11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "傷寒熱退後余熱",
+          "points": [
+            "BL12",
+            "LI4"
+          ]
+        },
+        {
+          "name": "咳逆發噫",
+          "points": [
+            "BL13",
+            "CV12",
+            "CV17",
+            "PC7"
+          ]
+        },
+        {
+          "name": "四肢麻木",
+          "points": [
+            "BL40",
+            "BL60",
+            "GB31",
+            "GB34",
+            "HT5",
+            "LI11",
+            "LI4",
+            "SI4"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "GB"
     },
     "LR4": {
       "meridian": "LR",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脅肋疼痛",
+          "points": [
+            "GB34",
+            "LR13",
+            "LR14",
+            "LR2",
+            "TE5",
+            "TE6"
+          ]
+        },
+        {
+          "name": "霍亂轉筋",
+          "points": [
+            "BL57"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "GB"
     },
@@ -2641,14 +7170,34 @@
     "LR6": {
       "meridian": "LR",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "四肢浮腫",
+          "points": [
+            "LI11",
+            "LI4",
+            "TE2",
+            "TE3"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "GB"
     },
     "LR7": {
       "meridian": "LR",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "兩膝紅腫疼痛",
+          "points": [
+            "BL40",
+            "CV12",
+            "GB34",
+            "ST40"
+          ]
+        }
+      ],
       "indications": [],
       "pairedMeridian": "GB"
     },
@@ -2690,7 +7239,38 @@
     "GV1": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "口內生瘡",
+          "points": [
+            "CV24",
+            "EX-HN11",
+            "EX-HN12",
+            "LI4"
+          ]
+        },
+        {
+          "name": "臟毒下血",
+          "points": [
+            "BL20",
+            "BL57"
+          ]
+        },
+        {
+          "name": "脫肛久痔",
+          "points": [
+            "EX-UE2",
+            "GV20"
+          ]
+        },
+        {
+          "name": "小兒脫肛",
+          "points": [
+            "BL25",
+            "GV20"
+          ]
+        }
+      ],
       "indications": []
     },
     "GV2": {
@@ -2708,7 +7288,18 @@
     "GV4": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "遺精白濁",
+          "points": [
+            "BL15",
+            "BL23",
+            "BL30",
+            "CV4",
+            "SP6"
+          ]
+        }
+      ],
       "indications": []
     },
     "GV5": {
@@ -2756,7 +7347,18 @@
     "GV12": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脾寒發瘧",
+          "points": [
+            "BL43",
+            "GV14",
+            "LI4",
+            "PC5",
+            "SI3"
+          ]
+        }
+      ],
       "indications": []
     },
     "GV13": {
@@ -2774,7 +7376,49 @@
     "GV16": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "鼻窒不聞香臭",
+          "points": [
+            "BL5",
+            "EX-HN15",
+            "GV23",
+            "GV26",
+            "LI20",
+            "LU9"
+          ]
+        },
+        {
+          "name": "鼻流清涕",
+          "points": [
+            "GV23"
+          ]
+        },
+        {
+          "name": "鼻淵鼻痔",
+          "points": [
+            "GV23"
+          ]
+        },
+        {
+          "name": "鼻衄不止",
+          "points": [
+            "BL64",
+            "EX-HN15",
+            "EX-HN3",
+            "GV23",
+            "LI20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "舌強難言",
+          "points": [
+            "CV23",
+            "EX-HN12"
+          ]
+        }
+      ],
       "indications": []
     },
     "GV17": {
@@ -2792,7 +7436,15 @@
     "GV19": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "頭風頂痛",
+          "points": [
+            "GV20",
+            "LI4"
+          ]
+        }
+      ],
       "indications": []
     },
     "GV21": {
@@ -2810,13 +7462,79 @@
     "GV23": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "正頭大痛及腦頂痛",
+          "points": [
+            "GV20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "鼻窒不聞香臭",
+          "points": [
+            "BL5",
+            "EX-HN15",
+            "GV16",
+            "GV26",
+            "LI20",
+            "LU9"
+          ]
+        },
+        {
+          "name": "鼻流清涕",
+          "points": [
+            "GV16"
+          ]
+        },
+        {
+          "name": "腦寒瀉臭",
+          "points": [
+            "BL4",
+            "GV26",
+            "LI4"
+          ]
+        },
+        {
+          "name": "鼻淵鼻痔",
+          "points": [
+            "GV16"
+          ]
+        },
+        {
+          "name": "鼻衄不止",
+          "points": [
+            "BL64",
+            "EX-HN15",
+            "EX-HN3",
+            "GV16",
+            "LI20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "五癇等症",
+          "points": [
+            "BL15",
+            "CV15",
+            "GV20",
+            "KI1"
+          ]
+        }
+      ],
       "indications": []
     },
     "GV24": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "風癇",
+          "points": [
+            "KI1"
+          ]
+        }
+      ],
       "indications": []
     },
     "GV25": {
@@ -2834,13 +7552,28 @@
     "GV28": {
       "meridian": "GV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "口臭難近",
+          "points": [
+            "CV24"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV1": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "陰門忽然紅腫疼",
+          "points": [
+            "CV3",
+            "SP6"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV2": {
@@ -2852,19 +7585,223 @@
     "CV4": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "腹內疼痛",
+          "points": [
+            "CV12",
+            "CV9",
+            "PC6",
+            "ST25"
+          ]
+        },
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV17",
+            "CV22",
+            "CV6",
+            "KI27",
+            "ST18"
+          ]
+        },
+        {
+          "name": "遺精白濁",
+          "points": [
+            "BL15",
+            "BL23",
+            "BL30",
+            "GV4",
+            "SP6"
+          ]
+        },
+        {
+          "name": "賁豚乳弦",
+          "points": [
+            "SP6",
+            "ST22",
+            "ST28"
+          ]
+        },
+        {
+          "name": "小便淋瀝",
+          "points": [
+            "CV6",
+            "KI10",
+            "SP6",
+            "SP9"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV5": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "婦女多子",
+          "points": [
+            "SP6"
+          ]
+        },
+        {
+          "name": "婦女血崩不止",
+          "points": [
+            "BL23",
+            "BL43",
+            "CV3",
+            "EX-CA1",
+            "GB20",
+            "LI11",
+            "SP6"
+          ]
+        },
+        {
+          "name": "黃膽發虛浮",
+          "points": [
+            "BL43",
+            "CV12",
+            "EX-HN15",
+            "KI1",
+            "SI4",
+            "SP9"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV6": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中暑不省人事",
+          "points": [
+            "CV3",
+            "GV20",
+            "LI11",
+            "LI4",
+            "LR2",
+            "PC9",
+            "SI1",
+            "ST44"
+          ]
+        },
+        {
+          "name": "小腹脹滿",
+          "points": [
+            "CV12",
+            "KI6",
+            "LR1",
+            "SP6",
+            "ST44"
+          ]
+        },
+        {
+          "name": "單蠱脹",
+          "points": [
+            "CV9",
+            "LR2",
+            "ST44"
+          ]
+        },
+        {
+          "name": "小便不通",
+          "points": [
+            "KI10",
+            "PC7",
+            "SP6",
+            "SP9"
+          ]
+        },
+        {
+          "name": "赤白痢疾，如赤",
+          "points": [
+            "BL62",
+            "CV12",
+            "KI6",
+            "PC6",
+            "SP1",
+            "ST25",
+            "ST44",
+            "TE5"
+          ]
+        },
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV17",
+            "CV22",
+            "CV4",
+            "KI27",
+            "ST18"
+          ]
+        },
+        {
+          "name": "吐血等症",
+          "points": [
+            "CV12",
+            "CV17",
+            "ST18",
+            "TE6"
+          ]
+        },
+        {
+          "name": "消渴",
+          "points": [
+            "BL23",
+            "CV23",
+            "CV24",
+            "EX-HN11",
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "婦女赤白帶下",
+          "points": [
+            "BL23",
+            "BL30",
+            "CV3"
+          ]
+        },
+        {
+          "name": "經事不調",
+          "points": [
+            "BL23",
+            "CV3",
+            "SP6"
+          ]
+        },
+        {
+          "name": "產後血塊痛",
+          "points": [
+            "SP6"
+          ]
+        },
+        {
+          "name": "傷寒發狂",
+          "points": [
+            "LI11",
+            "LR14"
+          ]
+        },
+        {
+          "name": "小便淋瀝",
+          "points": [
+            "CV4",
+            "KI10",
+            "SP6",
+            "SP9"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV7": {
@@ -2882,13 +7819,55 @@
     "CV9": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "腹內疼痛",
+          "points": [
+            "CV12",
+            "CV4",
+            "PC6",
+            "ST25"
+          ]
+        },
+        {
+          "name": "單蠱脹",
+          "points": [
+            "CV6",
+            "LR2",
+            "ST44"
+          ]
+        },
+        {
+          "name": "雙蠱脹",
+          "points": [
+            "LI11",
+            "LI4",
+            "TE6"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV10": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV12",
+            "CV13",
+            "CV17",
+            "EX-UE4",
+            "PC7",
+            "PC8",
+            "SP3",
+            "TE6"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV11": {
@@ -2900,13 +7879,82 @@
     "CV13": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV10",
+            "CV12",
+            "CV17",
+            "EX-UE4",
+            "PC7",
+            "PC8",
+            "SP3",
+            "TE6"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV15": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "傳尸癆瘵",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV17",
+            "CV3",
+            "GV20",
+            "KI1"
+          ]
+        },
+        {
+          "name": "五癇等症",
+          "points": [
+            "BL15",
+            "GV20",
+            "GV23",
+            "KI1"
+          ]
+        },
+        {
+          "name": "馬癇",
+          "points": [
+            "BL15",
+            "KI6"
+          ]
+        },
+        {
+          "name": "食癇",
+          "points": [
+            "CV12",
+            "LU11"
+          ]
+        },
+        {
+          "name": "豬癇",
+          "points": [
+            "BL15",
+            "CV12",
+            "CV14",
+            "KI1",
+            "LU11"
+          ]
+        },
+        {
+          "name": "失志痴呆",
+          "points": [
+            "GV20",
+            "HT7"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV16": {
@@ -2918,7 +7966,116 @@
     "CV17": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV10",
+            "CV12",
+            "CV13",
+            "EX-UE4",
+            "PC7",
+            "PC8",
+            "SP3",
+            "TE6"
+          ]
+        },
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV22",
+            "CV4",
+            "CV6",
+            "KI27",
+            "ST18"
+          ]
+        },
+        {
+          "name": "吐血等症",
+          "points": [
+            "CV12",
+            "CV6",
+            "ST18",
+            "TE6"
+          ]
+        },
+        {
+          "name": "肺壅咳嗽",
+          "points": [
+            "BL12",
+            "BL13",
+            "PC7",
+            "TE6"
+          ]
+        },
+        {
+          "name": "久嗽不愈",
+          "points": [
+            "BL12",
+            "BL13",
+            "ST12",
+            "ST18"
+          ]
+        },
+        {
+          "name": "傳尸癆瘵",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV15",
+            "CV3",
+            "GV20",
+            "KI1"
+          ]
+        },
+        {
+          "name": "婦人元乳",
+          "points": [
+            "LI4",
+            "SI1"
+          ]
+        },
+        {
+          "name": "乳癰",
+          "points": [
+            "BL40",
+            "KI27",
+            "PC7",
+            "SI1"
+          ]
+        },
+        {
+          "name": "傷寒胸脅痛",
+          "points": [
+            "LR14",
+            "PC7",
+            "PC8"
+          ]
+        },
+        {
+          "name": "咳逆發噫",
+          "points": [
+            "BL13",
+            "CV12",
+            "LR2",
+            "PC7"
+          ]
+        },
+        {
+          "name": "口吐清涎",
+          "points": [
+            "CV12",
+            "PC7",
+            "PC8"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV18": {
@@ -2948,19 +8105,157 @@
     "CV22": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "舌腫難語",
+          "points": [
+            "CV23",
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "哮吼嗽喘",
+          "points": [
+            "BL13",
+            "BL43",
+            "CV12",
+            "CV17",
+            "CV4",
+            "CV6",
+            "KI27",
+            "ST18"
+          ]
+        },
+        {
+          "name": "咽喉腫痛",
+          "points": [
+            "LI4",
+            "LU11"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV23": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中風口噤不開",
+          "points": [
+            "CV24",
+            "GV20",
+            "LI4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "舌腫難語",
+          "points": [
+            "CV22",
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "消渴",
+          "points": [
+            "BL23",
+            "CV24",
+            "CV6",
+            "EX-HN11",
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "舌強難言",
+          "points": [
+            "EX-HN12",
+            "GV16"
+          ]
+        }
+      ],
       "indications": []
     },
     "CV24": {
       "meridian": "CV",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "中風口噤不開",
+          "points": [
+            "CV23",
+            "GV20",
+            "LI4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "口內生瘡",
+          "points": [
+            "EX-HN11",
+            "EX-HN12",
+            "GV1",
+            "LI4"
+          ]
+        },
+        {
+          "name": "口眼斜",
+          "points": [
+            "GV20",
+            "LI4",
+            "ST4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "下片牙疼",
+          "points": [
+            "BL23",
+            "LI3",
+            "LI4",
+            "ST6"
+          ]
+        },
+        {
+          "name": "消渴",
+          "points": [
+            "BL23",
+            "CV23",
+            "CV6",
+            "EX-HN11",
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "口臭難近",
+          "points": [
+            "GV28"
+          ]
+        },
+        {
+          "name": "重舌，腰痛",
+          "points": [
+            "EX-HN11",
+            "EX-HN12",
+            "LI4"
+          ]
+        },
+        {
+          "name": "便毒癰疽",
+          "points": [
+            "BL60",
+            "SP6"
+          ]
+        },
+        {
+          "name": "牙關脫臼",
+          "points": [
+            "GV20",
+            "LI4",
+            "ST6"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-HN2": {
@@ -3008,13 +8303,96 @@
     "EX-HN11": {
       "meridian": "EX-HN",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "口內生瘡",
+          "points": [
+            "CV24",
+            "EX-HN12",
+            "GV1",
+            "LI4"
+          ]
+        },
+        {
+          "name": "消渴",
+          "points": [
+            "BL23",
+            "CV23",
+            "CV24",
+            "CV6",
+            "EX-HN12"
+          ]
+        },
+        {
+          "name": "單乳蛾症",
+          "points": [
+            "LI4",
+            "LU11"
+          ]
+        },
+        {
+          "name": "重舌，腰痛",
+          "points": [
+            "CV24",
+            "EX-HN12",
+            "LI4"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-HN12": {
       "meridian": "EX-HN",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "口內生瘡",
+          "points": [
+            "CV24",
+            "EX-HN11",
+            "GV1",
+            "LI4"
+          ]
+        },
+        {
+          "name": "舌腫難語",
+          "points": [
+            "CV22",
+            "CV23"
+          ]
+        },
+        {
+          "name": "消渴",
+          "points": [
+            "BL23",
+            "CV23",
+            "CV24",
+            "CV6",
+            "EX-HN11"
+          ]
+        },
+        {
+          "name": "雙乳蛾症",
+          "points": [
+            "LU11"
+          ]
+        },
+        {
+          "name": "重舌，腰痛",
+          "points": [
+            "CV24",
+            "EX-HN11",
+            "LI4"
+          ]
+        },
+        {
+          "name": "舌強難言",
+          "points": [
+            "CV23",
+            "GV16"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-HN14": {
@@ -3038,7 +8416,115 @@
     "EX-HN15": {
       "meridian": "EX-HN",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "鼻窒不聞香臭",
+          "points": [
+            "BL5",
+            "GV16",
+            "GV23",
+            "GV26",
+            "LI20",
+            "LU9"
+          ]
+        },
+        {
+          "name": "鼻衄不止",
+          "points": [
+            "BL64",
+            "EX-HN3",
+            "GV16",
+            "GV23",
+            "LI20",
+            "LI4"
+          ]
+        },
+        {
+          "name": "瘧，先熱後寒",
+          "points": [
+            "BL43",
+            "LI11"
+          ]
+        },
+        {
+          "name": "熱多寒少",
+          "points": [
+            "LI11",
+            "PC5",
+            "SI3"
+          ]
+        },
+        {
+          "name": "寒多熱少",
+          "points": [
+            "LI11",
+            "SI3"
+          ]
+        },
+        {
+          "name": "咳嗽紅痰",
+          "points": [
+            "BL13",
+            "BL23",
+            "BL43",
+            "CV12",
+            "ST18"
+          ]
+        },
+        {
+          "name": "心煩熱，頭目昏沉",
+          "points": [
+            "BL15",
+            "EX-UE3",
+            "KI1",
+            "LI11",
+            "LI4",
+            "LU11",
+            "PC8"
+          ]
+        },
+        {
+          "name": "發狂，不識尊卑",
+          "points": [
+            "KI1",
+            "LI11"
+          ]
+        },
+        {
+          "name": "傷寒無汗",
+          "points": [
+            "KI7",
+            "LI4",
+            "ST44"
+          ]
+        },
+        {
+          "name": "傷寒汗多",
+          "points": [
+            "KI7",
+            "LI4",
+            "ST44"
+          ]
+        },
+        {
+          "name": "黃膽發虛浮",
+          "points": [
+            "BL43",
+            "CV12",
+            "CV5",
+            "KI1",
+            "SI4",
+            "SP9"
+          ]
+        },
+        {
+          "name": "發痧等症",
+          "points": [
+            "BL40",
+            "PC7"
+          ]
+        }
+      ],
       "indications": []
     },
     "EXTRA-XUEYADIAN": {
@@ -3056,7 +8542,32 @@
     "EX-CA1": {
       "meridian": "EX",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "婦女無子",
+          "points": [
+            "CV3"
+          ]
+        },
+        {
+          "name": "血崩漏下",
+          "points": [
+            "CV3"
+          ]
+        },
+        {
+          "name": "婦女血崩不止",
+          "points": [
+            "BL23",
+            "BL43",
+            "CV3",
+            "CV5",
+            "GB20",
+            "LI11",
+            "SP6"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-B1": {
@@ -3133,31 +8644,131 @@
     "EX-UE2": {
       "meridian": "EX-UE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "脫肛久痔",
+          "points": [
+            "GV1",
+            "GV20"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-UE3": {
       "meridian": "EX-UE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "心煩熱，頭目昏沉",
+          "points": [
+            "BL15",
+            "EX-HN15",
+            "KI1",
+            "LI11",
+            "LI4",
+            "LU11",
+            "PC8"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-UE4": {
       "meridian": "EX-UE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "翻胃吐食",
+          "points": [
+            "BL20",
+            "CV12"
+          ]
+        },
+        {
+          "name": "飲水不能進，為之五噎",
+          "points": [
+            "BL20",
+            "BL21",
+            "CV10",
+            "CV12",
+            "CV13",
+            "CV17",
+            "PC7",
+            "PC8",
+            "SP3",
+            "TE6"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-UE5": {
       "meridian": "EX-UE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "目生翳膜",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "EX-UE6",
+            "GB37",
+            "LI4",
+            "ST2"
+          ]
+        },
+        {
+          "name": "迎風冷淚",
+          "points": [
+            "BL2",
+            "EX-UE6",
+            "SP6"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-UE6": {
       "meridian": "EX-UE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "目生翳膜",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "EX-UE5",
+            "GB37",
+            "LI4",
+            "ST2"
+          ]
+        },
+        {
+          "name": "迎風冷淚",
+          "points": [
+            "BL2",
+            "EX-UE5",
+            "SP6"
+          ]
+        },
+        {
+          "name": "目患外瘴",
+          "points": [
+            "BL1",
+            "EX-HN5",
+            "LI4"
+          ]
+        },
+        {
+          "name": "怕日羞明",
+          "points": [
+            "BL2",
+            "LI2",
+            "LI4"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-UE7": {
@@ -3253,7 +8864,15 @@
     "EX-LE11": {
       "meridian": "EX-LE",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "婦女難產",
+          "points": [
+            "LI4",
+            "SP6"
+          ]
+        }
+      ],
       "indications": []
     },
     "EX-LE12": {
@@ -3265,7 +8884,25 @@
     "EX-HN3": {
       "meridian": "EX-HN",
       "principles": [],
-      "combinations": [],
+      "combinations": [
+        {
+          "name": "醉頭風",
+          "points": [
+            "BL2"
+          ]
+        },
+        {
+          "name": "鼻衄不止",
+          "points": [
+            "BL64",
+            "EX-HN15",
+            "GV16",
+            "GV23",
+            "LI20",
+            "LI4"
+          ]
+        }
+      ],
       "indications": []
     },
     "M-HN21": {

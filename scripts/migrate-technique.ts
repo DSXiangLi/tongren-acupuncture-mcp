@@ -41,7 +41,8 @@ async function main(): Promise<void> {
   for (let i = 0; i < lines.length; i++) {
     const raw = lines[i].trim();
     if (!raw || raw.startsWith("=")) continue;
-    const m = raw.match(/^([^，。；\s]{1,6})，/);
+    // 源文本有全角空格截断（「居　，一名…」），行首允许空白，取到首个标点为止
+    const m = raw.match(/^([^，。；]{1,10}?)[，。（(]/);
     if (!m) continue;
     const host = cleanHost(m[1]);
     // 只保留「穴位条」：必须以刺/灸/禁刺禁灸收尾，否则是病候段落
@@ -61,8 +62,12 @@ async function main(): Promise<void> {
     volume TEXT, chapter TEXT, needle TEXT, moxa TEXT, excerpt TEXT NOT NULL)`);
   db.run("DELETE FROM point_technique");
   let inserted = 0;
+  const seen = new Set<string>();
   for (const r of recs) {
     if (!r.code) continue;
+    const key = `${r.code}|${r.excerpt}`;
+    if (seen.has(key)) continue;   // 源文件有整段重复（6 穴块 ×6），同文只留一条
+    seen.add(key);
     db.run(
       "INSERT INTO point_technique (point_code, source, volume, chapter, needle, moxa, excerpt) VALUES (?,?,?,?,?,?,?)",
       [r.code, SOURCE, "卷三", "諸穴", r.needle, r.moxa, r.excerpt],

@@ -69,11 +69,17 @@ async function main(): Promise<void> {
 
   const variants = new Map<string, string[]>();
   const surface = new Map<string, string>();
+  // 两遍建表：正名先占 key，别名只补空缺。
+  // 否则「迎香（一名衝陽）」会抢走 ST42 冲阳的正名，导致冲阳条文挂到迎香名下。
   for (const [code, name, al] of points as [string, string, string | null][]) {
     const list = [name];
     if (al) { try { for (const a of JSON.parse(al) as string[]) list.push(a); } catch { /* ignore */ } }
     variants.set(code, list);
-    for (const w of list) if (!surface.has(w)) surface.set(w, code);
+    if (!surface.has(name)) surface.set(name, code);
+  }
+  for (const [code, , al] of points as [string, string, string | null][]) {
+    if (!al) continue;
+    try { for (const a of JSON.parse(al) as string[]) if (!surface.has(a)) surface.set(a, code); } catch { /* ignore */ }
   }
   const words = [...surface.keys()].sort((a, b) => b.length - a.length);
   const pattern = new RegExp(words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
@@ -148,7 +154,7 @@ async function main(): Promise<void> {
   const seen = new Set<string>();
   let inserted = 0;
   for (const r of rows) {
-    const key = `${r.code}|${r.bookId}|${r.volume}|${r.chapter}|${r.line}|${r.excerpt.slice(0, 24)}`;
+    const key = `${r.code}|${r.bookId}|${r.volume}|${r.chapter}|${r.excerpt}`;
     if (seen.has(key)) continue;
     seen.add(key);
     db.run("INSERT INTO point_classics (point_code, book_id, book_name, volume, chapter, line_start, line_end, excerpt) VALUES (?,?,?,?,?,?,?,?)",

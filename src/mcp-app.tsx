@@ -25,7 +25,7 @@ import { QuizBar, type QuizState } from "./quiz-bar.tsx";
 import type { RelationsData } from "./relations.ts";
 
 // 构建标记：确认宿主加载的是否为最新前端代码（界面右下角小字显示）
-const BUILD_TAG = "2026-11-23T08:40";
+const BUILD_TAG = typeof __BUILD_TAG__ !== "undefined" ? __BUILD_TAG__ : "dev";
 
 const MERIDIAN_DATA: MeridianData[] = [  { id: "LU", name: "手太阴肺经", color: "#65d9eb" },
   { id: "LI", name: "手阳明大肠经", color: "#efb36a" },
@@ -82,6 +82,8 @@ function TcmApp() {
   const [bookAnnotation, setBookAnnotation] = useState<string | null>(null);
   const [pointNames, setPointNames] = useState<[string, string][]>([]);
   const [pointDetails, setPointDetails] = useState<Map<string, PointDetail>>(new Map());
+  /** 按穴古籍条文（data://point-classics，一次下发） */
+  const [pointClassics, setPointClassics] = useState<Map<string, Array<{ book: string; volume: string; chapter: string; excerpt: string }>>>(new Map());
   const [displayMode, setDisplayMode] = useState<string>("inline");
   const [controlCmd, setControlCmd] = useState<{
     action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view" | "frame";
@@ -99,10 +101,22 @@ function TcmApp() {
 
   const pointNameMap = useMemo(() => new Map(pointNames), [pointNames]);
 
+  // 古籍条文挂到 pointDetails 上（classics 单独加载，加载完再合并，避免多一次资源读取）
+  const pointDetailsWithClassics = useMemo(() => {
+    if (!pointClassics.size) return pointDetails;
+    const map = new Map(pointDetails);
+    for (const [code, list] of pointClassics) {
+      const d = map.get(code);
+      if (d) map.set(code, { ...d, classics: list });
+    }
+    return map;
+  }, [pointDetails, pointClassics]);
+
   // 导航面板数据：编码/名称/拼音/归经（拼音字段来自 data://points）
   const navPoints = useMemo<NavPoint[]>(() =>
     Array.from(pointDetails.values()).map((d) => ({
       code: d.code, name: d.name, pinyin: (d as any).pinyin, meridianId: d.meridianId,
+      aliases: d.aliases,
     })), [pointDetails]);
 
   const toastTimerRef = useRef<number | null>(null);
@@ -361,7 +375,10 @@ function TcmApp() {
     showCallout: (data) => {
       // 只保留一张卡片：点新穴位时，旧穴位卡片自动关闭
       const rel = relations?.pointRelations?.[data.code] ?? null;
+      // 注意：这里必须 ...data 展开——曾因逐字段重建把 classics/aliases/modern 丢掉，
+      // 表现是「古籍 tab 空白、主治只剩古那段」。
       setCallouts([{
+        ...data,
         code: data.code, name: data.name || "", meridianId: data.meridianId || "",
         meridianName: MERIDIAN_NAMES[data.meridianId || ""] || data.meridianName || "",
         categories: data.categories || [], keyIndications: data.keyIndications || "",
@@ -431,7 +448,7 @@ function TcmApp() {
     },
   });
 
-  useEffect(() => { linkageRef.current = new LinkageEngine(app, callbacks, pointDetails); }, [app, bookOpen, relations, pointDetails]);
+  useEffect(() => { linkageRef.current = new LinkageEngine(app, callbacks, pointDetailsWithClassics); }, [app, bookOpen, relations, pointDetailsWithClassics]);
 
   // 响应式：窗口 resize 时更新浮层尺寸
   useEffect(() => {
@@ -625,6 +642,13 @@ function TcmApp() {
                 location: p.location,
                 keyIndications: p.keyIndications ?? "",
                 position: p.position,
+                aliases: p.aliases ?? [],
+                standardClause: p.standardClause ?? "",
+                standardPage: p.standardPage ?? null,
+                locationClause: p.locationClause ?? "",
+                locationRelations: p.locationRelations ?? [],
+                indicationsModern: p.indicationsModern ?? "",
+                indicationsModernPage: p.indicationsModernPage ?? null,
               });
             }
             setPointDetails(details);
@@ -640,6 +664,13 @@ function TcmApp() {
         // 身体区域归一化表（区域过滤用）
         const regRes: any = await app.readServerResource({ uri: "data://regions" });
         if (!cancelled) setRegions(JSON.parse(regRes?.contents?.[0]?.text ?? '{"regions":[],"byPoint":{}}'));
+
+        // 按穴古籍条文（多书）：一次下发，本地按 code 索引
+        const clsRes: any = await app.readServerResource({ uri: "data://point-classics" });
+        if (!cancelled) {
+          const data = JSON.parse(clsRes?.contents?.[0]?.text ?? '{"byPoint":{}}');
+          setPointClassics(new Map(Object.entries(data.byPoint ?? {})));
+        }
       } catch (e) {
         console.error("load data via resource failed:", e);
         setLoadError(e instanceof Error ? `${e.message}` : String(e));

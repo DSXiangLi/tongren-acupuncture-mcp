@@ -26,7 +26,7 @@ import { join } from "node:path";
 import initSqlJs from "sql.js";
 import { PROJECT_ROOT, DB_PATH } from "../server/paths.ts";
 import { toSimp, pointNameKey } from "./lib/chinese.ts";
-import { buildPointIndex, type PointIndex } from "./lib/point-match.ts";
+import { buildPointIndex, resolvePoint, type PointIndex } from "./lib/point-match.ts";
 
 const SRC = join(PROJECT_ROOT, "ref", "jicheng", "book", "針灸大成", "9.txt");
 const BOOK = "针灸大成";
@@ -53,6 +53,9 @@ function matchCodes(text: string, idx: PointIndex, namesByLen: string[]): { code
         rest = rest.slice(hit.length);
         matchedAny = true;
       } else {
+        // 没有正名前缀命中时，先试「别名 / 唯一后缀」（如 絕骨→懸鐘、三陽五會→百會）
+        const r = resolvePoint(rest, idx);
+        if (r.code) { codes.push(r.code); break; }
         // 单个字符跳过，把连续未命中的片段记下来
         let i = 1;
         while (i < rest.length && !namesByLen.some((n) => rest.slice(i).startsWith(n))) i++;

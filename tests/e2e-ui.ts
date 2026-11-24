@@ -245,6 +245,40 @@ async function main(): Promise<void> {
     let t = await bodyText(frame);
     check("query_point LI4 → 弹出合谷卡", (await cardText(frame)).includes("合谷") && (await cardText(frame)).includes("LI4"));
 
+    // 卡片四 tab：详情 / 主治 / 古籍 / 关系（AI 分析、神经已删）
+    await frame.locator('[data-callout] button:text-is("详情")').first().click();
+    await page.waitForTimeout(400);
+    const li4Tabs = await frame.evaluate(() => {
+      const c = document.querySelector("[data-callout]");
+      return c ? Array.from(c.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()) : [];
+    });
+    check("卡片为 详情/主治/古籍/关系 四 tab",
+      ["详情", "主治", "古籍", "关系"].every((t) => li4Tabs.includes(t)) && !li4Tabs.includes("AI分析") && !li4Tabs.includes("神经"),
+      `tabs=${li4Tabs.join("|")}`);
+
+    await frame.locator('[data-callout] button:text-is("主治")').first().click();
+    await page.waitForTimeout(300);
+    let tabText = await cardText(frame);
+    check("主治 tab 显示现代主治（WHO 2008）", tabText.includes("颈痛") || tabText.includes("头痛"), tabText.slice(0, 40));
+    check("主治 tab 分「现代/古籍」两段", tabText.includes("现代主治") && tabText.includes("古籍主治"));
+
+    await frame.locator('[data-callout] button:text-is("古籍")').first().click();
+    await page.waitForTimeout(300);
+    tabText = await cardText(frame);
+    check("古籍 tab 列出多书条文", tabText.includes("针灸甲乙经") || tabText.includes("针灸资生经"), tabText.slice(0, 60));
+    check("古籍条目带卷/篇定位", /卷[一二三四五六七八九十\d]/.test(tabText) || tabText.includes("諸穴"));
+
+    await frame.locator('[data-callout] button:text-is("关系")').first().click();
+    await page.waitForTimeout(300);
+    tabText = await cardText(frame);
+    check("关系 tab 显示配伍（新 143 条已接线）", tabText.includes("配伍 ·"), tabText.slice(0, 50));
+
+    // 清态：关卡片 + Esc 清高亮/经络聚焦，避免污染后面的机位与区域断言
+    await frame.locator('[data-callout] button[aria-label="关闭"], [data-callout] button:text-is("×")').first().click().catch(() => {});
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+
     await page.evaluate(() => (window as any).__host.callTool("highlight_points", { codes: ["LI4", "LI11", "ST36"] }));
     await page.waitForTimeout(600);
     const hl = await snap(frame);
@@ -398,6 +432,11 @@ async function main(): Promise<void> {
     await frame.locator("[data-browse-panel] input").fill("ST36");
     await page.waitForTimeout(350);
     check("编码搜索命中 ST36", (await frame.locator('[data-browse-panel] [data-browse-point="ST36"]').count()) > 0);
+    // 别名搜索（甲乙经「一名X」已接线到搜索）
+    await frame.locator("[data-browse-panel] input").fill("三阳五会");
+    await page.waitForTimeout(350);
+    check("别名搜索命中 GV20（百会 一名三阳五会）",
+      (await frame.locator('[data-browse-panel] [data-browse-point="GV20"]').count()) > 0);
 
     await frame.locator("[data-browse-panel] input").fill("");
     await page.waitForTimeout(200);

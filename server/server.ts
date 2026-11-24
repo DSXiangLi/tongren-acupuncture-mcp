@@ -433,7 +433,7 @@ export function createServer(): McpServer {
     async () => {
       const db = await getDB();
       const points = queryAll(db,
-        "SELECT code, name, pinyin, meridian_id, pos_x, pos_y, pos_z, normal_x, normal_y, normal_z, bilateral FROM points ORDER BY meridian_id, point_index");
+        "SELECT code, name, pinyin, meridian_id, point_index, pos_x, pos_y, pos_z, normal_x, normal_y, normal_z, bilateral, aliases, standard_clause, standard_page FROM points ORDER BY meridian_id, point_index");
 
       // 穴类（井/荥/输…）
       const catRows = queryAll(db, "SELECT point_code, category FROM point_categories");
@@ -447,6 +447,30 @@ export function createServer(): McpServer {
       const locRows = queryAll(db, "SELECT point_code, region, clause FROM location_facts");
       const locMap = new Map<string, { region: string; clause: string | null }>();
       for (const l of locRows) locMap.set(l.point_code, { region: l.region, clause: l.clause });
+
+      // 骨度关系（"距前正中线旁开 6 寸" 这类可读事实）
+      const relRows = queryAll(
+        db,
+        "SELECT point_code, kind, reference, direction, cun, detail FROM location_relations ORDER BY point_code, ordinal",
+      );
+      const relMap = new Map<string, string[]>();
+      for (const r of relRows) {
+        const parts: string[] = [];
+        if (r.kind === "distance") parts.push(`距${r.reference ?? ""}${r.direction ?? ""}${r.cun ?? ""}寸`);
+        else if (r.kind === "level") parts.push(r.reference ?? "");
+        else if (r.kind === "anatomical") parts.push(r.detail ?? "");
+        else parts.push([r.reference, r.detail].filter(Boolean).join(" "));
+        const text = parts.filter(Boolean).join("");
+        if (!text) continue;
+        const list = relMap.get(r.point_code) ?? [];
+        if (!list.includes(text)) list.push(text);
+        relMap.set(r.point_code, list);
+      }
+
+      // 现代主治（WHO 2008，带页码）
+      const modernRows = queryAll(db, "SELECT point_code, indications, page FROM point_indications_modern");
+      const modernMap = new Map<string, { text: string; page: number | null }>();
+      for (const m of modernRows) modernMap.set(m.point_code, { text: m.indications, page: m.page });
 
       // wiki 页：主治 + 定位（模块级缓存）
       const wikiMap = getPointWikiMap();
@@ -467,11 +491,40 @@ export function createServer(): McpServer {
           categories: catMap.get(p.code) ?? [],
           region,
           location: locationText || region,
+          aliases: p.aliases ? JSON.parse(p.aliases) : [],
+          standardClause: p.standard_clause ?? "",
+          standardPage: p.standard_page ?? null,
+          locationClause: loc?.clause ?? "",
+          locationRelations: relMap.get(p.code) ?? [],
+          indicationsModern: modernMap.get(p.code)?.text ?? "",
+          indicationsModernPage: modernMap.get(p.code)?.page ?? null,
           keyIndications: extractWikiSection(wiki, "主治"),
         };
       });
       return {
         contents: [{ uri: "data://points", mimeType: "application/json", text: JSON.stringify({ count: mapped.length, points: mapped }) }],
+      };
+    },
+  );
+
+  // 按穴古籍条文（多书，带书名/卷/篇）：一次下发，App 本地按 code 建索引
+  server.registerResource(
+    "data-point-classics", "data://point-classics",
+    { mimeType: "application/json", description: "按穴位聚合的多书古籍条文（书名/卷/篇/原文）" },
+    async () => {
+      const db = await getDB();
+      const rows = queryAll(
+        db,
+        "SELECT point_code, book_name, volume, chapter, excerpt FROM point_classics ORDER BY point_code, book_name, id",
+      );
+      const byPoint: Record<string, Array<{ book: string; volume: string; chapter: string; excerpt: string }>> = {};
+      for (const r of rows) {
+        (byPoint[r.point_code] ??= []).push({
+          book: r.book_name ?? "", volume: r.volume ?? "", chapter: r.chapter ?? "", excerpt: r.excerpt ?? "",
+        });
+      }
+      return {
+        contents: [{ uri: "data://point-classics", mimeType: "application/json", text: JSON.stringify({ count: rows.length, byPoint }) }],
       };
     },
   );

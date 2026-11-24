@@ -18,7 +18,19 @@ export interface PointCalloutData {
   location: string;
   position: [number, number, number];
   mode: "compact" | "expanded";
-  activeTab: "basic" | "relations";
+  activeTab: "basic" | "indications" | "classics" | "relations";
+  /** 别名（甲乙经「一名X」，来自 points.aliases） */
+  aliases?: string[];
+  /** 国标条款号 / 页码 */
+  standardClause?: string;
+  standardPage?: number | null;
+  /** 骨度关系（距某标志几寸 / 第几肋间 / 解剖标志） */
+  locationRelations?: string[];
+  /** 现代主治（WHO 2008，带页码） */
+  indicationsModern?: string;
+  indicationsModernPage?: number | null;
+  /** 多书古籍条文（书名/卷/篇/原文） */
+  classics?: Array<{ book: string; volume: string; chapter: string; excerpt: string }>;
   /** 该穴的知识关系（配伍/主治/归经/原理），来自 relations.json */
   relations?: PointRelations | null;
   screenX: number;
@@ -41,6 +53,14 @@ export interface PointDetail {
   location?: string;
   keyIndications: string;
   position: [number, number, number];
+  aliases?: string[];
+  standardClause?: string;
+  standardPage?: number | null;
+  locationClause?: string;
+  locationRelations?: string[];
+  indicationsModern?: string;
+  indicationsModernPage?: number | null;
+  classics?: Array<{ book: string; volume: string; chapter: string; excerpt: string }>;
 }
 
 export interface PointCalloutProps {
@@ -51,7 +71,7 @@ export interface PointCalloutProps {
   onDetail: () => void;
   onClose: () => void;
   onClassic: () => void;
-  onTabChange: (tab: "basic" | "relations") => void;
+  onTabChange: (tab: "basic" | "indications" | "classics" | "relations") => void;
   /** 关系门回调：点配伍/主治/归经/原理中的穴位或经络 */
   onRelationPoint?: (code: string) => void;
   onRelationSymptom?: (symptom: string) => void;
@@ -138,7 +158,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
 
       {/* Tab */}
       <div style={{ display: "flex", borderBottom: `1px solid ${gold}22`, flexShrink: 0 }}>
-        {(["basic", "relations"] as const).map((tab) => (
+        {(["basic", "indications", "classics", "relations"] as const).map((tab) => (
           <button key={tab} onClick={() => onTabChange(tab)} style={{
             flex: 1, padding: "6px 0", fontSize: 12,
             background: data.activeTab === tab ? `${gold}15` : "transparent",
@@ -146,7 +166,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
             color: data.activeTab === tab ? seal : "#9a8a70", cursor: "pointer",
             fontFamily: "inherit",
           }}>
-            {tab === "basic" ? "详情" : "关系"}
+            {tab === "basic" ? "详情" : tab === "indications" ? "主治" : tab === "classics" ? "古籍" : "关系"}
           </button>
         ))}
       </div>
@@ -155,15 +175,40 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
       <div style={{ padding: "12px 16px", fontSize: 13, color: ink, overflowY: "auto", flex: 1, minHeight: 80 }}>
         {data.activeTab === "basic" && (
           <>
-            <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: 11, color: seal, marginBottom: 2, fontWeight: 600 }}>定位</div>
-              <div className="md" dangerouslySetInnerHTML={{ __html: locationHtml }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 11, color: seal, marginBottom: 2, fontWeight: 600 }}>主治</div>
-              <div className="md" dangerouslySetInnerHTML={{ __html: indicationsHtml }} />
-            </div>
+            {/* 身份：归经/穴序、穴类、别名、国标条款 —— 只显示有值的行 */}
+            <FactGroup title="身份">
+              <FactRow label="编码" value={`${data.code}${data.meridianName ? " · " + data.meridianName : ""}`} />
+              {data.categories.length > 0 && <FactRow label="穴类" value={data.categories.join("、")} />}
+              {data.aliases && data.aliases.length > 0 && <FactRow label="别名" value={data.aliases.join("、")} source="甲乙经·一名X" />}
+              {data.standardClause && (
+                <FactRow label="国标" value={`GB/T 12346-2021 §${data.standardClause}${data.standardPage ? `（p.${data.standardPage}）` : ""}`} />
+              )}
+            </FactGroup>
+
+            <FactGroup title="定位">
+              {data.location && <FactRow label="部位" value={data.location.replace(/（[^）]*GB\/T[^）]*）/g, "").trim()} />}
+              {data.locationRelations && data.locationRelations.length > 0 && (
+                <FactRow label="骨度" value={data.locationRelations.slice(0, 4).join("；")} source="甲乙经/国标" />
+              )}
+            </FactGroup>
           </>
+        )}
+
+        {data.activeTab === "indications" && (
+          <>
+            <SectionTitle>现代主治</SectionTitle>
+            {data.indicationsModern
+              ? <div className="md">{data.indicationsModern}<div style={srcHint}>WHO 2008{pnum(data.indicationsModernPage)}</div></div>
+              : <div style={emptyHint}>无现代主治数据</div>}
+            <SectionTitle>古籍主治</SectionTitle>
+            {data.keyIndications && !data.keyIndications.includes("待古籍编译填充")
+              ? <div className="md" dangerouslySetInnerHTML={{ __html: indicationsHtml }} />
+              : <div style={emptyHint}>无古籍主治摘录</div>}
+          </>
+        )}
+
+        {data.activeTab === "classics" && (
+          <ClassicsPanel data={data} onClassic={onClassic} />
         )}
         {data.activeTab === "relations" && (
           <RelationPanel
@@ -177,13 +222,85 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
         )}
       </div>
 
-      {/* 底部按钮 */}
-      <div style={{ display: "flex", gap: 6, padding: "0 16px 12px", flexShrink: 0 }}>
-        <button style={gBtn} onClick={onClassic}>古籍记载</button>
-      </div>
     </div>
   );
 }
+
+const srcHint: React.CSSProperties = { marginTop: 4, fontSize: 10.5, color: "#9a8a70" };
+const emptyHint: React.CSSProperties = { fontSize: 12, color: "#9a8a70", marginBottom: 8 };
+
+function pnum(p?: number | null): string {
+  return p ? `，第 ${p} 页` : "";
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return <div style={{ fontSize: 11, color: "#8b2500", fontWeight: 600, margin: "10px 0 4px" }}>{children}</div>;
+}
+
+function FactGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div style={{ marginBottom: 10 }}>
+      <div style={{ fontSize: 11, color: "#8b2500", fontWeight: 600, marginBottom: 3 }}>{title}</div>
+      {children}
+    </div>
+  );
+}
+
+function FactRow({ label, value, source }: { label: string; value: string; source?: string }) {
+  return (
+    <div style={{ display: "flex", gap: 8, fontSize: 12.5, lineHeight: 1.6, padding: "2px 0", borderBottom: "1px dashed rgba(184,134,11,0.18)" }}>
+      <span style={{ flex: "0 0 44px", color: "#8b6a20" }}>{label}</span>
+      <span style={{ flex: 1, color: "#3a2e1e", wordBreak: "break-word" }}>{value}</span>
+      {source && <span style={{ flex: "0 0 auto", fontSize: 10, color: "#a89878" }}>{source}</span>}
+    </div>
+  );
+}
+
+/** 古籍 tab：按书分组列出该穴条文（书名 · 卷 · 篇 + 原文） */
+function ClassicsPanel({ data, onClassic }: { data: PointCalloutData; onClassic: () => void }) {
+  const rows = data.classics ?? [];
+  if (!rows.length) return <div style={emptyHint}>暂无该书条文</div>;
+  const order = ["针灸大成", "针灸甲乙经", "针灸资生经", "针灸聚英"];
+  const groups = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const list = groups.get(r.book) ?? [];
+    list.push(r);
+    groups.set(r.book, list);
+  }
+  const books = [...groups.keys()].sort((a, b) => {
+    const ia = order.indexOf(a), ib = order.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  return (
+    <div>
+      {books.map((book) => (
+        <div key={book} style={{ marginBottom: 10 }}>
+          <div style={{ fontSize: 11.5, color: "#8b2500", fontWeight: 600, marginBottom: 3 }}>
+            《{book}》<span style={{ color: "#a89878", fontWeight: 400 }}>· {groups.get(book)!.length} 条</span>
+          </div>
+          {groups.get(book)!.map((r, i) => (
+            <div key={i} style={{ marginBottom: 6, paddingLeft: 8, borderLeft: "2px solid rgba(184,134,11,0.25)" }}>
+              {(r.volume || r.chapter) && (
+                <div style={{ fontSize: 10.5, color: "#8b6a20" }}>
+                  {/* 卷六 + 卷六·十四 会拼成「卷六·卷六·十四」，这里去重 */}
+                  {r.chapter?.startsWith(r.volume ?? "") ? r.chapter : [r.volume, r.chapter].filter(Boolean).join("·")}
+                </div>
+              )}
+              <div style={{ fontSize: 12.5, lineHeight: 1.65 }}>{r.excerpt}</div>
+            </div>
+          ))}
+        </div>
+      ))}
+      <button style={gBtnSmall} onClick={onClassic}>打开《针灸大成》原文</button>
+    </div>
+  );
+}
+
+const gBtnSmall: React.CSSProperties = {
+  marginTop: 4, padding: "3px 10px", border: "1px solid #b8860b55", borderRadius: 2,
+  background: "rgba(184,134,11,0.08)", color: "#8b6a20", cursor: "pointer", fontSize: 11,
+  fontFamily: "'Noto Serif SC', 'Songti SC', serif",
+};
 
 const gBtn: React.CSSProperties = {
   padding: "3px 12px", border: "1px solid #b8860b55",
@@ -230,20 +347,26 @@ function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, o
 
   return (
     <div>
-      {/* 配伍（穴位↔穴位） */}
+      {/* 配伍（穴位↔穴位）：一个方最多 6 个配穴，方名只做标签（点它跳原理是死链） */}
       {rel!.combinations.length > 0 && (
         <div>
-          <div style={sectionTitle}>配伍</div>
-          <div style={chipRow}>
-            {rel!.combinations.map((c) => (
-              <button key={c.name} onClick={() => onRelationPrinciple?.(c.name)} style={{ ...chip, color: "#8b2500" }}>
-                {c.name}
-              </button>
-            ))}
-            {rel!.combinations.map((c) => c.points.map((p) => (
-              <button key={p} title={p} onClick={() => onRelationPoint?.(p)} style={chip}>{renderPointChip(p)}</button>
-            )))}
-          </div>
+          <div style={sectionTitle}>配伍 · {rel!.combinations.length} 方</div>
+          {rel!.combinations.slice(0, 6).map((c) => (
+            <div key={c.name} style={{ marginBottom: 6 }}>
+              <div style={{ fontSize: 11.5, color: "#8b2500", marginBottom: 2 }}>{c.name}</div>
+              <div style={chipRow}>
+                {c.points.slice(0, 8).map((p) => (
+                  <button key={p} title={p} onClick={() => onRelationPoint?.(p)} style={chip}>{renderPointChip(p)}</button>
+                ))}
+                {c.points.length > 8 && <span style={{ ...chip, cursor: "default" }}>+{c.points.length - 8}</span>}
+              </div>
+            </div>
+          ))}
+          {rel!.combinations.length > 6 && (
+            <div style={{ fontSize: 11, color: "#9a8a70", marginBottom: 8 }}>
+              仅显示前 6 方，共 {rel!.combinations.length} 方
+            </div>
+          )}
         </div>
       )}
 
