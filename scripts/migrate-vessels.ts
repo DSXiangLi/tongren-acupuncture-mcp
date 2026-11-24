@@ -37,17 +37,20 @@ export function migrateVessels(db: SqlJsDatabase): void {
     });
   }
 
-  // Eight vessel confluent points (八脉交会穴) with pairs
-  const pairMap: [string, string, string][] = [
-    ["CV", "LU7", "SI3"], ["GV", "SI3", "LU7"],
-    ["CHONG", "SP4", "PC6"], ["YINWEI", "PC6", "SP4"],
-    ["DAI", "GB41", "TE5"], ["YANGWEI", "TE5", "GB41"],
-    ["YINQIAO", "KI6", "BL62"], ["YANGQIAO", "BL62", "KI6"],
+  // 八脉交会穴：**只记录「某穴通某奇经」**（这一层在 vessel-points.ts / 教材表里是确定的）。
+  // 配对穴（如 公孙配内关）不写入：原来的 pair 表是手写的，且 LU7↔SI3 / KI6↔BL62 与经典配对
+  // （列缺配照海、后溪配申脉）相反。配对属于待抽取的古籍数据（《大成》「八脉交会八穴歌」），
+  // 没有原文入库前宁可不显示，也不写猜测值。
+  const confluentMap: [string, string][] = [
+    ["CV", "LU7"], ["GV", "SI3"],
+    ["CHONG", "SP4"], ["YINWEI", "PC6"],
+    ["DAI", "GB41"], ["YANGWEI", "TE5"],
+    ["YINQIAO", "KI6"], ["YANGQIAO", "BL62"],
   ];
-  for (const [vesselId, pointCode, pairPoint] of pairMap) {
+  for (const [vesselId, pointCode] of confluentMap) {
     runSQL(db, `INSERT OR REPLACE INTO vessel_confluent (point_code, vessel_id, pair_point_code)
-      VALUES (@point_code, @vessel_id, @pair_point_code)`, {
-      point_code: pointCode, vessel_id: vesselId, pair_point_code: pairPoint,
+      VALUES (@point_code, @vessel_id, NULL)`, {
+      point_code: pointCode, vessel_id: vesselId,
     });
     confluentCount++;
   }

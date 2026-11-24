@@ -26,8 +26,20 @@ export interface PointRelations {
   indications: string[];
 }
 
+/** 古籍病名索引（来自 DB combinations，nameSimp 已转简体供 UI 展示与搜索） */
+export interface DiseaseRef {
+  id: string;
+  name: string;
+  nameSimp: string;
+  pattern?: string;
+  sourceName?: string;
+  points: ComboPoint[];
+}
+
 export interface RelationsData {
   symptoms: Record<string, { name: string; points: string[] }>;
   principles: Record<string, { name: string; points: string[]; category?: string }>;
   pointRelations: Record<string, PointRelations>;
+  /** 143 个古籍病名（不含手写的 7 个常见症状） */
+  diseases?: DiseaseRef[];
 }

@@ -33,6 +33,12 @@ export interface PointCalloutData {
   classics?: Array<{ book: string; volume: string; chapter: string; excerpt: string }>;
   /** 古籍刺灸法（甲乙经卷三） */
   technique?: { needle: string; moxa: string; source: string; forbidden: boolean } | null;
+  /** 八脉交会：所属奇经 + 配对穴 */
+  confluent?: { vesselId: string; vesselName: string; pairCode: string; pairName: string } | null;
+  /** 十五络脉（本穴为络穴时才有） */
+  luo?: { name: string; connection: string; excerpt: string } | null;
+  /** 重复登记：该 code 与另一条记录是同一穴，UI 不再展示它 */
+  duplicateOf?: { canonical: string; reason: string } | null;
   /** 该穴的知识关系（配伍/主治/归经/原理），来自 relations.json */
   relations?: PointRelations | null;
   screenX: number;
@@ -65,6 +71,9 @@ export interface PointDetail {
   classics?: Array<{ book: string; volume: string; chapter: string; excerpt: string }>;
   technique?: { needle: string; moxa: string; source: string; forbidden: boolean } | null;
   catalog?: string;
+  confluent?: { vesselId: string; vesselName: string; pairCode: string; pairName: string } | null;
+  luo?: { name: string; connection: string; excerpt: string } | null;
+  duplicateOf?: { canonical: string; reason: string } | null;
 }
 
 export interface PointCalloutProps {
@@ -201,6 +210,23 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
               {data.locationRelations && data.locationRelations.length > 0 && (
                 <FactRow label="骨度" value={data.locationRelations.slice(0, 6).join("；")} source="甲乙经/国标" />
               )}
+              {data.confluent && (
+                <FactRow
+                  label="八脉"
+                  // 配对穴（公孙配内关等）尚无原文入库，当前只显示「通某脉」
+                  value={data.confluent.pairName
+                    ? `通${data.confluent.vesselName}，配 ${data.confluent.pairName}（${data.confluent.pairCode}）`
+                    : `通${data.confluent.vesselName}`}
+                  source="八脉交会"
+                />
+              )}
+              {data.luo && (
+                <FactRow
+                  label="络脉"
+                  value={[data.luo.name, data.luo.connection].filter(Boolean).join("，")}
+                  source="灵枢·经脉"
+                />
+              )}
               {data.technique && (data.technique.needle || data.technique.moxa) && (
                 <FactRow
                   label="刺灸"
@@ -311,7 +337,10 @@ function ClassicsPanel({ data, onClassic }: { data: PointCalloutData; onClassic:
           ))}
         </div>
       ))}
-      <button style={gBtnSmall} onClick={onClassic}>打开《针灸大成》原文</button>
+      {/* 按钮跟着当前条文里真实存在的书走：甲乙经/资生经/聚英目前没有可读全文，只在有该书时给入口 */}
+      {books.length > 0 && (
+        <button style={gBtnSmall} onClick={onClassic}>打开《{books[0]}》原文</button>
+      )}
     </div>
   );
 }

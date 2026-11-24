@@ -21505,5 +21505,3856 @@
       "combinations": [],
       "indications": []
     }
-  }
+  },
+  "diseases": [
+    {
+      "id": "diabetes-core",
+      "name": "消渴病基础配穴",
+      "nameSimp": "消渴病基础配穴",
+      "pattern": "基础",
+      "sourceName": "山西省卫生健康委员会公开诊疗方案 · 消渴病",
+      "points": [
+        {
+          "code": "BL13",
+          "role": "core"
+        },
+        {
+          "code": "BL20",
+          "role": "core"
+        },
+        {
+          "code": "BL23",
+          "role": "core"
+        },
+        {
+          "code": "EX-B3",
+          "role": "core"
+        },
+        {
+          "code": "KI3",
+          "role": "core"
+        },
+        {
+          "code": "SP6",
+          "role": "core"
+        }
+      ]
+    },
+    {
+      "id": "diabetes-upper",
+      "name": "消渴病·上消",
+      "nameSimp": "消渴病·上消",
+      "pattern": "上消",
+      "sourceName": "山西省卫生健康委员会公开诊疗方案 · 消渴病",
+      "points": [
+        {
+          "code": "HT8",
+          "role": "addition"
+        },
+        {
+          "code": "LU9",
+          "role": "addition"
+        }
+      ]
+    },
+    {
+      "id": "diabetes-middle",
+      "name": "消渴病·中消",
+      "nameSimp": "消渴病·中消",
+      "pattern": "中消",
+      "sourceName": "山西省卫生健康委员会公开诊疗方案 · 消渴病",
+      "points": [
+        {
+          "code": "SP8",
+          "role": "addition"
+        },
+        {
+          "code": "ST44",
+          "role": "addition"
+        }
+      ]
+    },
+    {
+      "id": "diabetes-lower",
+      "name": "消渴病·下消",
+      "nameSimp": "消渴病·下消",
+      "pattern": "下消",
+      "sourceName": "山西省卫生健康委员会公开诊疗方案 · 消渴病",
+      "points": [
+        {
+          "code": "KI7",
+          "role": "addition"
+        },
+        {
+          "code": "LR3",
+          "role": "addition"
+        }
+      ]
+    },
+    {
+      "id": "diabetes-classical",
+      "name": "消渴·《针灸大成》",
+      "nameSimp": "消渴·《针灸大成》",
+      "pattern": "古籍",
+      "sourceName": "《针灸大成》鼻口门 · 消渴条",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "classical"
+        },
+        {
+          "code": "GV26",
+          "role": "classical"
+        },
+        {
+          "code": "KI3",
+          "role": "classical"
+        },
+        {
+          "code": "SP6",
+          "role": "classical"
+        }
+      ]
+    },
+    {
+      "id": "dcd-001",
+      "name": "陽症，中風不語，手足癱瘓",
+      "nameSimp": "阳症，中风不语，手足瘫痪",
+      "pattern": "治症总要〔第1〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "GB21",
+          "role": "main"
+        },
+        {
+          "code": "GB30",
+          "role": "main"
+        },
+        {
+          "code": "GB31",
+          "role": "main"
+        },
+        {
+          "code": "GB34",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "LI10",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST36",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-002",
+      "name": "中暑不省人事",
+      "nameSimp": "中暑不省人事",
+      "pattern": "治症总要〔第3〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "repeat"
+        },
+        {
+          "code": "PC9",
+          "role": "repeat"
+        },
+        {
+          "code": "SI1",
+          "role": "repeat"
+        },
+        {
+          "code": "ST44",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-003",
+      "name": "中風不省人事",
+      "nameSimp": "中风不省人事",
+      "pattern": "治症总要〔第4〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "PC9",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-004",
+      "name": "中風口噤不開",
+      "nameSimp": "中风口噤不开",
+      "pattern": "治症总要〔第5〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV23",
+          "role": "repeat"
+        },
+        {
+          "code": "CV24",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-005",
+      "name": "半身不遂，中風",
+      "nameSimp": "半身不遂，中风",
+      "pattern": "治症总要〔第6〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL60",
+          "role": "main"
+        },
+        {
+          "code": "GB21",
+          "role": "repeat"
+        },
+        {
+          "code": "LI10",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST36",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-006",
+      "name": "口眼斜，中風",
+      "nameSimp": "口眼斜，中风",
+      "pattern": "治症总要〔第7〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST4",
+          "role": "main"
+        },
+        {
+          "code": "ST6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-007",
+      "name": "中風，左癱右瘓",
+      "nameSimp": "中风，左瘫右痪",
+      "pattern": "治症总要〔第8〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL60",
+          "role": "main"
+        },
+        {
+          "code": "GB38",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LI5",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "main"
+        },
+        {
+          "code": "TE3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-008",
+      "name": "正頭大痛及腦頂痛",
+      "nameSimp": "正头大痛及脑顶痛",
+      "pattern": "治症总要〔第9〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "GV23",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-009",
+      "name": "偏正頭風",
+      "nameSimp": "偏正头风",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB20",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "TE23",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-010",
+      "name": "頭風目眩",
+      "nameSimp": "头风目眩",
+      "pattern": "治症总要〔第11〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "ST40",
+          "role": "main"
+        },
+        {
+          "code": "ST41",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-011",
+      "name": "頭風頂痛",
+      "nameSimp": "头风顶痛",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GV19",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-012",
+      "name": "醉頭風",
+      "nameSimp": "醉头风",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL2",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-013",
+      "name": "目生翳膜",
+      "nameSimp": "目生翳膜",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL1",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN5",
+          "role": "repeat"
+        },
+        {
+          "code": "EX-UE5",
+          "role": "repeat"
+        },
+        {
+          "code": "EX-UE6",
+          "role": "repeat"
+        },
+        {
+          "code": "GB37",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST2",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-014",
+      "name": "迎風冷淚",
+      "nameSimp": "迎风冷泪",
+      "pattern": "治症总要〔第15〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL2",
+          "role": "main"
+        },
+        {
+          "code": "EX-UE5",
+          "role": "main"
+        },
+        {
+          "code": "EX-UE6",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-015",
+      "name": "目生內障",
+      "nameSimp": "目生内障",
+      "pattern": "治症总要〔第16〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL1",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-016",
+      "name": "目患外瘴",
+      "nameSimp": "目患外瘴",
+      "pattern": "治症总要〔第17〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL1",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN5",
+          "role": "main"
+        },
+        {
+          "code": "EX-UE6",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-017",
+      "name": "風沿眼紅澀爛",
+      "nameSimp": "风沿眼红涩烂",
+      "pattern": "治症总要〔第18〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL1",
+          "role": "main"
+        },
+        {
+          "code": "GB37",
+          "role": "repeat"
+        },
+        {
+          "code": "LI2",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST2",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-018",
+      "name": "眼赤暴痛",
+      "nameSimp": "眼赤暴痛",
+      "pattern": "治症总要〔第19〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL1",
+          "role": "main"
+        },
+        {
+          "code": "BL2",
+          "role": "repeat"
+        },
+        {
+          "code": "EX-HN5",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "TE23",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-019",
+      "name": "眼紅腫痛",
+      "nameSimp": "眼红肿痛",
+      "pattern": "治症总要〔第20〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL1",
+          "role": "main"
+        },
+        {
+          "code": "BL23",
+          "role": "repeat"
+        },
+        {
+          "code": "KI3",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "repeat"
+        },
+        {
+          "code": "PC8",
+          "role": "repeat"
+        },
+        {
+          "code": "ST2",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-020",
+      "name": "肉侵睛",
+      "nameSimp": "肉侵睛",
+      "pattern": "治症总要〔第21〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL1",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN5",
+          "role": "main"
+        },
+        {
+          "code": "GB20",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-021",
+      "name": "怕日羞明",
+      "nameSimp": "怕日羞明",
+      "pattern": "治症总要〔第22〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL2",
+          "role": "main"
+        },
+        {
+          "code": "EX-UE6",
+          "role": "main"
+        },
+        {
+          "code": "LI2",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-022",
+      "name": "鼻窒不聞香臭",
+      "nameSimp": "鼻窒不闻香臭",
+      "pattern": "治症总要〔第23〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL5",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN15",
+          "role": "repeat"
+        },
+        {
+          "code": "GV16",
+          "role": "repeat"
+        },
+        {
+          "code": "GV23",
+          "role": "main"
+        },
+        {
+          "code": "GV26",
+          "role": "repeat"
+        },
+        {
+          "code": "LI20",
+          "role": "main"
+        },
+        {
+          "code": "LU9",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-023",
+      "name": "鼻流清涕",
+      "nameSimp": "鼻流清涕",
+      "pattern": "治症总要〔第24〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GV16",
+          "role": "main"
+        },
+        {
+          "code": "GV23",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-024",
+      "name": "腦寒瀉臭",
+      "nameSimp": "脑寒泻臭",
+      "pattern": "治症总要〔第25〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL4",
+          "role": "main"
+        },
+        {
+          "code": "GV23",
+          "role": "main"
+        },
+        {
+          "code": "GV26",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-025",
+      "name": "鼻淵鼻痔",
+      "nameSimp": "鼻渊鼻痔",
+      "pattern": "治症总要〔第26〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GV16",
+          "role": "main"
+        },
+        {
+          "code": "GV23",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-026",
+      "name": "鼻衄不止",
+      "nameSimp": "鼻衄不止",
+      "pattern": "治症总要〔第27〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL64",
+          "role": "repeat"
+        },
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN3",
+          "role": "repeat"
+        },
+        {
+          "code": "GV16",
+          "role": "main"
+        },
+        {
+          "code": "GV23",
+          "role": "main"
+        },
+        {
+          "code": "LI20",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-027",
+      "name": "口內生瘡",
+      "nameSimp": "口内生疮",
+      "pattern": "治症总要〔第28〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV24",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN11",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN12",
+          "role": "repeat"
+        },
+        {
+          "code": "GV1",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-028",
+      "name": "口眼斜",
+      "nameSimp": "口眼斜",
+      "pattern": "治症总要〔第29〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV24",
+          "role": "repeat"
+        },
+        {
+          "code": "GV20",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST4",
+          "role": "main"
+        },
+        {
+          "code": "ST6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-029",
+      "name": "兩頰紅腫生瘡（一名枯曹風、豬腮風）",
+      "nameSimp": "两颊红肿生疮（一名枯曹风、猪腮风）",
+      "pattern": "治症总要〔第30〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LU7",
+          "role": "main"
+        },
+        {
+          "code": "ST4",
+          "role": "main"
+        },
+        {
+          "code": "ST6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-030",
+      "name": "舌腫難語",
+      "nameSimp": "舌肿难语",
+      "pattern": "治症总要〔第31〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV22",
+          "role": "repeat"
+        },
+        {
+          "code": "CV23",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN12",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-031",
+      "name": "牙齒腫痛",
+      "nameSimp": "牙齿肿痛",
+      "pattern": "治症总要〔第32〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-032",
+      "name": "下片牙疼",
+      "nameSimp": "下片牙疼",
+      "pattern": "治症总要〔第34〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "repeat"
+        },
+        {
+          "code": "CV24",
+          "role": "main"
+        },
+        {
+          "code": "LI3",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-033",
+      "name": "耳內虛鳴",
+      "nameSimp": "耳内虚鸣",
+      "pattern": "治症总要〔第35〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "main"
+        },
+        {
+          "code": "GB2",
+          "role": "repeat"
+        },
+        {
+          "code": "KI3",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-034",
+      "name": "耳紅腫痛",
+      "nameSimp": "耳红肿痛",
+      "pattern": "治症总要〔第36〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB2",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST6",
+          "role": "main"
+        },
+        {
+          "code": "TE17",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-035",
+      "name": "耳生瘡，出膿水",
+      "nameSimp": "耳生疮，出脓水",
+      "pattern": "治症总要〔第37〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB2",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "TE17",
+          "role": "main"
+        },
+        {
+          "code": "TE21",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-036",
+      "name": "耳聾氣閉",
+      "nameSimp": "耳聋气闭",
+      "pattern": "治症总要〔第38〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB2",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "repeat"
+        },
+        {
+          "code": "SI19",
+          "role": "main"
+        },
+        {
+          "code": "TE17",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-037",
+      "name": "手臂麻木不仁",
+      "nameSimp": "手臂麻木不仁",
+      "pattern": "治症总要〔第39〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB21",
+          "role": "repeat"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LU7",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-038",
+      "name": "手臂冷風酸痛",
+      "nameSimp": "手臂冷风酸痛",
+      "pattern": "治症总要〔第40〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB21",
+          "role": "main"
+        },
+        {
+          "code": "LI10",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI13",
+          "role": "repeat"
+        },
+        {
+          "code": "LI8",
+          "role": "main"
+        },
+        {
+          "code": "LI9",
+          "role": "repeat"
+        },
+        {
+          "code": "LU8",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-039",
+      "name": "手臂紅腫疼痛",
+      "nameSimp": "手臂红肿疼痛",
+      "pattern": "治症总要〔第41〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "HT5",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "repeat"
+        },
+        {
+          "code": "LU5",
+          "role": "repeat"
+        },
+        {
+          "code": "TE3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-040",
+      "name": "手臂紅腫及疽",
+      "nameSimp": "手臂红肿及疽",
+      "pattern": "治症总要〔第42〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "TE2",
+          "role": "main"
+        },
+        {
+          "code": "TE3",
+          "role": "main"
+        },
+        {
+          "code": "TE4",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-041",
+      "name": "手臂拘攣，兩手筋緊不開",
+      "nameSimp": "手臂拘挛，两手筋紧不开",
+      "pattern": "治症总要〔第43〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LU5",
+          "role": "main"
+        },
+        {
+          "code": "TE3",
+          "role": "main"
+        },
+        {
+          "code": "TE4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-042",
+      "name": "肩背紅腫疼痛",
+      "nameSimp": "肩背红肿疼痛",
+      "pattern": "治症总要〔第44〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL11",
+          "role": "main"
+        },
+        {
+          "code": "BL12",
+          "role": "main"
+        },
+        {
+          "code": "BL13",
+          "role": "repeat"
+        },
+        {
+          "code": "BL43",
+          "role": "repeat"
+        },
+        {
+          "code": "TE3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-043",
+      "name": "心胸疼痛",
+      "nameSimp": "心胸疼痛",
+      "pattern": "治症总要〔第45〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "PC3",
+          "role": "main"
+        },
+        {
+          "code": "PC6",
+          "role": "main"
+        },
+        {
+          "code": "PC7",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-044",
+      "name": "脅肋疼痛",
+      "nameSimp": "胁肋疼痛",
+      "pattern": "治症总要〔第46〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB34",
+          "role": "repeat"
+        },
+        {
+          "code": "LR13",
+          "role": "main"
+        },
+        {
+          "code": "LR14",
+          "role": "repeat"
+        },
+        {
+          "code": "LR2",
+          "role": "repeat"
+        },
+        {
+          "code": "LR4",
+          "role": "repeat"
+        },
+        {
+          "code": "TE5",
+          "role": "main"
+        },
+        {
+          "code": "TE6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-045",
+      "name": "腹內疼痛",
+      "nameSimp": "腹内疼痛",
+      "pattern": "治症总要〔第47〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV4",
+          "role": "repeat"
+        },
+        {
+          "code": "CV9",
+          "role": "repeat"
+        },
+        {
+          "code": "PC6",
+          "role": "main"
+        },
+        {
+          "code": "ST25",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-046",
+      "name": "小腹脹滿",
+      "nameSimp": "小腹胀满",
+      "pattern": "治症总要〔第48〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV12",
+          "role": "repeat"
+        },
+        {
+          "code": "CV6",
+          "role": "repeat"
+        },
+        {
+          "code": "KI6",
+          "role": "repeat"
+        },
+        {
+          "code": "LR1",
+          "role": "repeat"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        },
+        {
+          "code": "ST44",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-047",
+      "name": "兩足麻木",
+      "nameSimp": "两足麻木",
+      "pattern": "治症总要〔第49〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB35",
+          "role": "main"
+        },
+        {
+          "code": "GB38",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-048",
+      "name": "兩膝紅腫疼痛",
+      "nameSimp": "两膝红肿疼痛",
+      "pattern": "治症总要〔第50〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "CV12",
+          "role": "repeat"
+        },
+        {
+          "code": "GB34",
+          "role": "repeat"
+        },
+        {
+          "code": "LR7",
+          "role": "main"
+        },
+        {
+          "code": "ST40",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-049",
+      "name": "足不能行",
+      "nameSimp": "足不能行",
+      "pattern": "治症总要〔第51〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL60",
+          "role": "main"
+        },
+        {
+          "code": "GB38",
+          "role": "repeat"
+        },
+        {
+          "code": "GB40",
+          "role": "main"
+        },
+        {
+          "code": "KI7",
+          "role": "repeat"
+        },
+        {
+          "code": "LR2",
+          "role": "main"
+        },
+        {
+          "code": "LR3",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-050",
+      "name": "腳弱無力",
+      "nameSimp": "脚弱无力",
+      "pattern": "治症总要〔第52〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL62",
+          "role": "main"
+        },
+        {
+          "code": "SP4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-051",
+      "name": "紅腫香港腳生瘡",
+      "nameSimp": "红肿香港脚生疮",
+      "pattern": "治症总要〔第53〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "BL60",
+          "role": "main"
+        },
+        {
+          "code": "BL64",
+          "role": "main"
+        },
+        {
+          "code": "KI6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-052",
+      "name": "腳背紅腫痛",
+      "nameSimp": "脚背红肿痛",
+      "pattern": "治症总要〔第54〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LR2",
+          "role": "main"
+        },
+        {
+          "code": "LR3",
+          "role": "main"
+        },
+        {
+          "code": "ST44",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-053",
+      "name": "穿跟草鞋風",
+      "nameSimp": "穿跟草鞋风",
+      "pattern": "治症总要〔第55〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL60",
+          "role": "main"
+        },
+        {
+          "code": "GB40",
+          "role": "main"
+        },
+        {
+          "code": "KI6",
+          "role": "main"
+        },
+        {
+          "code": "LR3",
+          "role": "repeat"
+        },
+        {
+          "code": "SP5",
+          "role": "main"
+        },
+        {
+          "code": "ST41",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-054",
+      "name": "風痛不能轉側，舉步艱難",
+      "nameSimp": "风痛不能转侧，举步艰难",
+      "pattern": "治症总要〔第56〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL60",
+          "role": "main"
+        },
+        {
+          "code": "GB27",
+          "role": "repeat"
+        },
+        {
+          "code": "GB30",
+          "role": "main"
+        },
+        {
+          "code": "GB31",
+          "role": "main"
+        },
+        {
+          "code": "GB34",
+          "role": "main"
+        },
+        {
+          "code": "GB38",
+          "role": "repeat"
+        },
+        {
+          "code": "TE6",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-055",
+      "name": "腎虛腰痛",
+      "nameSimp": "肾虚腰痛",
+      "pattern": "治症总要〔第58〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "main"
+        },
+        {
+          "code": "BL30",
+          "role": "main"
+        },
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "KI3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-056",
+      "name": "挫閃腰脅痛",
+      "nameSimp": "挫闪腰胁痛",
+      "pattern": "治症总要〔第60〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "BL60",
+          "role": "repeat"
+        },
+        {
+          "code": "BL65",
+          "role": "repeat"
+        },
+        {
+          "code": "LU5",
+          "role": "main"
+        },
+        {
+          "code": "TE6",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-057",
+      "name": "渾身浮腫生瘡",
+      "nameSimp": "浑身浮肿生疮",
+      "pattern": "治症总要〔第61〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        },
+        {
+          "code": "ST44",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-058",
+      "name": "四肢浮腫",
+      "nameSimp": "四肢浮肿",
+      "pattern": "治症总要〔第62〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LR6",
+          "role": "main"
+        },
+        {
+          "code": "TE2",
+          "role": "main"
+        },
+        {
+          "code": "TE3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-059",
+      "name": "單蠱脹",
+      "nameSimp": "单蛊胀",
+      "pattern": "治症总要〔第63〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "CV9",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "main"
+        },
+        {
+          "code": "ST44",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-060",
+      "name": "雙蠱脹",
+      "nameSimp": "双蛊胀",
+      "pattern": "治症总要〔第64〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV9",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "TE6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-061",
+      "name": "小便不通",
+      "nameSimp": "小便不通",
+      "pattern": "治症总要〔第65〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "KI10",
+          "role": "repeat"
+        },
+        {
+          "code": "PC7",
+          "role": "repeat"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        },
+        {
+          "code": "SP9",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-062",
+      "name": "小便滑數",
+      "nameSimp": "小便滑数",
+      "pattern": "治症总要〔第66〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "main"
+        },
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "SP9",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-063",
+      "name": "大便秘結，不通",
+      "nameSimp": "大便秘结，不通",
+      "pattern": "治症总要〔第67〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "KI6",
+          "role": "main"
+        },
+        {
+          "code": "LR13",
+          "role": "main"
+        },
+        {
+          "code": "SP3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-064",
+      "name": "大便泄瀉不止",
+      "nameSimp": "大便泄泻不止",
+      "pattern": "治症总要〔第68〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "ST25",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-065",
+      "name": "赤白痢疾，如赤",
+      "nameSimp": "赤白痢疾，如赤",
+      "pattern": "治症总要〔第69〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL62",
+          "role": "main"
+        },
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "KI6",
+          "role": "main"
+        },
+        {
+          "code": "PC6",
+          "role": "main"
+        },
+        {
+          "code": "SP1",
+          "role": "main"
+        },
+        {
+          "code": "ST25",
+          "role": "main"
+        },
+        {
+          "code": "ST44",
+          "role": "main"
+        },
+        {
+          "code": "TE5",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-066",
+      "name": "臟毒下血",
+      "nameSimp": "脏毒下血",
+      "pattern": "治症总要〔第70〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL20",
+          "role": "main"
+        },
+        {
+          "code": "BL57",
+          "role": "main"
+        },
+        {
+          "code": "GV1",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-067",
+      "name": "脫肛久痔",
+      "nameSimp": "脱肛久痔",
+      "pattern": "治症总要〔第71〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-UE2",
+          "role": "main"
+        },
+        {
+          "code": "GV1",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-068",
+      "name": "脾寒發瘧",
+      "nameSimp": "脾寒发疟",
+      "pattern": "治症总要〔第72〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL43",
+          "role": "main"
+        },
+        {
+          "code": "GV12",
+          "role": "main"
+        },
+        {
+          "code": "GV14",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "PC5",
+          "role": "main"
+        },
+        {
+          "code": "SI3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-069",
+      "name": "瘧，先寒後熱",
+      "nameSimp": "疟，先寒后热",
+      "pattern": "治症总要〔第73〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL43",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-070",
+      "name": "瘧，先熱後寒",
+      "nameSimp": "疟，先热后寒",
+      "pattern": "治症总要〔第74〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL43",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-071",
+      "name": "熱多寒少",
+      "nameSimp": "热多寒少",
+      "pattern": "治症总要〔第75〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "PC5",
+          "role": "main"
+        },
+        {
+          "code": "SI3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-072",
+      "name": "寒多熱少",
+      "nameSimp": "寒多热少",
+      "pattern": "治症总要〔第76〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "SI3",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-073",
+      "name": "翻胃吐食",
+      "nameSimp": "翻胃吐食",
+      "pattern": "治症总要〔第77〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL20",
+          "role": "main"
+        },
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "EX-UE4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-074",
+      "name": "飲水不能進，為之五噎",
+      "nameSimp": "饮水不能进，为之五噎",
+      "pattern": "治症总要〔第78〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL20",
+          "role": "repeat"
+        },
+        {
+          "code": "BL21",
+          "role": "repeat"
+        },
+        {
+          "code": "CV10",
+          "role": "repeat"
+        },
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV13",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "repeat"
+        },
+        {
+          "code": "EX-UE4",
+          "role": "main"
+        },
+        {
+          "code": "PC7",
+          "role": "main"
+        },
+        {
+          "code": "PC8",
+          "role": "main"
+        },
+        {
+          "code": "SP3",
+          "role": "repeat"
+        },
+        {
+          "code": "TE6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-075",
+      "name": "哮吼嗽喘",
+      "nameSimp": "哮吼嗽喘",
+      "pattern": "治症总要〔第79〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL13",
+          "role": "main"
+        },
+        {
+          "code": "BL43",
+          "role": "repeat"
+        },
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "CV22",
+          "role": "main"
+        },
+        {
+          "code": "CV4",
+          "role": "repeat"
+        },
+        {
+          "code": "CV6",
+          "role": "repeat"
+        },
+        {
+          "code": "KI27",
+          "role": "main"
+        },
+        {
+          "code": "ST18",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-076",
+      "name": "咳嗽紅痰",
+      "nameSimp": "咳嗽红痰",
+      "pattern": "治症总要〔第80〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL13",
+          "role": "main"
+        },
+        {
+          "code": "BL23",
+          "role": "repeat"
+        },
+        {
+          "code": "BL43",
+          "role": "repeat"
+        },
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "ST18",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-077",
+      "name": "吐血等症",
+      "nameSimp": "吐血等症",
+      "pattern": "治症总要〔第81〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "ST18",
+          "role": "main"
+        },
+        {
+          "code": "TE6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-078",
+      "name": "肺壅咳嗽",
+      "nameSimp": "肺壅咳嗽",
+      "pattern": "治症总要〔第82〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL12",
+          "role": "repeat"
+        },
+        {
+          "code": "BL13",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "PC7",
+          "role": "main"
+        },
+        {
+          "code": "TE6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-079",
+      "name": "久嗽不愈",
+      "nameSimp": "久嗽不愈",
+      "pattern": "治症总要〔第83〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL12",
+          "role": "main"
+        },
+        {
+          "code": "BL13",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "ST12",
+          "role": "main"
+        },
+        {
+          "code": "ST18",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-080",
+      "name": "傳尸癆瘵",
+      "nameSimp": "传尸痨瘵",
+      "pattern": "治症总要〔第84〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL13",
+          "role": "main"
+        },
+        {
+          "code": "BL43",
+          "role": "repeat"
+        },
+        {
+          "code": "CV12",
+          "role": "repeat"
+        },
+        {
+          "code": "CV15",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "repeat"
+        },
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "repeat"
+        },
+        {
+          "code": "KI1",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-081",
+      "name": "消渴",
+      "nameSimp": "消渴",
+      "pattern": "治症总要〔第85〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "repeat"
+        },
+        {
+          "code": "CV23",
+          "role": "repeat"
+        },
+        {
+          "code": "CV24",
+          "role": "main"
+        },
+        {
+          "code": "CV6",
+          "role": "repeat"
+        },
+        {
+          "code": "EX-HN11",
+          "role": "repeat"
+        },
+        {
+          "code": "EX-HN12",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-082",
+      "name": "遺精白濁",
+      "nameSimp": "遗精白浊",
+      "pattern": "治症总要〔第86〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL15",
+          "role": "main"
+        },
+        {
+          "code": "BL23",
+          "role": "main"
+        },
+        {
+          "code": "BL30",
+          "role": "repeat"
+        },
+        {
+          "code": "CV4",
+          "role": "main"
+        },
+        {
+          "code": "GV4",
+          "role": "repeat"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-083",
+      "name": "陰莖虛痛",
+      "nameSimp": "阴茎虚痛",
+      "pattern": "治症总要〔第87〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "KI3",
+          "role": "main"
+        },
+        {
+          "code": "KI7",
+          "role": "main"
+        },
+        {
+          "code": "PC6",
+          "role": "repeat"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        },
+        {
+          "code": "SP9",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-084",
+      "name": "木腎不痛，腫如升",
+      "nameSimp": "木肾不痛，肿如升",
+      "pattern": "治症总要〔第89〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LR1",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        },
+        {
+          "code": "ST29",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-085",
+      "name": "賁豚乳弦",
+      "nameSimp": "贲豚乳弦",
+      "pattern": "治症总要〔第90〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV4",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        },
+        {
+          "code": "ST22",
+          "role": "main"
+        },
+        {
+          "code": "ST28",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-086",
+      "name": "婦女赤白帶下",
+      "nameSimp": "妇女赤白带下",
+      "pattern": "治症总要〔第91〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "main"
+        },
+        {
+          "code": "BL30",
+          "role": "main"
+        },
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "CV6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-087",
+      "name": "婦女無子",
+      "nameSimp": "妇女无子",
+      "pattern": "治症总要〔第92〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "EX-CA1",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-088",
+      "name": "婦女多子",
+      "nameSimp": "妇女多子",
+      "pattern": "治症总要〔第93〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV5",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-089",
+      "name": "經事不調",
+      "nameSimp": "经事不调",
+      "pattern": "治症总要〔第94〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "main"
+        },
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-090",
+      "name": "婦女難產",
+      "nameSimp": "妇女难产",
+      "pattern": "治症总要〔第95〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-LE11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-091",
+      "name": "血崩漏下",
+      "nameSimp": "血崩漏下",
+      "pattern": "治症总要〔第96〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "EX-CA1",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-092",
+      "name": "產後血塊痛",
+      "nameSimp": "产后血块痛",
+      "pattern": "治症总要〔第97〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-093",
+      "name": "胎衣不下",
+      "nameSimp": "胎衣不下",
+      "pattern": "治症总要〔第98〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-094",
+      "name": "心煩熱，頭目昏沉",
+      "nameSimp": "心烦热，头目昏沉",
+      "pattern": "治症总要〔第99〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL15",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "EX-UE3",
+          "role": "main"
+        },
+        {
+          "code": "KI1",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "repeat"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LU11",
+          "role": "repeat"
+        },
+        {
+          "code": "PC8",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-095",
+      "name": "陰門忽然紅腫疼",
+      "nameSimp": "阴门忽然红肿疼",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV1",
+          "role": "main"
+        },
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-096",
+      "name": "婦女血崩不止",
+      "nameSimp": "妇女血崩不止",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "main"
+        },
+        {
+          "code": "BL43",
+          "role": "repeat"
+        },
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "CV5",
+          "role": "main"
+        },
+        {
+          "code": "EX-CA1",
+          "role": "main"
+        },
+        {
+          "code": "GB20",
+          "role": "repeat"
+        },
+        {
+          "code": "LI11",
+          "role": "repeat"
+        },
+        {
+          "code": "SP6",
+          "role": "repeat"
+        }
+      ]
+    },
+    {
+      "id": "dcd-097",
+      "name": "婦人元乳",
+      "nameSimp": "妇人元乳",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "SI1",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-098",
+      "name": "乳癰",
+      "nameSimp": "乳痈",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "KI27",
+          "role": "main"
+        },
+        {
+          "code": "PC7",
+          "role": "main"
+        },
+        {
+          "code": "SI1",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-099",
+      "name": "月水斷絕",
+      "nameSimp": "月水断绝",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL23",
+          "role": "main"
+        },
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-100",
+      "name": "渾身生瘡",
+      "nameSimp": "浑身生疮",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-101",
+      "name": "發背癰疽",
+      "nameSimp": "发背痈疽",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "GB21",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-102",
+      "name": "疔瘡（以針挑，有血可治；無血不可治）",
+      "nameSimp": "疔疮（以针挑，有血可治；无血不可治）",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-103",
+      "name": "夾黃（脅退毒也）",
+      "nameSimp": "夹黄（胁退毒也）",
+      "pattern": "治症总要〔第0〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "GB21",
+          "role": "main"
+        },
+        {
+          "code": "GB34",
+          "role": "main"
+        },
+        {
+          "code": "TE6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-104",
+      "name": "傷寒頭痛",
+      "nameSimp": "伤寒头痛",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL2",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN5",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-105",
+      "name": "傷寒脅痛",
+      "nameSimp": "伤寒胁痛",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "GB34",
+          "role": "main"
+        },
+        {
+          "code": "LR13",
+          "role": "main"
+        },
+        {
+          "code": "TE6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-106",
+      "name": "傷寒胸脅痛",
+      "nameSimp": "伤寒胸胁痛",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "LR14",
+          "role": "main"
+        },
+        {
+          "code": "PC7",
+          "role": "main"
+        },
+        {
+          "code": "PC8",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-107",
+      "name": "傷寒大熱不退",
+      "nameSimp": "伤寒大热不退",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GV14",
+          "role": "main"
+        },
+        {
+          "code": "KI1",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-108",
+      "name": "傷寒熱退後余熱",
+      "nameSimp": "伤寒热退后余热",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL12",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-109",
+      "name": "發狂，不識尊卑",
+      "nameSimp": "发狂，不识尊卑",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "KI1",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-110",
+      "name": "傷寒發，不省人事",
+      "nameSimp": "伤寒发，不省人事",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "KI7",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-111",
+      "name": "傷寒無汗",
+      "nameSimp": "伤寒无汗",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "KI7",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST44",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-112",
+      "name": "傷寒汗多",
+      "nameSimp": "伤寒汗多",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "KI7",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST44",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-113",
+      "name": "大便不通",
+      "nameSimp": "大便不通",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "KI6",
+          "role": "main"
+        },
+        {
+          "code": "LR13",
+          "role": "main"
+        },
+        {
+          "code": "SP3",
+          "role": "main"
+        },
+        {
+          "code": "TE6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-114",
+      "name": "小便不通",
+      "nameSimp": "小便不通",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "KI10",
+          "role": "main"
+        },
+        {
+          "code": "SP9",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-115",
+      "name": "六脈俱無",
+      "nameSimp": "六脉俱无",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV3",
+          "role": "main"
+        },
+        {
+          "code": "KI7",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-116",
+      "name": "傷寒發狂",
+      "nameSimp": "伤寒发狂",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LR14",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-117",
+      "name": "傷寒發黃",
+      "nameSimp": "伤寒发黄",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL62",
+          "role": "main"
+        },
+        {
+          "code": "KI1",
+          "role": "main"
+        },
+        {
+          "code": "SI4",
+          "role": "main"
+        },
+        {
+          "code": "TE5",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-118",
+      "name": "咽喉腫痛",
+      "nameSimp": "咽喉肿痛",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV22",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LU11",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-119",
+      "name": "雙乳蛾症",
+      "nameSimp": "双乳蛾症",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-HN12",
+          "role": "main"
+        },
+        {
+          "code": "LU11",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-120",
+      "name": "單乳蛾症",
+      "nameSimp": "单乳蛾症",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "EX-HN11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LU11",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-121",
+      "name": "小兒赤游風",
+      "nameSimp": "小儿赤游风",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-122",
+      "name": "渾身發紅丹",
+      "nameSimp": "浑身发红丹",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-123",
+      "name": "黃膽發虛浮",
+      "nameSimp": "黄胆发虚浮",
+      "pattern": "治症总要〔第12〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL43",
+          "role": "main"
+        },
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV5",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "KI1",
+          "role": "main"
+        },
+        {
+          "code": "SI4",
+          "role": "main"
+        },
+        {
+          "code": "SP9",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-124",
+      "name": "五癇等症",
+      "nameSimp": "五痫等症",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL15",
+          "role": "main"
+        },
+        {
+          "code": "CV15",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "GV23",
+          "role": "main"
+        },
+        {
+          "code": "KI1",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-125",
+      "name": "馬癇",
+      "nameSimp": "马痫",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL15",
+          "role": "main"
+        },
+        {
+          "code": "CV15",
+          "role": "main"
+        },
+        {
+          "code": "KI6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-126",
+      "name": "風癇",
+      "nameSimp": "风痫",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GV24",
+          "role": "main"
+        },
+        {
+          "code": "KI1",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-127",
+      "name": "食癇",
+      "nameSimp": "食痫",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV15",
+          "role": "main"
+        },
+        {
+          "code": "LU11",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-128",
+      "name": "豬癇",
+      "nameSimp": "猪痫",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL15",
+          "role": "main"
+        },
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV14",
+          "role": "main"
+        },
+        {
+          "code": "CV15",
+          "role": "main"
+        },
+        {
+          "code": "KI1",
+          "role": "main"
+        },
+        {
+          "code": "LU11",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-129",
+      "name": "失志痴呆",
+      "nameSimp": "失志痴呆",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV15",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "HT7",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-130",
+      "name": "口臭難近",
+      "nameSimp": "口臭难近",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV24",
+          "role": "main"
+        },
+        {
+          "code": "GV28",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-131",
+      "name": "小兒脫肛",
+      "nameSimp": "小儿脱肛",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL25",
+          "role": "main"
+        },
+        {
+          "code": "GV1",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-132",
+      "name": "霍亂轉筋",
+      "nameSimp": "霍乱转筋",
+      "pattern": "治症总要〔第13〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL57",
+          "role": "main"
+        },
+        {
+          "code": "LR4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-133",
+      "name": "霍亂吐瀉",
+      "nameSimp": "霍乱吐泻",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "ST25",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-134",
+      "name": "咳逆發噫",
+      "nameSimp": "咳逆发噫",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL13",
+          "role": "repeat"
+        },
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "repeat"
+        },
+        {
+          "code": "PC7",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-135",
+      "name": "健忘失記",
+      "nameSimp": "健忘失记",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL15",
+          "role": "main"
+        },
+        {
+          "code": "CV12",
+          "role": "repeat"
+        },
+        {
+          "code": "HT3",
+          "role": "main"
+        },
+        {
+          "code": "HT7",
+          "role": "main"
+        },
+        {
+          "code": "LU7",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-136",
+      "name": "小便淋瀝",
+      "nameSimp": "小便淋沥",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV4",
+          "role": "main"
+        },
+        {
+          "code": "CV6",
+          "role": "main"
+        },
+        {
+          "code": "KI10",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        },
+        {
+          "code": "SP9",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-137",
+      "name": "重舌，腰痛",
+      "nameSimp": "重舌，腰痛",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV24",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN11",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN12",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-138",
+      "name": "便毒癰疽",
+      "nameSimp": "便毒痈疽",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL60",
+          "role": "main"
+        },
+        {
+          "code": "CV24",
+          "role": "main"
+        },
+        {
+          "code": "SP6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-139",
+      "name": "瘰結核",
+      "nameSimp": "瘰结核",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "GB21",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "SP9",
+          "role": "main"
+        },
+        {
+          "code": "TE10",
+          "role": "main"
+        },
+        {
+          "code": "TE8",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-140",
+      "name": "發痧等症",
+      "nameSimp": "发痧等症",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN15",
+          "role": "main"
+        },
+        {
+          "code": "PC7",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-141",
+      "name": "牙關脫臼",
+      "nameSimp": "牙关脱臼",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV24",
+          "role": "main"
+        },
+        {
+          "code": "GV20",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "ST6",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-142",
+      "name": "舌強難言",
+      "nameSimp": "舌强难言",
+      "pattern": "治症总要〔第14〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV23",
+          "role": "main"
+        },
+        {
+          "code": "EX-HN12",
+          "role": "main"
+        },
+        {
+          "code": "GV16",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-143",
+      "name": "口吐清涎",
+      "nameSimp": "口吐清涎",
+      "pattern": "治症总要〔第10〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "CV12",
+          "role": "main"
+        },
+        {
+          "code": "CV17",
+          "role": "main"
+        },
+        {
+          "code": "PC7",
+          "role": "main"
+        },
+        {
+          "code": "PC8",
+          "role": "main"
+        }
+      ]
+    },
+    {
+      "id": "dcd-144",
+      "name": "四肢麻木",
+      "nameSimp": "四肢麻木",
+      "pattern": "治症总要〔第15〕",
+      "sourceName": "针灸大成·卷九·治症總要",
+      "points": [
+        {
+          "code": "BL40",
+          "role": "main"
+        },
+        {
+          "code": "BL60",
+          "role": "main"
+        },
+        {
+          "code": "GB31",
+          "role": "main"
+        },
+        {
+          "code": "GB34",
+          "role": "main"
+        },
+        {
+          "code": "HT5",
+          "role": "main"
+        },
+        {
+          "code": "LI11",
+          "role": "main"
+        },
+        {
+          "code": "LI4",
+          "role": "main"
+        },
+        {
+          "code": "LR2",
+          "role": "main"
+        },
+        {
+          "code": "SI4",
+          "role": "main"
+        }
+      ]
+    }
+  ]
 }

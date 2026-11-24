@@ -13,7 +13,7 @@
  * 不含：别名、特定穴、神经、刺灸法（无数据 → 不做界面）。
  */
 import { useMemo, useState } from "react";
-import type { RelationsData } from "./relations.ts";
+import type { RelationsData, DiseaseRef } from "./relations.ts";
 import type { MeridianData } from "./teaching-overlay.tsx";
 
 
@@ -44,6 +44,9 @@ export interface BrowsePanelProps {
   pointNames?: Map<string, string>;
   onSelectSymptom: (symptom: string) => void;
   scopeSymptom: string | null;
+  /** 古籍病名（combinations）：点开高亮该方穴位 */
+  onSelectDisease: (id: string) => void;
+  scopeDisease: string | null;
 
   regions: { regions: RegionRow[]; byPoint: Record<string, string> } | null;
   scopeRegion: string | null;
@@ -76,6 +79,7 @@ function normPinyin(s: string | undefined): string {
 export function BrowsePanel(props: BrowsePanelProps) {
   const {
     visible, lens, onLens, onClose, relations, pointNames, onSelectSymptom, scopeSymptom,
+    onSelectDisease, scopeDisease,
     regions, scopeRegion, onSelectRegion, meridians, highlightedMeridian, onSelectMeridian,
     soloMeridian, onToggleSolo, points, onSelectPoint, locked,
   } = props;
@@ -142,6 +146,14 @@ export function BrowsePanel(props: BrowsePanelProps) {
     color: active ? "#9fe8f5" : "#c9d2e0", opacity: locked ? 0.55 : 1,
   });
 
+  const groupLabel: React.CSSProperties = {
+    color: "#8a93a8", fontSize: 11.5, fontWeight: 600, margin: "2px 0 6px",
+  };
+  const emptyText: React.CSSProperties = { color: "#8a93a8", fontSize: 12, marginBottom: 8 };
+  const ROLE_LABEL: Record<string, string> = {
+    main: "主穴", core: "主穴", repeat: "复刺", addition: "配穴", classical: "古籍",
+  };
+
   const chip = (active: boolean): React.CSSProperties => ({
     padding: "5px 10px", borderRadius: 14, cursor: locked ? "not-allowed" : "pointer", fontSize: 12.5,
     fontFamily: "system-ui",
@@ -152,6 +164,8 @@ export function BrowsePanel(props: BrowsePanelProps) {
 
   const symptoms = Object.keys(relations?.symptoms ?? {});
   const currentSymptom = scopeSymptom ? relations?.symptoms?.[scopeSymptom] : null;
+  const diseases: DiseaseRef[] = relations?.diseases ?? [];
+  const currentDisease = scopeDisease ? diseases.find((d) => d.id === scopeDisease) ?? null : null;
 
   return (
     <div style={{
@@ -190,20 +204,18 @@ export function BrowsePanel(props: BrowsePanelProps) {
       </div>
 
       <div style={{ overflowY: "auto", flex: 1, padding: "0 12px 16px" }}>
-        {/* ---- 症状 ---- */}
+        {/* ---- 症状：常见症状（手写 7）+ 古籍病名（DB 143）两组 ---- */}
         {lens === "symptom" && (
           <>
-            {symptomHits.length > 0 && (
-              <div style={{ color: "#8a93a8", fontSize: 11.5, marginBottom: 6 }}>症状命中 {symptomHits.length}</div>
-            )}
-            {symptoms.length === 0 && <div style={{ color: "#8a93a8", fontSize: 12 }}>暂无症状数据</div>}
+            <div style={groupLabel}>常见症状 · {symptoms.length}</div>
+            {symptoms.length === 0 && <div style={emptyText}>暂无症状数据</div>}
             <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
               {symptoms.map((s) => (
-                <button key={s} onClick={() => !locked && onSelectSymptom(s)} style={chip(scopeSymptom === s)}>{s}</button>
+                <button key={s} onClick={() => !locked && onSelectSymptom(s)} style={chip(scopeSymptom === s)} data-symptom={s}>{s}</button>
               ))}
             </div>
             {currentSymptom && (
-              <div style={{ marginTop: 12 }}>
+              <div style={{ marginTop: 10 }}>
                 <div style={{ color: "#8a93a8", fontSize: 11.5, marginBottom: 6 }}>
                   {scopeSymptom} · {currentSymptom.points.length} 穴
                 </div>
@@ -211,6 +223,43 @@ export function BrowsePanel(props: BrowsePanelProps) {
                   <button key={code} onClick={() => !locked && onSelectPoint(code)} style={rowStyle(false)} data-browse-point={code}>
                     <span>{pointNames?.get(code) ?? code}</span>
                     <span style={{ color: "#7c869b", fontSize: 11 }}>{code}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div style={{ ...groupLabel, marginTop: 14 }}>
+              古籍病名 · {diseases.length} 方
+              <span style={{ color: "#6f7a8c", fontWeight: 400 }}>　《大成》卷九等</span>
+            </div>
+            {diseases.length === 0 && <div style={emptyText}>暂无病名数据</div>}
+            <div style={{ maxHeight: 240, overflowY: "auto", border: "1px solid rgba(255,255,255,0.07)", borderRadius: 6, padding: 4 }}>
+              {diseases.map((d) => (
+                <button
+                  key={d.id}
+                  onClick={() => !locked && onSelectDisease(d.id)}
+                  style={{ ...rowStyle(scopeDisease === d.id), marginBottom: 2 }}
+                  data-disease={d.id}
+                >
+                  <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{d.nameSimp}</span>
+                  <span style={{ color: "#7c869b", fontSize: 10.5, flex: "0 0 auto" }}>{d.points.length} 穴</span>
+                </button>
+              ))}
+            </div>
+            {currentDisease && (
+              <div style={{ marginTop: 10 }}>
+                <div style={{ color: "#c8a86b", fontSize: 11.5, marginBottom: 2 }}>
+                  {currentDisease.nameSimp} · {currentDisease.points.length} 穴
+                </div>
+                {currentDisease.sourceName && (
+                  <div style={{ color: "#8a93a8", fontSize: 10.5, marginBottom: 6 }}>{currentDisease.sourceName}</div>
+                )}
+                {currentDisease.points.map((p) => (
+                  <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={rowStyle(false)} data-browse-point={p.code}>
+                    <span>{pointNames?.get(p.code) ?? p.code}</span>
+                    <span style={{ color: "#7c869b", fontSize: 10.5 }}>
+                      {ROLE_LABEL[p.role] ?? p.role}
+                    </span>
                   </button>
                 ))}
               </div>

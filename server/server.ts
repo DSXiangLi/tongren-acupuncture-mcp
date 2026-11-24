@@ -488,6 +488,40 @@ export function createServer(): McpServer {
       const modernMap = new Map<string, { text: string; page: number | null }>();
       for (const m of modernRows) modernMap.set(m.point_code, { text: m.indications, page: m.page });
 
+      // 八脉交会（8 组，双向登记：每穴既记所属奇经，也记配对穴）
+      const confRows = queryAll(
+        db,
+        `SELECT c.point_code, c.vessel_id, v.name AS vessel_name, c.pair_point_code, p.name AS pair_name,
+                m.name AS meridian_name
+         FROM vessel_confluent c
+         LEFT JOIN vessels v ON v.id = c.vessel_id
+         LEFT JOIN meridians m ON m.id = c.vessel_id
+         LEFT JOIN points p ON p.code = c.pair_point_code`,
+      );
+      const confMap = new Map<string, { vesselId: string; vesselName: string; pairCode: string; pairName: string }>();
+      for (const c of confRows) {
+        if (confMap.has(c.point_code)) continue;
+        confMap.set(c.point_code, {
+          vesselId: c.vessel_id ?? "",
+          // vessels 表只有 6 条奇经，任/督在 meridians 里；两者都取不到才退回 id
+          vesselName: c.vessel_name ?? c.meridian_name ?? c.vessel_id ?? "",
+          pairCode: c.pair_point_code ?? "",
+          pairName: c.pair_name ?? c.pair_point_code ?? "",
+        });
+      }
+
+      // 十五络脉（每穴只取自己的络脉条）
+      const luoRows = queryAll(db, "SELECT point_code, name, connection, excerpt FROM luo_vessels");
+      const luoMap = new Map<string, { name: string; connection: string; excerpt: string }>();
+      for (const l of luoRows) {
+        luoMap.set(l.point_code, { name: l.name ?? "", connection: l.connection ?? "", excerpt: l.excerpt ?? "" });
+      }
+
+      // 重复穴位登记（只登记不删行）：UI 据此不再展示重复项
+      const dupRows = queryAll(db, "SELECT point_code, canonical_code, reason FROM point_duplicates");
+      const dupMap = new Map<string, { canonical: string; reason: string }>();
+      for (const d of dupRows) dupMap.set(d.point_code, { canonical: d.canonical_code, reason: d.reason ?? "" });
+
       // wiki 页：主治 + 定位（模块级缓存）
       const wikiMap = getPointWikiMap();
 
@@ -516,6 +550,9 @@ export function createServer(): McpServer {
           indicationsModern: modernMap.get(p.code)?.text ?? "",
           indicationsModernPage: modernMap.get(p.code)?.page ?? null,
           technique: techMap.get(p.code) ?? null,
+          confluent: confMap.get(p.code) ?? null,
+          luo: luoMap.get(p.code) ?? null,
+          duplicateOf: dupMap.get(p.code) ?? null,
           keyIndications: extractWikiSection(wiki, "主治"),
         };
       });

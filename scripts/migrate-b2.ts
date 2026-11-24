@@ -22,6 +22,8 @@ const STEPS = [
   ["治症總要配穴", "scripts/migrate-zhizheng.ts"],
   ["多书古籍条文", "scripts/migrate-classics.ts"],
   ["十二经病候", "scripts/migrate-channel.ts"],
+  ["重复穴位登记", "scripts/migrate-duplicates.ts"],
+  ["八脉交会清理", "scripts/migrate-confluent.ts"],
 ] as const;
 
 let failed = false;

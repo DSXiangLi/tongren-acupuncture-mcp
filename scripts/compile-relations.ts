@@ -11,15 +11,28 @@
 import { readFileSync, readdirSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, dirname } from "node:path";
 import initSqlJs from "sql.js";
+import { toSimp } from "./lib/chinese.ts";
 
 const ROOT = process.cwd();
 const WIKI_DIR = join(ROOT, "wiki");
 const DATA_DIR = join(ROOT, "data");
 
+interface DiseaseRef {
+  id: string;
+  name: string;
+  /** 简体名（古籍病名多为繁体，UI 展示与搜索都用这个，避免「中风」查不到「中風」） */
+  nameSimp: string;
+  pattern?: string;
+  sourceName?: string;
+  points: ComboPoint[];
+}
+
 interface Relations {
   symptoms: Record<string, { name: string; points: string[] }>;
   principles: Record<string, { name: string; points: string[]; category?: string }>;
   pointRelations: Record<string, PointRelations>;
+  /** 古籍病名索引（DB combinations，按 id 保留每一方） */
+  diseases: DiseaseRef[];
 }
 
 interface ComboPoint { code: string; role: string }
@@ -74,7 +87,7 @@ function parseFrontmatterCategory(content: string): string {
 }
 
 async function main(): Promise<void> {
-  const relations: Relations = { symptoms: {}, principles: {}, pointRelations: {} };
+  const relations: Relations = { symptoms: {}, principles: {}, pointRelations: {}, diseases: [] };
 
   // ---- 0. 从 DB 构建 fileName → code 映射（处理奇穴 code 含连字符的情况） ----
   const SQL = await initSqlJs();
@@ -163,6 +176,12 @@ async function main(): Promise<void> {
     }
   }
   for (const combo of combos) {
+    relations.diseases.push({
+      id: combo.id, name: combo.name,
+      nameSimp: toSimp(combo.name),
+      pattern: combo.pattern ? toSimp(combo.pattern) : undefined,
+      sourceName: combo.sourceName, points: combo.points,
+    });
     for (const p of combo.points) {
       const pr = (relations.pointRelations[p.code] ??= { meridian: "", principles: [], combinations: [], indications: [] });
       if (!pr.combinations.some((c) => c.id === combo.id)) {
@@ -183,6 +202,7 @@ async function main(): Promise<void> {
   console.log(`  symptoms: ${Object.keys(relations.symptoms).length}`);
   console.log(`  principles: ${Object.keys(relations.principles).length}`);
   console.log(`  pointRelations: ${Object.keys(relations.pointRelations).length}`);
+  console.log(`  diseases: ${relations.diseases.length}`);
 }
 
 main().catch((e) => {

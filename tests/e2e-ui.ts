@@ -196,7 +196,8 @@ async function main(): Promise<void> {
     await frame.waitForSelector("canvas", { timeout: 20000 });
 
     const base = await snap(frame);
-    check("穴位实例总数 = 787", base?.total === 787, `total=${base?.total}`);
+    // 787 → 785：EX-HN3 印堂（双侧 2 个实例）已登记为 GV24+ 的重复项，不再进 3D
+    check("穴位实例总数 = 785", base?.total === 785, `total=${base?.total}`);
     check("正视初始可见数在 450..720", !!base && base.visible >= 450 && base.visible <= 720, `visible=${base?.visible}`);
     check("首屏无 JS 报错", pageErrors.length === 0, pageErrors[0] ?? "");
 
@@ -316,7 +317,7 @@ async function main(): Promise<void> {
 
     // query_point 会把相机飞到穴位旁，做区域断言前先复位到正视全景
     await frame.locator("button", { hasText: "⟲" }).first().click();
-    await frame.locator("button", { hasText: "正" }).first().click();
+    await frame.locator('[data-view="front"]').first().click();
     await page.waitForTimeout(700);
     const reset = (await snap(frame))!;
     check("复位后回到正视机位", reset.camera[2] > 1.5, `camera=${reset.camera.join(",")}`);
@@ -382,24 +383,24 @@ async function main(): Promise<void> {
     check("切到症状 → 部位过滤自动解除", afterLens?.scopeSize === null, `scope=${afterLens?.scopeSize}`);
     check("切视角给出说明（不静默改状态）", (await bodyText(frame)).includes("已解除"));
 
-    await frame.locator("button", { hasText: "背" }).first().click();
+    await frame.locator('[data-view="back"]').first().click();
     await page.waitForTimeout(900);
     const back = (await snap(frame))!;
     check("「背」机位把相机转到背后", back.camera[2] < 0, `camera=${back.camera.join(",")}`);
     check("背面机位可见集合随之改变", back.visible !== all.visible, `${all.visible} → ${back.visible}`);
-    await frame.locator("button", { hasText: "正" }).first().click();
+    await frame.locator('[data-view="front"]').first().click();
     await page.waitForTimeout(700);
     const front = (await snap(frame))!;
     check("「正」机位回到正面", front.camera[2] > 0, `camera=${front.camera.join(",")}`);
 
     // 自动剔除用「严格朝前的穴」验证：膻中（CV17，法线朝 +Z）正面可见、背面必须消失
     const cv17Front = await isVisible(frame, "CV17");
-    await frame.locator("button", { hasText: "背" }).first().click();
+    await frame.locator('[data-view="back"]').first().click();
     await page.waitForTimeout(800);
     const cv17Back = await isVisible(frame, "CV17");
     check("正面时胸前穴可见、转到背面自动消失", cv17Front && !cv17Back, `front=${cv17Front} back=${cv17Back}`);
     check("背面时背部穴可见", await isVisible(frame, "BL23"), "");
-    await frame.locator("button", { hasText: "正" }).first().click();
+    await frame.locator('[data-view="front"]').first().click();
     await page.waitForTimeout(600);
 
     // ---------- 5. 搜索与经脉导航 ----------
@@ -648,6 +649,85 @@ async function main(): Promise<void> {
     const browseText = await frame.evaluate(() => document.querySelector("[data-browse-panel]")?.textContent ?? "");
     check("浏览出现「经外奇穴」分组", browseText.includes("经外奇穴"), "");
     check("奇穴可点到（EX-HN1）", (await frame.locator('[data-browse-panel] [data-browse-point="EX-HN1"]').count()) > 0);
+
+    // ---------- 11. UI 侧剩余接线（U6 卡片段 / U7 病名 / U8 印堂去重） ----------
+    console.log("\n[11] 八脉·络脉 / 古籍病名 / 重复穴位");
+
+    // U6：络穴 LU7 同时有「八脉 通任脉」与「络脉」
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LU7" }));
+    await page.waitForTimeout(800);
+    const lu7Detail = frame.locator('[data-callout] button:text-is("详情")').first();
+    if (await lu7Detail.count()) { await lu7Detail.click(); await page.waitForTimeout(300); }
+    await frame.locator('[data-callout] button:text-is("详情")').first().click().catch(() => {});
+    await page.waitForTimeout(300);
+    let lu7Text = await cardText(frame);
+    check("八脉交会显示「通任脉」", lu7Text.includes("通任脉"), lu7Text.slice(0, 60));
+    check("络脉显示「别走手阳明」", lu7Text.includes("别走手阳明"), "");
+
+    // U7：症状视角分两组，病名可点并高亮
+    if ((await frame.locator("[data-browse-panel]").count()) === 0) {
+      await frame.locator("button", { hasText: "浏览" }).first().click();
+      await page.waitForTimeout(300);
+    }
+    await frame.locator('[data-lens="symptom"]').click();
+    await page.waitForTimeout(400);
+    const symText = await frame.evaluate(() => document.querySelector("[data-browse-panel]")?.textContent ?? "");
+    check("症状视角分「常见症状 / 古籍病名」两组",
+      symText.includes("常见症状") && symText.includes("古籍病名"), symText.slice(0, 40).replace(/\s+/g, ""));
+    const diseaseCount = await frame.locator("[data-disease]").count();
+    check("古籍病名列出来源数据（≥100 方）", diseaseCount >= 100, `count=${diseaseCount}`);
+    await frame.locator('[data-disease="dcd-003"]').first().click();
+    await page.waitForTimeout(700);
+    const dz = (await snap(frame))!;
+    check("点病名 → 高亮该方穴位", dz.selected.length >= 2, `selected=${dz.selected.join(",")}`);
+    check("病名详情显示出处（治症總要）", (await frame.evaluate(() => document.querySelector("[data-browse-panel]")?.textContent ?? "")).includes("治症總要"));
+
+    // U8：印堂重复项从浏览/3D 消失（GV24+ 保留）
+    await frame.locator('[data-lens="point"]').click();
+    await page.waitForTimeout(300);
+    await frame.locator("[data-browse-panel] input").fill("印堂");
+    await page.waitForTimeout(500);
+    const hallCodes = await frame.evaluate(() =>
+      [...document.querySelectorAll("[data-browse-point]")].map((e) => e.getAttribute("data-browse-point")),
+    );
+    check("搜「印堂」只出 GV24+（EX-HN3 已登记为重复）",
+      hallCodes.length === 1 && hallCodes[0] === "GV24+", JSON.stringify(hallCodes));
+    const mk = await frame.evaluate(() => {
+      const codes: string[] = window.__tcm.snapshot().codes ?? [];
+      return { hasDup: codes.includes("EX-HN3"), hasCanon: codes.includes("GV24+"), n: codes.length };
+    });
+    check("3D 不再渲染重复的 EX-HN3（保留 GV24+）", !mk.hasDup && mk.hasCanon, JSON.stringify(mk));
+
+    // ---------- 12. AI 参数不再被前端丢弃 ----------
+    console.log("\n[12] AI 参数接线：initial_view / highlight colors / highlight_terms");
+
+    // initial_view: "back" → 相机转到背面
+    await frame.locator('[data-view="front"]').first().click();
+    await page.waitForTimeout(600);
+    await page.evaluate(() => (window as any).__host.callTool("open_acupuncture_app", { initial_view: "back" }));
+    await page.waitForTimeout(900);
+    const iv = (await snap(frame))!;
+    check("open_acupuncture_app 的 initial_view 生效", iv.camera[2] < 0, `camera=${iv.camera.join(",")}`);
+
+    // highlight_points.colors → 逐穴颜色
+    await page.evaluate(() => (window as any).__host.callTool("highlight_points", {
+      codes: ["LI4", "ST36"], colors: { LI4: "#ff0000", ST36: "#00ff88" },
+    }));
+    await page.waitForTimeout(700);
+    const pc = await frame.evaluate(() => window.__tcm.snapshot().pointColors ?? {});
+    check("highlight_points.colors 生效（逐穴颜色）",
+      Object.keys(pc).includes("LI4") && Object.keys(pc).includes("ST36"), JSON.stringify(pc));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+
+    // open_book.highlight_terms → 原文里出现 <mark>
+    // 用卷六里确实出现的词（「中風」在卷六正文没有，用它测会得到 0 高亮，测不出接线）
+    await page.evaluate(() => (window as any).__host.callTool("open_book", { classic_id: "zhenjiu_dajeng", highlight_terms: ["頭痛"] }));
+    await page.waitForTimeout(1500);
+    const marks = await frame.evaluate(() => document.querySelectorAll("mark.highlight").length);
+    check("open_book.highlight_terms 生效（原文高亮）", marks > 0, `marks=${marks}`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
 
     check("全流程无 JS 报错", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "));
     ok = failed === 0;

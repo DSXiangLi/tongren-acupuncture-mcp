@@ -62,7 +62,13 @@ function TcmApp() {
   const [panel, setPanel] = useState<"browse" | "book" | "ask" | null>(null);
   const [browseLens, setBrowseLens] = useState<BrowseLens>("symptom");
   const [scopeSymptom, setScopeSymptom] = useState<string | null>(null);
+  /** 古籍病名范围（combinations.id）：与症状互斥，同一时刻只高亮一组 */
+  const [scopeDisease, setScopeDisease] = useState<string | null>(null);
   const [aiResult, setAiResult] = useState<{ question: string; codes: string[] } | null>(null);
+  /** AI 指定的逐穴颜色（highlight_points.colors） */
+  const [pointColors, setPointColors] = useState<Record<string, string> | null>(null);
+  /** open_book 的 highlight_terms：抽屉里要标黄的词 */
+  const [bookHighlightTerms, setBookHighlightTerms] = useState<string[]>([]);
   const browseOpen = panel === "browse";
   const bookOpen = panel === "book";
   const dialogVisible = panel === "ask";
@@ -114,7 +120,7 @@ function TcmApp() {
 
   // 导航面板数据：编码/名称/拼音/归经（拼音字段来自 data://points）
   const navPoints = useMemo<NavPoint[]>(() =>
-    Array.from(pointDetails.values()).map((d) => ({
+    Array.from(pointDetails.values()).filter((d) => !d.duplicateOf).map((d) => ({
       code: d.code, name: d.name, pinyin: (d as any).pinyin, meridianId: d.meridianId,
       aliases: d.aliases, catalog: (d as any).catalog,
     })), [pointDetails]);
@@ -205,8 +211,9 @@ function TcmApp() {
       sendControl("reset");
       cleared.push("部位过滤");
     }
-    if (browseLens === "symptom" && scopeSymptom) {
+    if (browseLens === "symptom" && (scopeSymptom || scopeDisease)) {
       setScopeSymptom(null);
+      setScopeDisease(null);
       setHighlightedPoints([]);
       cleared.push("症状高亮");
     }
@@ -217,12 +224,30 @@ function TcmApp() {
   const selectSymptom = (symptom: string) => {
     const pts = relations?.symptoms?.[symptom]?.points ?? [];
     setScopeSymptom(symptom);
+    setScopeDisease(null);
     setHighlightedPoints(pts);
     setHighlightedMeridian(null);
     showToast(`${symptom} · ${pts.length} 穴`);
   };
 
-  const aiPointSet = useMemo(() => new Set(aiResult?.codes ?? []), [aiResult]);
+  /** 古籍病名：高亮该方全部穴位，并把出处放进 toast（学中医必须知道这条从哪来） */
+  const selectDisease = (id: string) => {
+    const d = relations?.diseases?.find((x) => x.id === id);
+    if (!d) return;
+    const pts = d.points.map((p) => p.code);
+    setScopeDisease(id);
+    setScopeSymptom(null);
+    setHighlightedPoints(pts);
+    setHighlightedMeridian(null);
+    showToast(`${d.nameSimp} · ${pts.length} 穴　${d.sourceName ?? ""}`);
+  };
+
+  // 只认库里存在的 code：服务端/AI 返回的未知编码如果原样上屏，会被当成有效穴位
+  const aiKnownCodes = useMemo(
+    () => (aiResult?.codes ?? []).filter((c) => pointNameMap.has(c)),
+    [aiResult, pointNameMap],
+  );
+  const aiPointSet = useMemo(() => new Set(aiKnownCodes), [aiKnownCodes]);
 
   // Esc：优先关最上层的浮层（抽屉 → 对话 → 选中），这是桌面端肌肉记忆
   useEffect(() => {
@@ -230,10 +255,10 @@ function TcmApp() {
       if (e.key !== "Escape") return;
       // 由浅入深：AI 结果 → 面板 → 范围 → 选中
       if (quiz) { setQuiz(null); return; }
-      if (aiResult) { setAiResult(null); return; }
+      if (aiResult) { setAiResult(null); setPointColors(null); return; }
       if (panel) { setPanel(null); return; }
-      if (scopeRegion || scopeSymptom) {
-        setScopeRegion(null); setScopeSymptom(null); sendControl("reset");
+      if (scopeRegion || scopeSymptom || scopeDisease) {
+        setScopeRegion(null); setScopeSymptom(null); setScopeDisease(null); sendControl("reset");
         setHighlightedPoints([]);
         showToast("已退出范围过滤");
         return;
@@ -242,7 +267,7 @@ function TcmApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panel, scopeRegion, scopeSymptom, aiResult, quiz]);
+  }, [panel, scopeRegion, scopeSymptom, scopeDisease, aiResult, quiz]);
 
   // GPU 上下文丢失已久仍未恢复 → 给用户一个明确出口，别让他对着空白发呆
   useEffect(() => {
@@ -419,13 +444,29 @@ function TcmApp() {
         const linkage = linkageRef.current;
         if (!linkage) return;
         switch (name) {
-          case "highlight_points": linkage.dispatch({ type: "points_selected", codes: args.codes || [], source: "ai" }); break;
+          case "highlight_points":
+            linkage.dispatch({ type: "points_selected", codes: args.codes || [], source: "ai" });
+            // colors 是 AI 用来分组的（如主穴红、配穴青）；之前整包丢弃，等于该参数无效
+            setPointColors(args.colors && Object.keys(args.colors).length ? args.colors : null);
+            break;
           case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
           case "query_point": linkage.dispatch({ type: "point_selected", code: args.code, source: "ai" }); break;
           case "query_by_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
-          case "open_acupuncture_app": if (args.initial_points) linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" }); break;
+          case "open_acupuncture_app": {
+            if (args.initial_points) linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" });
+            // initial_view 之前被忽略：AI 说「看背面」而画面停在正面，等于工具参数无效
+            const v = args.initial_view;
+            if (v === "back" || v === "side" || v === "front") {
+              sendControl("view", undefined, v === "side" ? "left" : v);
+            }
+            break;
+          }
           case "write_analysis_cards": callbacks.writeAnalysisCards(args.cards || [], args.analysis_type); break;
-          case "open_book": if (args.classic_id) { setClassicId(args.classic_id); } callbacks.openBookDrawer(args); break;
+          case "open_book":
+            if (args.classic_id) setClassicId(args.classic_id);
+            setBookHighlightTerms(Array.isArray(args.highlight_terms) ? args.highlight_terms : []);
+            callbacks.openBookDrawer(args);
+            break;
           case "answer_question": {
             // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍
             setAiAnswer({ question: args.question || "", answer: args.answer || "", points: args.points || [] });
@@ -628,7 +669,8 @@ function TcmApp() {
         if (!cancelled) {
           const ptsData = JSON.parse(ptsRes?.contents?.[0]?.text ?? '{"points":[]}');
           if (ptsData.points) {
-            setPoints(ptsData.points);
+            // 重复登记项不进 3D：EX-HN3 印堂 与 GV24+ 相差 17cm，两个点同时出现在额头
+            setPoints(ptsData.points.filter((p: any) => !p.duplicateOf));
             setPointNames(ptsData.points.map((p: any) => [p.code, p.name]));
             const details = new Map<string, PointDetail>();
             for (const p of ptsData.points) {
@@ -650,7 +692,10 @@ function TcmApp() {
                 indicationsModern: p.indicationsModern ?? "",
                 indicationsModernPage: p.indicationsModernPage ?? null,
                 technique: p.technique ?? null,
+                confluent: p.confluent ?? null,
+                luo: p.luo ?? null,
                 catalog: p.catalog ?? "standard",
+                duplicateOf: p.duplicateOf ?? null,
               });
             }
             setPointDetails(details);
@@ -701,7 +746,7 @@ function TcmApp() {
     points, meridians: MERIDIAN_DATA, meridianSurfaceData: meridianSurface,
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
     soloMeridian, invalidateRef,
-    scopeCodes, aiPoints: aiPointSet,
+    scopeCodes, aiPoints: aiPointSet, pointColors,
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
   });
@@ -879,6 +924,8 @@ function TcmApp() {
         pointNames={pointNameMap}
         onSelectSymptom={selectSymptom}
         scopeSymptom={scopeSymptom}
+        onSelectDisease={selectDisease}
+        scopeDisease={scopeDisease}
         regions={regions}
         scopeRegion={scopeRegion}
         onSelectRegion={(id) => applyRegion(id)}
@@ -914,7 +961,7 @@ function TcmApp() {
           </button>
           <div style={{ width: 1, alignSelf: "stretch", background: "rgba(255,255,255,0.12)", margin: "2px 2px" }} />
           {([["正", "front"], ["背", "back"], ["左", "left"], ["右", "right"]] as const).map(([label, v]) => (
-            <button key={v} onClick={() => sendControl("view", undefined, v)} title={`转到${label}面`} style={presetBtn}>
+            <button key={v} onClick={() => sendControl("view", undefined, v)} title={`转到${label}面`} style={presetBtn} data-view={v}>
               {label}
             </button>
           ))}
@@ -950,8 +997,13 @@ function TcmApp() {
         )}
         {aiResult && (
           <div style={statusChip("ai")} data-ai-bar="">
-            <span>AI 结果 · {aiResult.codes.length ? aiResult.codes.map((c) => pointNameMap.get(c) ?? c).join(" ") : "无穴位"}</span>
-            <button onClick={() => setAiResult(null)} style={statusClose} aria-label="清除 AI 结果">×</button>
+            <span>
+              AI 结果 ·{" "}
+              {aiKnownCodes.length
+                ? aiKnownCodes.map((c) => pointNameMap.get(c) ?? c).join(" ")
+                : (aiResult.codes.length ? `未识别穴位（原样 ${aiResult.codes.length} 个编码）` : "无穴位")}
+            </span>
+            <button onClick={() => { setAiResult(null); setPointColors(null); }} style={statusClose} aria-label="清除 AI 结果">×</button>
           </div>
         )}
       </div>
@@ -996,7 +1048,7 @@ function TcmApp() {
 
       <BookDrawer
         visible={bookOpen} app={app} content={bookContent} classicId={classicId} classicName={classicName}
-        anchor={bookAnchor} highlightTerms={[]} pointNames={pointNames}
+        anchor={bookAnchor} highlightTerms={bookHighlightTerms} pointNames={pointNames}
         meridianNames={MERIDIAN_DATA.map((m) => [m.id, m.name])}
         annotation={bookAnnotation}
         onRequestAnnotation={(text) => {

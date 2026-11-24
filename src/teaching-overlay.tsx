@@ -42,6 +42,8 @@ export interface TeachingOverlayProps {
   scopeCodes?: Set<string> | null;
   /** AI 回答点亮的结果（与「选中/症状高亮」分开存，颜色也不同） */
   aiPoints?: Set<string> | null;
+  /** AI 通过 highlight_points 指定的逐穴颜色（如按「主穴/配穴」分色） */
+  pointColors?: Record<string, string> | null;
   /** 请求补画一帧（dirty-flag 渲染循环用） */
   invalidateRef?: React.MutableRefObject<(() => void) | null>;
   onPointClick?: (code: string, side: 1 | -1) => void;
@@ -168,7 +170,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     scene, camera, renderer, points, meridians,
     meridianSurfaceData, highlightedPoints, highlightedMeridian,
     showPoints, showMeridians, soloMeridian = true,
-    scopeCodes = null, aiPoints = null, invalidateRef, onPointClick, onEmptyClick,
+    scopeCodes = null, aiPoints = null, pointColors = null, invalidateRef, onPointClick, onEmptyClick,
   } = props;
 
   const rootRef = useRef<T.Group | null>(null);
@@ -192,11 +194,11 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
 
   const stateRef = useRef({
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    soloMeridian, scopeCodes, aiPoints,
+    soloMeridian, scopeCodes, aiPoints, pointColors,
   });
   stateRef.current = {
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    soloMeridian, scopeCodes, aiPoints,
+    soloMeridian, scopeCodes, aiPoints, pointColors,
   };
 
   const invalidate = () => invalidateRef?.current?.();
@@ -362,6 +364,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         setInstance(i, shown, isSelected ? 1.4 : i === hovered ? 1.35 : 1);
 
         if (isSelected) color.set("#e9ae58");
+        else if (s.pointColors?.[m.code]) color.set(s.pointColors[m.code]);
         else if (aiSet.has(m.code)) color.set("#e58fb0");
         else if (i === hovered) color.set("#8fd8cf");
         else if (isFocusedMeridian) color.set(meridians.find((mm) => mm.id === m.meridianId)?.color ?? "#4e958b");
@@ -456,12 +459,15 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         const hovered = hoveredRef.current;
         return {
           total: infoRef.current.length,
+          /** 场景里实际存在标记的穴位编码（去重）；用于断言「某穴是否被排除出 3D」 */
+          codes: Array.from(new Set(infoRef.current.map((m) => m.code))),
           visible,
           hovered,
           hoveredCode: hovered >= 0 ? infoRef.current[hovered]?.code ?? null : null,
           focusedMeridian: s.highlightedMeridian,
           selected: s.highlightedPoints.slice(),
           aiSelected: s.aiPoints ? Array.from(s.aiPoints) : [],
+          pointColors: s.pointColors ?? {},
           scopeSize: s.scopeCodes ? s.scopeCodes.size : null,
           flowPaths: flowEntriesRef.current.length,
           particles: flowEntriesRef.current.reduce((n, e) => n + e.count, 0),
@@ -726,7 +732,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     applyRef.current?.();
     applyLinesRef.current?.();
     invalidate();
-  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, soloMeridian, scopeCodes, aiPoints, meridians, points, meridianSurfaceData]);
+  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, soloMeridian, scopeCodes, aiPoints, pointColors, meridians, points, meridianSurfaceData]);
 
   // ---- 经络动点流：聚焦的经 → 建/销毁 ----
   useEffect(() => {
