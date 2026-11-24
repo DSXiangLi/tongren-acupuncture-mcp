@@ -49,6 +49,45 @@ function getBodyChunks(): { chunks: string[]; byteLength: number } {
   return { chunks, byteLength: cachedBodyByteLength };
 }
 
+// 查询词归一：用库内 `char_simp` 表逐字转简体。
+// 服务端不引 opencc（繁简规则只允许存在于 scripts/lib/chinese.ts），
+// 但必须接得住 AI 输入的「陽陵泉」，所以把转换结果当数据用。
+let cachedCharSimp: Map<string, string> | null = null;
+function loadCharSimp(db: any): Map<string, string> {
+  if (cachedCharSimp) return cachedCharSimp;
+  const map = new Map<string, string>();
+  for (const r of queryAll(db, "SELECT trad, simp FROM char_simp") as any[]) map.set(r.trad, r.simp);
+  cachedCharSimp = map;
+  return map;
+}
+function simpByTable(db: any, text: string): string {
+  const map = loadCharSimp(db);
+  return [...text].map((ch) => map.get(ch) ?? ch).join("");
+}
+
+function safeJson(text: string): unknown {
+  try { return JSON.parse(text); } catch { return []; }
+}
+
+/** 骨度关系转可读文本（6 种 kind 各有不同字段，见 data/tcm.db location_relations） */
+function relationText(r: any): string {
+  switch (r.kind) {
+    case "distance": return `距${r.reference ?? ""}${r.direction ?? ""}${r.cun ?? ""}寸`;
+    case "level": return r.reference ?? "";
+    case "anatomical": return r.detail ?? "";
+    case "intercostal": return r.space ? `第${r.space}肋间隙` : "";
+    case "axis": return r.reference ?? "";
+    case "line": return r.line_names ?? "";
+    default: return [r.reference, r.detail].filter(Boolean).join(" ");
+  }
+}
+
+const VIA_LABEL: Record<string, string> = {
+  code: "编码", name: "正名", alias: "别名", pinyin: "拼音",
+  name_partial: "穴名包含", alias_partial: "别名包含",
+  pinyin_partial: "拼音包含", code_partial: "编码前缀",
+};
+
 /** 从 wiki 页提取某个 `## 标题` 段落的正文（不含标题行，截到下一个 `## `） */
 function extractWikiSection(md: string, heading: string): string {
   const idx = md.indexOf(`## ${heading}`);
@@ -109,37 +148,203 @@ export function createServer(): McpServer {
   });
 
   // === query_point ===
+  registerAppTool(server, "search_points", {
+    title: "查找穴位",
+    description:
+      "按编码/穴名/别名/拼音查找穴位（繁简自动归一）。这是其它所有穴位工具的前置：拿到 code 再用 query_point 取详情。歧义会全部返回并标注原因。",
+    inputSchema: z.object({
+      q: z.string().describe("查询词：编码(LI4)、穴名(合谷)、别名(虎口)、拼音(hegu)，可为繁体(陽陵泉)"),
+      limit: z.number().int().min(1).max(30).optional().describe("最多返回数，默认 8"),
+    }),
+    _meta: {},
+  }, async (args: any): Promise<CallToolResult> => {
+    const db = await getDB();
+    const raw = String(args.q ?? "").trim();
+    const limit = args.limit ?? 8;
+    if (!raw) {
+      return { content: [{ type: "text", text: "查询词为空" }], structuredContent: { q: raw, matches: [] } };
+    }
+    const q = simpByTable(db, raw);
+    const qLower = q.toLowerCase().replace(/[\s\-_/]/g, "");
+    const rows = queryAll(
+      db,
+      "SELECT code, name, name_simp, pinyin_key, aliases, aliases_simp, meridian_id, catalog FROM points",
+    ) as any[];
+
+    type Hit = { code: string; name: string; meridian: string; catalog: string; via: string; score: number; note?: string };
+    const base = (r: any) => ({ code: r.code, name: r.name, meridian: r.meridian_id, catalog: r.catalog ?? "standard" });
+    const hits = new Map<string, Hit>();
+    const add = (h: Hit) => {
+      const prev = hits.get(h.code);
+      if (!prev || h.score > prev.score) hits.set(h.code, h);
+      else if (prev && h.via !== prev.via) prev.note = `也可由${VIA_LABEL[h.via]}命中`;
+    };
+
+    for (const r of rows) {
+      const nameSimp: string = r.name_simp ?? r.name ?? "";
+      const pinyin: string = r.pinyin_key ?? "";
+      let aliasSimp: string[] = [];
+      if (r.aliases_simp) { try { aliasSimp = JSON.parse(r.aliases_simp); } catch { aliasSimp = []; } }
+      const codeLower = String(r.code).toLowerCase();
+
+      if (codeLower === qLower) add({ ...base(r), via: "code", score: 100 });
+      else if (nameSimp === q) add({ ...base(r), via: "name", score: 90 });
+      else if (aliasSimp.includes(q)) add({ ...base(r), via: "alias", score: 80 });
+      else if (pinyin && pinyin === qLower) add({ ...base(r), via: "pinyin", score: 70 });
+      else if (nameSimp.includes(q)) add({ ...base(r), via: "name_partial", score: 60 });
+      else if (aliasSimp.some((a) => a.includes(q))) add({ ...base(r), via: "alias_partial", score: 50 });
+      else if (pinyin && pinyin.includes(qLower)) add({ ...base(r), via: "pinyin_partial", score: 40 });
+      else if (codeLower.startsWith(qLower)) add({ ...base(r), via: "code_partial", score: 30 });
+    }
+
+    // 歧义标注：一个「别名」若与另一穴的正名相同，必须说明，否则 AI 会张冠李戴
+    const nameOwner = new Map<string, string>();   // 正名 → code
+    for (const r of rows) nameOwner.set(r.name_simp ?? r.name, r.code);
+    const list = [...hits.values()].sort((a, b) => b.score - a.score).slice(0, limit);
+    for (const h of list) {
+      const owner = nameOwner.get(q);
+      if (owner && owner !== h.code) {
+        h.note = `${q} 是 ${owner} 的正名，此处为别名命中（${h.code} 的别名）`;
+      }
+    }
+
+    const ambiguous = list.length > 1 && new Set(list.map((h) => h.via.replace(/_partial$/, ""))).size > 0
+      && list.some((h) => h.via.startsWith("alias") || h.via.endsWith("partial"));
+
+    return {
+      content: [{
+        type: "text",
+        text: list.length
+          ? `${raw} → ${list.length} 个候选：${list.map((h) => `${h.name}(${h.code})`).join("、")}${ambiguous ? "（存在歧义，见 structuredContent 的 note）" : ""}`
+          : `${raw} 未找到匹配穴位`,
+      }],
+      structuredContent: { q: raw, qSimp: q, ambiguous, matches: list },
+    };
+  });
+
   registerAppTool(server, "query_point", {
     title: "查询穴位",
-    description: "查询穴位的完整信息：坐标、定位、穴类、古籍记载、配伍。",
+    description:
+      "一次拿全一个穴位：别名/国标条款/定位与骨度/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。",
     inputSchema: z.object({
       code: z.string().describe("穴位代码，如 LI4、ST36"),
+      classic_limit: z.number().int().min(1).max(30).optional().describe("古籍条文最多返回几条，默认 12"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
     const point = queryOne(db, "SELECT * FROM points WHERE code = ?", [args.code]);
     if (!point) {
-      return { content: [{ type: "text", text: `穴位 ${args.code} 未找到` }] };
+      return { content: [{ type: "text", text: `穴位 ${args.code} 未找到；可先用 search_points 按名字/别名/拼音查找` }] };
     }
+    const classicLimit = args.classic_limit ?? 12;
+
     const cats = queryAll(db, "SELECT category FROM point_categories WHERE point_code = ?", [args.code]);
     const loc = queryOne(db, "SELECT * FROM location_facts WHERE point_code = ?", [args.code]);
     const locRels = queryAll(db, "SELECT * FROM location_relations WHERE point_code = ? ORDER BY ordinal", [args.code]);
     const wikiPage = wiki.readPointPage(args.code);
+    const meridian = queryOne(db, "SELECT id, name, hour, branch, paired_id FROM meridians WHERE id = ?", [point.meridian_id]);
+    const technique = queryOne(db, "SELECT * FROM point_technique WHERE point_code = ? ORDER BY id LIMIT 1", [args.code]);
+    const modern = queryOne(db, "SELECT * FROM point_indications_modern WHERE point_code = ?", [args.code]);
+    const conf = queryOne(
+      db,
+      `SELECT c.vessel_id, v.name AS vessel_name, m.name AS meridian_name, c.pair_point_code, p.name AS pair_name
+       FROM vessel_confluent c
+       LEFT JOIN vessels v ON v.id = c.vessel_id
+       LEFT JOIN meridians m ON m.id = c.vessel_id
+       LEFT JOIN points p ON p.code = c.pair_point_code
+       WHERE c.point_code = ?`,
+      [args.code],
+    );
+    const luo = queryOne(db, "SELECT * FROM luo_vessels WHERE point_code = ?", [args.code]);
+    const channel = queryOne(db, "SELECT * FROM meridian_channel WHERE meridian_id = ?", [point.meridian_id]);
+    const classics = queryAll(
+      db,
+      "SELECT book_name, volume, chapter, excerpt FROM point_classics WHERE point_code = ? ORDER BY book_name, id",
+      [args.code],
+    ) as any[];
+    const combos = queryAll(
+      db,
+      `SELECT c.id, c.name, c.disease, c.source_name FROM combination_points cp
+       JOIN combinations c ON c.id = cp.combination_id WHERE cp.point_code = ? LIMIT 20`,
+      [args.code],
+    ) as any[];
+    const comboTotal = Number(
+      queryOne(db, "SELECT COUNT(*) AS n FROM combination_points WHERE point_code = ?", [args.code])?.n ?? 0,
+    );
+
+    // 古籍按书分组（AI 需要「谁说的」，不是一锅条文）
+    const grouped: Record<string, Array<{ volume: string; chapter: string; excerpt: string }>> = {};
+    for (const c of classics.slice(0, classicLimit)) {
+      (grouped[c.book_name] ??= []).push({ volume: c.volume ?? "", chapter: c.chapter ?? "", excerpt: c.excerpt ?? "" });
+    }
 
     const result = {
       code: point.code,
       name: point.name,
-      pinyin: point.pinyin,
-      meridian: point.meridian_id,
+      pinyin: point.pinyin ?? "",
+      aliases: point.aliases ? (safeJson(point.aliases) as string[]) : [],
+      catalog: point.catalog ?? "standard",
+      bilateral: point.bilateral === 1,
+      standardClause: point.standard_clause ?? "",
+      standardPage: point.standard_page ?? null,
+      meridian: { id: point.meridian_id, name: meridian?.name ?? point.meridian_id, hour: meridian?.hour ?? null, branch: meridian?.branch ?? "" },
       categories: cats.map((c: any) => c.category),
       position: { x: point.pos_x, y: point.pos_y, z: point.pos_z },
-      location: { region: loc?.region, relations: locRels },
-      wiki: wikiPage ? wikiPage.substring(0, 500) : null,
+      location: {
+        region: loc?.region ?? "",
+        clause: loc?.clause ?? "",
+        // 结构化骨度：kind 决定该看哪个字段，直接给可读文本，省得 AI 自己拼
+        relations: locRels.map((r: any) => ({
+          kind: r.kind,
+          text: relationText(r),
+          reference: r.reference ?? "", direction: r.direction ?? "",
+          cun: r.cun ?? null, space: r.space ?? null, lineNames: r.line_names ?? "",
+          detail: r.detail ?? "",
+        })).filter((r: any) => r.text),
+      },
+      indicationsModern: modern
+        ? { text: modern.indications, page: modern.page ?? null, source: "WHO 2008（经 TARA 整理）" }
+        : null,
+      technique: technique
+        ? {
+            needle: technique.needle ?? "", moxa: technique.moxa ?? "",
+            source: `针灸甲乙经·${technique.volume ?? "卷三"}·${technique.chapter ?? "诸穴"}`,
+            forbidden: /禁|不可/.test(`${technique.needle ?? ""}${technique.moxa ?? ""}`),
+          }
+        : null,
+      classics: {
+        total: classics.length,
+        returned: Math.min(classics.length, classicLimit),
+        byBook: grouped,
+        note: classics.length > classicLimit ? `仅返回前 ${classicLimit} 条；全文用 data://point-classics` : "",
+      },
+      confluent: conf
+        ? {
+            vesselId: conf.vessel_id,
+            vesselName: conf.vessel_name ?? conf.meridian_name ?? conf.vessel_id,
+            // 配对穴尚无原文入库（原表为手写且与经典相反），接口留位但当前为空
+            pairCode: conf.pair_point_code ?? "",
+            pairName: conf.pair_name ?? "",
+          }
+        : null,
+      luo: luo ? { name: luo.name, connection: luo.connection ?? "", excerpt: luo.excerpt ?? "" } : null,
+      meridianChannel: channel
+        ? { meridianId: point.meridian_id, book: channel.book, chapter: channel.chapter, text: channel.text, note: "本经病候（是动/所生病），不是本穴主治" }
+        : null,
+      combinations: { total: comboTotal, sample: combos.map((c: any) => ({ id: c.id, name: c.name, disease: c.disease, source: c.source_name })) },
+      wiki: wikiPage ? wikiPage.substring(0, 600) : null,
     };
 
+    const bits = [
+      `${point.code} ${point.name}`,
+      result.aliases.length ? `别名 ${result.aliases.join("/")}` : "",
+      result.technique ? `刺灸 ${result.technique.needle || "—"}·${result.technique.moxa || "—"}` : "",
+      result.classics.total ? `古籍 ${result.classics.total} 条` : "",
+    ].filter(Boolean);
+
     return {
-      content: [{ type: "text", text: `${point.code} ${point.name}：${cats.map((c: any) => c.category).join(", ") || "无穴类"}` }],
+      content: [{ type: "text", text: bits.join("；") }],
       structuredContent: result,
     };
   });
@@ -190,40 +395,108 @@ export function createServer(): McpServer {
   // === query_by_region ===
   registerAppTool(server, "query_by_region", {
     title: "按区域查询",
-    description: "查询某区域的穴位。",
+    description:
+      "查询某身体区域的穴位（用手背/前胸/腰骶这类分区名，不是 arm/chest 这类脏值）。返回该区穴位与归经。",
     inputSchema: z.object({
-      region: z.string().describe("区域名称，如 手背、前胸部"),
+      region: z.string().describe("区域名称，如 手背、前胸、腰骶、头面"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
-    const points = queryAll(db,
-      "SELECT code, name, meridian_id, pos_x, pos_y, pos_z FROM points WHERE region = ? OR region LIKE ? ORDER BY meridian_id",
-      [args.region, `%${args.region}%`]);
+    const q = simpByTable(db, String(args.region).trim());
+
+    // location_facts.region 是归一后的分区（74 个值）；points.region 只有 38 个且混了英文脏值
+    let rows = queryAll(
+      db,
+      `SELECT p.code, p.name, p.meridian_id, lf.region FROM points p
+       JOIN location_facts lf ON lf.point_code = p.code
+       WHERE lf.region = ? OR lf.region LIKE ? ORDER BY p.meridian_id, p.point_index`,
+      [q, `%${q}%`],
+    ) as any[];
+    let usedSource = "location_facts.region";
+
+    if (rows.length === 0) {
+      rows = queryAll(
+        db,
+        "SELECT code, name, meridian_id, region FROM points WHERE region = ? OR region LIKE ? ORDER BY meridian_id, point_index",
+        [q, `%${q}%`],
+      ) as any[];
+      usedSource = "points.region(fallback)";
+    }
+
+    // 区域名列表：AI 说"上半身"这类模糊词时，告诉它有哪些可用分区
+    const available = (queryAll(db, "SELECT region, COUNT(*) AS n FROM location_facts GROUP BY region ORDER BY n DESC") as any[])
+      .map((r) => `${r.region}(${r.n})`);
 
     return {
-      content: [{ type: "text", text: `区域"${args.region}"：${points.length}穴` }],
-      structuredContent: { region: args.region, points },
+      content: [{
+        type: "text",
+        text: rows.length
+          ? `区域「${q}」：${rows.length} 穴（来源 ${usedSource}）`
+          : `区域「${q}」无匹配。可用分区：${available.slice(0, 30).join("、")}`,
+      }],
+      structuredContent: {
+        region: q,
+        source: usedSource,
+        count: rows.length,
+        points: rows.map((r) => ({ code: r.code, name: r.name, meridian: r.meridian_id, region: r.region })),
+        availableRegions: rows.length ? undefined : available,
+      },
     };
   });
 
   // === get_classic_text ===
   registerAppTool(server, "get_classic_text", {
     title: "查询古籍记载",
-    description: "获取某穴位在古籍中的记载。",
+    description:
+      "获取某穴位在多部古籍中的记载（书/卷/篇/原文）。数据源为 point_classics（大成·甲乙经·资生经·聚英），不再只认《大成》锚点。",
     inputSchema: z.object({
       point_code: z.string().describe("穴位代码，如 LI4"),
-      classic_id: z.string().optional().describe("古籍ID，如 zhenjiu_dajeng"),
+      classic_id: z.string().optional().describe("书名或 ID 过滤，如 针灸甲乙经"),
+      limit: z.number().int().min(1).max(40).optional().describe("最多条数，默认 20"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
-    const results = wiki.searchSourcesForCode(args.point_code, args.classic_id);
-    if (results.length === 0) {
+    const db = await getDB();
+    const limit = args.limit ?? 20;
+    const filter = args.classic_id ? String(args.classic_id) : "";
+    let rows = queryAll(
+      db,
+      "SELECT book_id, book_name, volume, chapter, excerpt FROM point_classics WHERE point_code = ? ORDER BY book_name, id",
+      [args.point_code],
+    ) as any[];
+    if (filter) {
+      rows = rows.filter((r) => r.book_id === filter || String(r.book_name).includes(filter));
+    }
+
+    if (rows.length > 0) {
+      const entries = rows.slice(0, limit).map((r) => ({
+        book: r.book_name, bookId: r.book_id, volume: r.volume ?? "", chapter: r.chapter ?? "", excerpt: r.excerpt,
+      }));
+      const byBook = entries.reduce((acc: Record<string, number>, e) => {
+        acc[e.book] = (acc[e.book] ?? 0) + 1;
+        return acc;
+      }, {});
+      return {
+        content: [{
+          type: "text",
+          text: `${args.point_code} 古籍记载 ${rows.length} 条（${Object.entries(byBook).map(([b, c]) => `${b}${c}`).join("、")}）${rows.length > limit ? `，仅列前 ${limit} 条` : ""}`,
+        }],
+        structuredContent: {
+          point_code: args.point_code, source: "point_classics",
+          total: rows.length, returned: entries.length, entries,
+        },
+      };
+    }
+
+    // 兜底：wiki 锚点（覆盖 point_classics 抽取范围之外的页）
+    const fallback = wiki.searchSourcesForCode(args.point_code, args.classic_id);
+    if (fallback.length === 0) {
       return { content: [{ type: "text", text: `未找到 ${args.point_code} 的古籍记载` }] };
     }
     return {
-      content: [{ type: "text", text: `${args.point_code} 古籍记载：${results.length}条` }],
-      structuredContent: { point_code: args.point_code, classic_id: args.classic_id ?? null, entries: results },
+      content: [{ type: "text", text: `${args.point_code} 古籍记载：${fallback.length} 条（wiki 锚点）` }],
+      structuredContent: { point_code: args.point_code, source: "wiki", classic_id: args.classic_id ?? null, entries: fallback },
     };
   });
 
@@ -290,21 +563,65 @@ export function createServer(): McpServer {
   // === get_combination ===
   registerAppTool(server, "get_combination", {
     title: "查询配穴方案",
-    description: "获取某疾病/证型的配穴方案。",
+    description:
+      "按病名（繁简皆可，如 中风/中風）或按穴位编码反查配穴方案。返回病名、证型、出处（书·卷·篇·条目号）与穴位角色。",
     inputSchema: z.object({
-      disease: z.string().describe("疾病名称，如 消渴"),
+      disease: z.string().optional().describe("病名，如 中风、消渴；与 point_code 至少给一个"),
+      point_code: z.string().optional().describe("按穴位反查：该穴出现在哪些配穴方案里，如 LI4"),
+      limit: z.number().int().min(1).max(50).optional().describe("最多方案数，默认 10"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
-    const combos = queryAll(db, "SELECT * FROM combinations WHERE disease LIKE ?", [`%${args.disease}%`]);
-    const result = combos.map((c: any) => {
-      const points = queryAll(db, "SELECT point_code, role FROM combination_points WHERE combination_id = ?", [c.id]);
-      return { ...c, points };
+    const limit = args.limit ?? 10;
+    if (!args.disease && !args.point_code) {
+      return { content: [{ type: "text", text: "请给 disease 或 point_code" }] };
+    }
+
+    let combos: any[] = [];
+    if (args.point_code) {
+      combos = queryAll(
+        db,
+        `SELECT DISTINCT c.* FROM combinations c
+         JOIN combination_points cp ON cp.combination_id = c.id
+         WHERE cp.point_code = ? LIMIT ?`,
+        [args.point_code, limit],
+      ) as any[];
+    }
+    if (args.disease) {
+      const q = simpByTable(db, String(args.disease).trim());
+      // disease_simp 是简体检索列，disease 是原文（繁体）——两列都查，避免"中风"查不到"中風"
+      const byName = queryAll(
+        db,
+        `SELECT * FROM combinations WHERE disease_simp LIKE ? OR disease LIKE ? LIMIT ?`,
+        [`%${q}%`, `%${args.disease.trim()}%`, limit],
+      ) as any[];
+      const seen = new Set(combos.map((c) => c.id));
+      for (const c of byName) if (!seen.has(c.id)) { combos.push(c); seen.add(c.id); }
+    }
+
+    const result = combos.slice(0, limit).map((c: any) => {
+      const points = queryAll(
+        db,
+        `SELECT cp.point_code AS code, p.name, cp.role FROM combination_points cp
+         LEFT JOIN points p ON p.code = cp.point_code WHERE cp.combination_id = ?`,
+        [c.id],
+      );
+      return {
+        id: c.id, name: c.name, disease: c.disease, diseaseSimp: c.disease_simp ?? "",
+        pattern: c.pattern ?? "", sourceName: c.source_name ?? "", note: c.note ?? "",
+        points,
+      };
     });
+
     return {
-      content: [{ type: "text", text: `配穴方案：${result.length}条` }],
-      structuredContent: { disease: args.disease, combinations: result },
+      content: [{
+        type: "text",
+        text: result.length
+          ? `配穴方案 ${result.length} 条：${result.map((r) => `${r.diseaseSimp || r.disease}(${r.points.length}穴)`).join("、")}`
+          : "未找到配穴方案",
+      }],
+      structuredContent: { disease: args.disease ?? null, point_code: args.point_code ?? null, combinations: result },
     };
   });
 
@@ -559,6 +876,141 @@ export function createServer(): McpServer {
       return {
         contents: [{ uri: "data://points", mimeType: "application/json", text: JSON.stringify({ count: mapped.length, points: mapped }) }],
       };
+    },
+  );
+
+  // 经络信息（14 正经 + 6 奇经）：辰时/表里/属络/病候/本经穴序/络脉/奇经成员
+  server.registerResource(
+    "data-meridian-info", "data://meridian-info",
+    { mimeType: "application/json", description: "经络属性、病候原文、本经穴位序列、络脉、奇经成员" },
+    async () => {
+      const db = await getDB();
+      const ms = queryAll(db, "SELECT * FROM meridians ORDER BY id");
+      const channels = queryAll(db, "SELECT * FROM meridian_channel");
+      const channelMap = new Map<string, { text: string; book: string; chapter: string }>();
+      for (const c of channels) {
+        channelMap.set(c.meridian_id, { text: c.text ?? "", book: c.book ?? "", chapter: c.chapter ?? "" });
+      }
+      const luo = queryAll(db, "SELECT * FROM luo_vessels");
+      const luoMap = new Map<string, { name: string; pointCode: string; connection: string; excerpt: string }>();
+      for (const l of luo) {
+        luoMap.set(l.parent_meridian, {
+          name: l.name ?? "", pointCode: l.point_code ?? "", connection: l.connection ?? "", excerpt: l.excerpt ?? "",
+        });
+      }
+      const pts = queryAll(db, "SELECT code, name, meridian_id, point_index FROM points ORDER BY meridian_id, point_index");
+      const byMeridian = new Map<string, Array<{ code: string; name: string; index: number | null }>>();
+      for (const p of pts) {
+        const list = byMeridian.get(p.meridian_id);
+        const item = { code: p.code, name: p.name, index: p.point_index ?? null };
+        if (list) list.push(item);
+        else byMeridian.set(p.meridian_id, [item]);
+      }
+      // 奇经成员（vessel_members 存的是该脉所辖穴位）
+      const vm = queryAll(
+        db,
+        `SELECT m.vessel_id, m.point_code, p.name FROM vessel_members m
+         LEFT JOIN points p ON p.code = m.point_code ORDER BY m.vessel_id, m.ordinal`,
+      );
+      const vesselMembers = new Map<string, Array<{ code: string; name: string }>>();
+      for (const m of vm) {
+        const list = vesselMembers.get(m.vessel_id);
+        const item = { code: m.point_code, name: m.name ?? m.point_code };
+        if (list) list.push(item);
+        else vesselMembers.set(m.vessel_id, [item]);
+      }
+      const vessels = queryAll(db, "SELECT id, name, chapter FROM vessels ORDER BY id");
+
+      const nameById = new Map<string, string>(ms.map((m: any) => [m.id, m.name]));
+      return {
+        contents: [{
+          uri: "data://meridian-info", mimeType: "application/json",
+          text: JSON.stringify({
+            meridians: ms.map((m: any) => ({
+              id: m.id, name: m.name, shortName: m.short_name ?? "",
+              hour: m.hour ?? null, branch: m.branch ?? "",
+              pairedId: m.paired_id ?? "", pairedName: nameById.get(m.paired_id) ?? "",
+              origin: m.origin ?? "", belonging: m.belonging ?? "",
+              connection: m.connection ?? "", junction: m.junction ?? "",
+              points: byMeridian.get(m.id) ?? [],
+              channel: channelMap.get(m.id) ?? null,
+              luo: luoMap.get(m.id) ?? null,
+            })),
+            vessels: vessels.map((v: any) => ({
+              id: v.id, name: v.name, chapter: v.chapter ?? "",
+              members: vesselMembers.get(v.id) ?? [],
+            })),
+          }),
+        }],
+      };
+    },
+  );
+
+  // 阅读层索引（INDEX）：告诉 AI「哪类数据在哪、用什么方式读」——只写路径与体量，不写结论
+  server.registerResource(
+    "data-index", "data://index",
+    { mimeType: "text/markdown", description: "数据底图索引：实体 → 可用数据 → 访问方式" },
+    async () => {
+      const db = await getDB();
+      const n = (sql: string) => Number(queryOne(db, sql)?.n ?? 0);
+      const points = n("SELECT COUNT(*) AS n FROM points");
+      const classics = n("SELECT COUNT(*) AS n FROM point_classics");
+      const classicPoints = n("SELECT COUNT(DISTINCT point_code) AS n FROM point_classics");
+      const books = (queryAll(db, "SELECT book_name, COUNT(*) AS n FROM point_classics GROUP BY book_name ORDER BY n DESC") as any[])
+        .map((b) => `${b.book_name} ${b.n}`).join("、");
+      const combos = n("SELECT COUNT(*) AS n FROM combinations");
+      const diseases = n("SELECT COUNT(DISTINCT disease_simp) AS n FROM combinations");
+      const modern = n("SELECT COUNT(*) AS n FROM point_indications_modern");
+      const technique = n("SELECT COUNT(*) AS n FROM point_technique");
+      const channel = n("SELECT COUNT(*) AS n FROM meridian_channel");
+      const luo = n("SELECT COUNT(*) AS n FROM luo_vessels");
+      const conf = n("SELECT COUNT(*) AS n FROM vessel_confluent");
+      const vessels = n("SELECT COUNT(*) AS n FROM vessels");
+      const members = n("SELECT COUNT(*) AS n FROM vessel_members");
+      const aliases = n("SELECT COUNT(*) AS n FROM points WHERE aliases IS NOT NULL AND aliases <> ''");
+      const md = `# 数据底图（AI 阅读入口）
+
+> 本文件只回答三件事：**有什么数据、体量多少、该用哪个工具/资源拿**。
+> 规则：需要精确过滤/计数/跨表 → 用工具；需要通读原文/上下文 → 读资源。
+> 工具只给定位符（书/卷/篇/行），原文永远从资源取，避免二次转述。
+
+## 1. 穴位（实体主表）
+- 量：${points} 个（361 标准穴 + 奇穴），别名 ${aliases} 穴
+- 查询：\`search_points\`（名/别名/拼音/编码，繁简自动归一，返回歧义提示）
+- 详情：\`query_point\`（定位、骨度、穴类、国标条款、现代主治、刺灸、多书古籍、八脉、络脉、本经病候）
+- 全集：\`data://points\`（${points} 条，~180KB，**只在需要全量遍历时读**）
+
+## 2. 古籍条文
+- 量：${classics} 条 / ${classicPoints} 穴 / 书：${books}
+- 阅读：\`data://point-classics\`（按穴聚合，带书名+卷+篇）
+- 全文：\`data://book/{classic_id}\`（整本原文，先读 \`data://index\` 确认 book id）
+- 工具：\`get_classic_text\`（按穴返回分组条文，含出处；不含整本）
+
+## 3. 病名与配穴
+- 量：${combos} 方 / ${diseases} 个病名（简体检索列 disease_simp）
+- 工具：\`get_combination\`（按病名繁简皆可，或按 point_code 反查该穴出现在哪些方）
+
+## 4. 主治
+- 现代主治：${modern} 条（WHO 2008，带页码）
+- 古籍刺灸：${technique} 条（刺入/灸壮/禁忌，来源《针灸甲乙经》卷三）
+- 阅读：\`query_point\` 已包含；无需单独资源
+
+## 5. 经络
+- 属性：14 正经（时辰/地支/表里/属络）；病候 ${channel} 条（灵枢·经脉 是动/所生病）；络脉 ${luo} 条；八脉交会 ${conf} 穴
+- 奇经：${vessels} 条 / ${members} 个成员穴
+- 阅读：\`data://meridian-info\`（一次拿全 20 条的能力集）
+- 工具：\`query_by_meridian\`（某经穴位）、\`trace_meridian\`（3D 动画）
+
+## 6. 症状与原理
+- 常见症状 7 个、原理 6 条：\`data://relations\`（含 pointRelations，前端同源）
+- 古籍病名见第 3 节，不要与「常见症状」混用
+
+## 7. 检索键（已落库，不必自行转换繁简）
+- \`points.name_simp / aliases_simp / pinyin_key\`
+- \`combinations.disease_simp\`
+- 奇穴无拼音（源数据缺），按名字或编码查
+`;
+      return { contents: [{ uri: "data://index", mimeType: "text/markdown", text: md }] };
     },
   );
 

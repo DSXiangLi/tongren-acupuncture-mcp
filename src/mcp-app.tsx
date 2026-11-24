@@ -21,6 +21,7 @@ import { DialogFloat } from "./dialog-float.tsx";
 import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
 import { BookDrawer } from "./book-drawer.tsx";
 import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx";
+import { MeridianScroll, type MeridianInfoData } from "./meridian-scroll.tsx";
 import { QuizBar, type QuizState } from "./quiz-bar.tsx";
 import type { RelationsData } from "./relations.ts";
 
@@ -88,6 +89,8 @@ function TcmApp() {
   const [bookAnnotation, setBookAnnotation] = useState<string | null>(null);
   const [pointNames, setPointNames] = useState<[string, string][]>([]);
   const [pointDetails, setPointDetails] = useState<Map<string, PointDetail>>(new Map());
+  /** 经络属性/病候/本经穴序（data://meridian-info，一次下发） */
+  const [meridianInfo, setMeridianInfo] = useState<MeridianInfoData | null>(null);
   /** 按穴古籍条文（data://point-classics，一次下发） */
   const [pointClassics, setPointClassics] = useState<Map<string, Array<{ book: string; volume: string; chapter: string; excerpt: string }>>>(new Map());
   const [displayMode, setDisplayMode] = useState<string>("inline");
@@ -248,6 +251,7 @@ function TcmApp() {
     [aiResult, pointNameMap],
   );
   const aiPointSet = useMemo(() => new Set(aiKnownCodes), [aiKnownCodes]);
+
 
   // Esc：优先关最上层的浮层（抽屉 → 对话 → 选中），这是桌面端肌肉记忆
   useEffect(() => {
@@ -515,6 +519,13 @@ function TcmApp() {
   const [isDomFullscreen, setIsDomFullscreen] = useState(false);
   // 宿主既不支持协议全屏、浏览器全屏又被拒时的兜底：App 内沉浸布局（隐藏多余 chrome）
   const [immersive, setImmersive] = useState(false);
+  // 经络卡（横版经卷）：选中任一经络/奇经即出现；自测与沉浸模式让位
+  const meridianScrollVisible = !!highlightedMeridian && !immersive && !quiz && !!meridianInfo;
+  // 底栏在窄窗口会折成两行（58px），56 会让经卷压住底栏 → 固定留 78
+  const scrollBottom = immersive ? 16 : 78;
+  /** 经卷实际高度 = min(216, 32vh)，卡片据此让位 */
+  const scrollHeight = meridianScrollVisible ? Math.min(216, Math.round(viewport.height * 0.32)) : 0;
+
 
   useEffect(() => {
     const sync = () => setIsDomFullscreen(!!document.fullscreenElement);
@@ -712,6 +723,12 @@ function TcmApp() {
         const regRes: any = await app.readServerResource({ uri: "data://regions" });
         if (!cancelled) setRegions(JSON.parse(regRes?.contents?.[0]?.text ?? '{"regions":[],"byPoint":{}}'));
 
+        // 经络属性 + 病候 + 本经穴序（经络卡用）
+        const miRes: any = await app.readServerResource({ uri: "data://meridian-info" });
+        if (!cancelled) {
+          try { setMeridianInfo(JSON.parse(miRes?.contents?.[0]?.text ?? "null")); } catch { setMeridianInfo(null); }
+        }
+
         // 按穴古籍条文（多书）：一次下发，本地按 code 索引
         const clsRes: any = await app.readServerResource({ uri: "data://point-classics" });
         if (!cancelled) {
@@ -806,7 +823,7 @@ function TcmApp() {
         canvasHeight={viewport.height}
         leftInset={browseOpen ? 272 : 0}
         topInset={quiz ? 96 : (scopeRegion || aiResult ? 84 : 50)}
-        bottomInset={immersive ? 16 : 56}
+        bottomInset={scrollBottom + scrollHeight}
         pointNames={pointNameMap}
         onDetail={(code) => callbacks.setCalloutMode(code, "expanded")}
         onClose={(code) => callbacks.closeCallout(code)}
@@ -822,6 +839,19 @@ function TcmApp() {
           const pts = relations?.principles?.[principle]?.points ?? [];
           if (pts.length) linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
         }}
+      />
+
+      <MeridianScroll
+        selectedId={highlightedMeridian}
+        data={meridianInfo}
+        leftInset={browseOpen ? 284 : 56}
+        bottomInset={scrollBottom}
+        onClose={() => { setHighlightedMeridian(null); sendControl("reset"); }}
+        onSelectPoint={(code) => {
+          setPanel(null);
+          linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" });
+        }}
+        onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
       />
 
       {loadingProgress >= 0 && loadingProgress < 100 && (
@@ -970,7 +1000,7 @@ function TcmApp() {
 
       {/* 左下角视角控制按钮 */}
       <div style={{
-        position: "absolute", bottom: immersive ? 16 : 60, left: browseOpen ? 284 : 12,
+        position: "absolute", bottom: (immersive ? 16 : 78) + scrollHeight, left: browseOpen ? 284 : 12,
         display: "flex", flexDirection: "column", gap: 4,
         background: "rgba(20,20,36,0.8)", borderRadius: 8, padding: 6,
         backdropFilter: "blur(12px)",

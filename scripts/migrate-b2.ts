@@ -24,6 +24,7 @@ const STEPS = [
   ["十二经病候", "scripts/migrate-channel.ts"],
   ["重复穴位登记", "scripts/migrate-duplicates.ts"],
   ["八脉交会清理", "scripts/migrate-confluent.ts"],
+  ["检索键（繁简/拼音）", "scripts/migrate-search-index.ts"],
 ] as const;
 
 let failed = false;

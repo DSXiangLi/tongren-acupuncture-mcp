@@ -729,6 +729,100 @@ async function main(): Promise<void> {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
 
+    // ---------- 13. 经络卡（横版经卷） ----------
+    console.log("\n[13] 经络卡：经卷 / 时辰 / 病候 / 表里 / 奇经");
+    if ((await frame.locator("[data-browse-panel]").count()) === 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(200);
+    }
+    await page.evaluate(() => (window as any).__host.callTool("trace_meridian", { meridian_id: "LU" }));
+    await page.waitForTimeout(1100);
+    check("选中经络 → 出现横版经卷", (await frame.locator('[data-meridian-scroll][data-meridian-id="LU"]').count()) === 1);
+    const scrollText = await frame.evaluate(() =>
+      (document.querySelector("[data-meridian-scroll]")?.textContent ?? "").replace(/\s+/g, " "));
+    check("经卷显示流注时辰（寅 03–05）", scrollText.includes("寅时") && scrollText.includes("03–05"), scrollText.slice(0, 40));
+    check("经卷显示表里经", scrollText.includes("表里") && scrollText.includes("手阳明大肠经"));
+    check("经卷显示属络（属肺·络大肠）", scrollText.includes("属肺") && scrollText.includes("络大肠"));
+    check("经卷分「是动则病 / 所生病」两段",
+      scrollText.includes("是动则病") && scrollText.includes("所生病") && scrollText.includes("是動則病肺脹滿"));
+    check("经卷列出本经 11 穴且按穴序",
+      (await frame.locator("[data-meridian-point]").count()) === 11
+      && (await frame.locator('[data-meridian-point="LU1"]').count()) === 1);
+
+    // 经卷点穴 → 开卡
+    await frame.locator('[data-meridian-point="LU7"]').first().click();
+    await page.waitForTimeout(900);
+    check("经卷里点穴直接开卡", (await cardText(frame)).includes("LU7"));
+    const noOverlap = await frame.evaluate(() => {
+      const c = document.querySelector("[data-callout]")?.getBoundingClientRect();
+      const m = document.querySelector("[data-meridian-scroll]")?.getBoundingClientRect();
+      return c && m ? c.bottom <= m.top + 1 : false;
+    });
+    check("卡片自动让位，不被经卷压住", noOverlap);
+
+    // 表里经切换
+    await frame.locator("[data-paired]").first().click();
+    await page.waitForTimeout(900);
+    check("点「表里」切到相表里的经", (await frame.locator('[data-meridian-scroll][data-meridian-id="LI"]').count()) === 1);
+
+    // 奇经：不显示十二经病候
+    await page.evaluate(() => (window as any).__host.callTool("trace_meridian", { meridian_id: "CHONG" }));
+    await page.waitForTimeout(900);
+    const vesselText = await frame.evaluate(() =>
+      (document.querySelector("[data-meridian-scroll]")?.textContent ?? "").replace(/\s+/g, " "));
+    check("奇经显示所辖穴位（冲脉 12 穴）", vesselText.includes("冲脉") && vesselText.includes("12 穴"), vesselText.slice(0, 40));
+    check("奇经不伪造十二经病候", !vesselText.includes("是动则病"));
+    await frame.locator('[aria-label="关闭经络"]').first().click();
+    await page.waitForTimeout(400);
+    check("关闭经卷", (await frame.locator("[data-meridian-scroll]").count()) === 0);
+
+    // ---------- 14. AI 侧：查穴 / 全字段 / 配穴 / 古籍 / 区域 ----------
+    console.log("\n[14] AI 侧工具：search_points / query_point / get_combination / get_classic_text / query_by_region");
+    const tool = async (name: string, args: any) =>
+      page.evaluate(([n, a]: any) => (window as any).__host.callTool(n, a), [name, args]);
+
+    const sTrad = await tool("search_points", { q: "陽陵泉" });
+    check("search_points 认繁体输入（陽陵泉 → GB34）",
+      sTrad?.structuredContent?.matches?.[0]?.code === "GB34", JSON.stringify(sTrad?.structuredContent?.matches?.map((m: any) => m.code)));
+
+    const sPinyin = await tool("search_points", { q: "hegu" });
+    check("search_points 认拼音（hegu → LI4）", sPinyin?.structuredContent?.matches?.[0]?.code === "LI4");
+
+    const sAmbig = await tool("search_points", { q: "冲阳" });
+    const ambCodes = (sAmbig?.structuredContent?.matches ?? []).map((m: any) => m.code).sort();
+    check("重名/别名冲突全部返回并标注",
+      ambCodes.includes("ST42") && ambCodes.includes("LI20") && sAmbig?.structuredContent?.ambiguous === true,
+      JSON.stringify(ambCodes));
+
+    const qp = await tool("query_point", { code: "LI4" });
+    const qpSc = qp?.structuredContent ?? {};
+    check("query_point 带现代主治（含页码）",
+      !!qpSc.indicationsModern?.text && qpSc.indicationsModern.page > 0, JSON.stringify(qpSc.indicationsModern)?.slice(0, 60));
+    check("query_point 带多书古籍（按书分组 ≥3 部）",
+      Object.keys(qpSc.classics?.byBook ?? {}).length >= 3, JSON.stringify(Object.keys(qpSc.classics?.byBook ?? {})));
+
+    const qpLu7 = await tool("query_point", { code: "LU7" });
+    const lu7Sc = qpLu7?.structuredContent ?? {};
+    check("query_point 带八脉（通任脉）", lu7Sc.confluent?.vesselName === "任脉", JSON.stringify(lu7Sc.confluent));
+    check("query_point 带络脉", String(lu7Sc.luo?.connection ?? "").includes("别走"), String(lu7Sc.luo?.connection));
+    check("query_point 带本经病候原文", String(lu7Sc.meridianChannel?.text ?? "").includes("是動則病"));
+
+    const comboS = await tool("get_combination", { disease: "中风" });
+    check("get_combination 认简体病名（中风 ≥1 方）",
+      (comboS?.structuredContent?.combinations?.length ?? 0) >= 1, `n=${comboS?.structuredContent?.combinations?.length}`);
+    const comboP = await tool("get_combination", { point_code: "LI4" });
+    check("get_combination 支持按穴反查", (comboP?.structuredContent?.combinations?.length ?? 0) >= 5);
+
+    const ct = await tool("get_classic_text", { point_code: "LI4" });
+    const ctBooks = [...new Set((ct?.structuredContent?.entries ?? []).map((e: any) => e.book))];
+    check("get_classic_text 读 point_classics（多书 ≥3 部）",
+      ct?.structuredContent?.source === "point_classics" && ctBooks.length >= 3, JSON.stringify(ctBooks));
+
+    const rg = await tool("query_by_region", { region: "手背" });
+    check("query_by_region 用归一区域（手背有穴）",
+      rg?.structuredContent?.source === "location_facts.region" && rg?.structuredContent?.count > 0,
+      JSON.stringify({ s: rg?.structuredContent?.source, c: rg?.structuredContent?.count }));
+
     check("全流程无 JS 报错", pageErrors.length === 0, pageErrors.slice(0, 2).join(" | "));
     ok = failed === 0;
   } catch (e) {
