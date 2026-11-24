@@ -5,7 +5,7 @@
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer, ResourceTemplate, type CallToolResult, type ReadResourceResult } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,7 +18,21 @@ const DIST_DIR = SERVER_FILE.endsWith(".ts")
   ? join(dirname(SERVER_FILE), "dist")
   : dirname(SERVER_FILE);
 
-const APP_URI = "ui://tcm-acupuncture/mcp-app.html";
+/**
+ * App HTML 的 URI 带构建指纹（文件 mtime）。
+ *
+ * 原因：宿主（WorkBuddy / Inspector）会按资源 URI 缓存 App HTML，
+ * 只用固定 URI 时，重新 `npm run build:app` 后同一个会话里仍然拿到旧包，
+ * 表现为「改了 UI 但重新打开还是老的」。指纹变了 → 资源 URI 变了 → 必然重新拉取。
+ */
+const APP_HTML_PATH = join(
+  fileURLToPath(import.meta.url).endsWith(".ts")
+    ? join(dirname(fileURLToPath(import.meta.url)), "dist")
+    : dirname(fileURLToPath(import.meta.url)),
+  "mcp-app.html",
+);
+const APP_BUILD_ID = existsSync(APP_HTML_PATH) ? String(Math.floor(statSync(APP_HTML_PATH).mtimeMs)) : "dev";
+const APP_URI = `ui://tcm-acupuncture/mcp-app.html?v=${APP_BUILD_ID}`;
 const WIKI_ROOT = WIKI_DIR;
 
 // === 数据路径（模块级，供 body/wiki 预读缓存复用，避免每次连接重建 server 时重复读盘） ===
@@ -1180,10 +1194,9 @@ export function createServer(): McpServer {
   registerAppResource(server, "中医针灸 3D 交互 App", APP_URI,
     { mimeType: RESOURCE_MIME_TYPE, description: "中医针灸 3D 交互 App" },
     async (): Promise<ReadResourceResult> => {
-      const htmlPath = join(DIST_DIR, "mcp-app.html");
       let html = "<html><body><h1>TCM Acupuncture App</h1><p>Connecting...</p></body></html>";
-      if (existsSync(htmlPath)) {
-        html = readFileSync(htmlPath, "utf-8");
+      if (existsSync(APP_HTML_PATH)) {
+        html = readFileSync(APP_HTML_PATH, "utf-8");
       }
       // 数据（3D 模型/表面投影/古籍）经 MCP 工具通道返回，App 无需 fetch 服务器端口，
       // 因此不注入服务器 origin，也不声明 connectDomains/resourceDomains（保持默认最严 CSP）。

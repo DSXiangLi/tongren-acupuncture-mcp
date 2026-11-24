@@ -154,6 +154,11 @@ tcm-acupuncture-app/
 - wiki/ 页面可由 LLM 编译和人工编辑，用 git 版本管理
 - 不引入向量数据库、不引入 ORM、不引入 Redux
 - **每轮改动必须跑 `npm run test:ui`**（真实 MCP 协议 + 真鼠标 + 3D 内部快照断言），失败先修实现
+- **改完前端要验证「宿主拿到的是新包」**：App HTML 的 URI 带构建指纹
+  （`ui://.../mcp-app.html?v=<mtime>`，见 `server/server.ts` 的 `APP_BUILD_ID`），
+  指纹变了宿主才会重新拉取。但**会话内**的 MCP App 走的是会话启动时那个 stdio 进程，
+  它加载的是当时的服务端代码 → 前端/资源改动要**新开一个会话**才能看到；
+  浏览器预览（`http://localhost:8080`，由 `tests/preview/serve.ts` + `server/main.ts` 支撑）可以即时验证
 - 数据脚本自带事实性验收（逐条回源比对），验收不过不写库
 - 界面只做「库里已有数据」；缺数据的字段整行不渲染，不留占位
 
