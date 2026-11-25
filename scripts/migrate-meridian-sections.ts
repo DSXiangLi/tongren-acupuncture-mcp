@@ -93,7 +93,7 @@ async function main() {
     if (!full.includes(r.text)) fail(`${r.id} 与原文不一致（para ${r.paraStart}-${r.paraEnd}）`);
   }
 
-  const sql = await initSqlJs({ locateFile: (f: string) => join(process.cwd(), "node_modules/sql.js/dist", f) });
+  const sql = await initSqlJs({ locateFile: (f: string) => join(process.cwd(), "node_modules/sql.js/dist", f), useOldExtensionFunctions: false });
   const db = new sql.Database(readFileSync(DB_PATH));
 
   // 老库补列（CREATE TABLE IF NOT EXISTS 不会加列）

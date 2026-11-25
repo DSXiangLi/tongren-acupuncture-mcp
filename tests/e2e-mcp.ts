@@ -97,6 +97,22 @@ async function main(): Promise<void> {
   const qp2 = await client.callTool({ name: "query_point", arguments: { code: "EX-HN3" } });
   check("query_point EX-HN3 → 印堂", (qp2.structuredContent as any)?.name === "印堂");
 
+  // 6c. 临床指南：资源 + 工具
+  const cgRes = await client.readResource({ uri: "data://clinical-guidelines" });
+  const cg = JSON.parse((cgRes.contents?.[0] as any)?.text ?? "{}");
+  check("data://clinical-guidelines 258 条 / 28 部指南",
+    cg.count >= 250 && new Set((cg.guides ?? []).map((g: any) => g.guidelineName)).size >= 28,
+    `${cg.count} 条 / ${new Set((cg.guides ?? []).map((g: any) => g.guidelineName)).size} 部`);
+  const cgOne = (cg.guides ?? []).find((g: any) => g.points?.length > 0);
+  check("指南条目带取穴与证据等级", !!cgOne?.grade && Array.isArray(cgOne?.points) && cgOne.points.length > 0,
+    `${cgOne?.diseaseModern} ${cgOne?.grade} ${cgOne?.points?.length} 穴`);
+  const qg = await client.callTool({ name: "query_guideline", arguments: { disease: "腰痛" } });
+  const qgSc = qg.structuredContent as any;
+  check("query_guideline 按病名查（腰痛）", (qgSc?.guides?.length ?? 0) > 0, `${qgSc?.guides?.length ?? 0} 条`);
+  const qg2 = await client.callTool({ name: "query_guideline", arguments: { point_code: "ST36" } });
+  check("query_guideline 按穴位反查（ST36）", ((qg2.structuredContent as any)?.guides?.length ?? 0) > 0,
+    `${(qg2.structuredContent as any)?.guides?.length ?? 0} 条`);
+
   // 6b. data://point-classics 必须带 bookId + vol，卡片「打开原文」才能一次跳对卷
   const pcRes = await client.readResource({ uri: "data://point-classics" });
   const pc = JSON.parse((pcRes.contents?.[0] as any)?.text ?? "{}");

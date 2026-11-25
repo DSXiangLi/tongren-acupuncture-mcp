@@ -71,12 +71,19 @@ export interface MeridianScrollProps {
   /** 当前选中的经络 id（14 正经）或奇经 id（CHONG/DAI/...） */
   selectedId: string | null;
   data: MeridianInfoData | null;
-  /** 正在循行（按钮切到「停止」） */
+  /** 正在循行（trace 非空） */
   tracing: boolean;
+  /** 循行已暂停（trace 保留，进度不前进） */
+  paused: boolean;
   /** 已点亮到第几穴（0 基） */
   traceStep: number;
   traceTotal: number;
+  /** 播放 / 暂停 */
   onToggleTrace: () => void;
+  /** 单步：学习者要停在某一穴想一想（手动时自动暂停） */
+  onStep: (dir: -1 | 1) => void;
+  /** 真正退出循行（清 trace） */
+  onStop: () => void;
   onClose: () => void;
   onSelectPoint: (code: string) => void;
   onSelectMeridian: (id: string) => void;
@@ -102,8 +109,8 @@ function splitChannel(text: string): { movement: string; generated: string } {
 
 export function MeridianScroll(props: MeridianScrollProps) {
   const {
-    selectedId, data, tracing, traceStep, traceTotal, onToggleTrace,
-    onClose, onSelectPoint, onSelectMeridian, leftInset, bottomInset,
+    selectedId, data, tracing, paused, traceStep, traceTotal, onToggleTrace,
+    onStep, onStop, onClose, onSelectPoint, onSelectMeridian, leftInset, bottomInset,
   } = props;
   // 单列分区：默认开「是动」与「穴序」，长病候与络脉默认收起
   const [open, setOpen] = useState<Record<string, boolean>>({ course: false, movement: true, generated: false, luo: false, points: true });
@@ -176,20 +183,44 @@ export function MeridianScroll(props: MeridianScrollProps) {
           {mer ? `本经 ${mer.points.length} 穴` : `所辖 ${vessel!.members.length} 穴`}
         </span>
         <div style={{ flex: 1 }} />
-        {/* 循行：依次点亮本经穴位 + 经线加粗流光（原来在底栏，点了等于再选一次同一条经） */}
-        <button
-          onClick={onToggleTrace}
-          data-trace-toggle=""
-          title={tracing ? "停止循行" : "按穴序依次点亮，感受走向"}
-          style={{
-            ...badge, cursor: "pointer", display: "flex", alignItems: "center", gap: 5,
-            borderColor: tracing ? "rgba(233,174,88,0.8)" : "rgba(200,168,107,0.38)",
-            background: tracing ? "rgba(233,174,88,0.22)" : "rgba(200,168,107,0.1)",
-            color: tracing ? "#f0c98a" : SEAL,
-          }}
-        >
-          <span aria-hidden>{tracing ? "■" : "▶"}</span>{tracing ? "停止" : "循行"}
-        </button>
+        {/* 循行控制：播放/暂停 + 单步 + 退出。
+            原来只有一个「循行」按钮（等价于再选中一次这条经）；
+            自动播放又不能停在某一穴，学习者跟不上 620ms/穴。 */}
+        <div style={{ display: "flex", alignItems: "center", gap: 3 }} data-trace-controls="">
+          <button
+            onClick={() => onStep(-1)}
+            data-trace-prev=""
+            title="上一穴（暂停在这一穴）"
+            style={{ ...badge, cursor: "pointer", padding: "2px 7px" }}
+          >‹</button>
+          <button
+            onClick={onToggleTrace}
+            data-trace-toggle=""
+            title={tracing ? (paused ? "继续循行" : "暂停") : "按穴序依次点亮，感受走向"}
+            style={{
+              ...badge, cursor: "pointer", display: "flex", alignItems: "center", gap: 5,
+              borderColor: tracing ? "rgba(233,174,88,0.8)" : "rgba(200,168,107,0.38)",
+              background: tracing ? "rgba(233,174,88,0.22)" : "rgba(200,168,107,0.1)",
+              color: tracing ? "#f0c98a" : SEAL,
+            }}
+          >
+            <span aria-hidden>{tracing ? (paused ? "▶" : "❚❚") : "▶"}</span>{tracing ? (paused ? "继续" : "暂停") : "循行"}
+          </button>
+          <button
+            onClick={() => onStep(1)}
+            data-trace-next=""
+            title="下一穴（暂停在这一穴）"
+            style={{ ...badge, cursor: "pointer", padding: "2px 7px" }}
+          >›</button>
+          {tracing && (
+            <button
+              onClick={onStop}
+              data-trace-stop=""
+              title="停止并退出循行"
+              style={{ ...badge, cursor: "pointer", padding: "2px 7px" }}
+            >■</button>
+          )}
+        </div>
         <button onClick={onClose} aria-label="关闭经络" title="关闭（Esc）" style={closeBtn} data-close="meridian">×</button>
       </div>
 
@@ -206,7 +237,9 @@ export function MeridianScroll(props: MeridianScrollProps) {
         <div style={{ padding: "5px 14px 6px", flexShrink: 0, borderBottom: `1px dashed ${LINE}` }} data-trace-bar="">
           <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11.5, color: "#f0c98a", marginBottom: 4 }}>
             <span>循行 {Math.min(traceStep + 1, traceTotal)} / {traceTotal}{current ? ` · ${current.name}（${current.code}）` : ""}</span>
-            <span style={{ color: MUTED }}>{traceStep + 1 >= traceTotal ? "循行完成" : "按穴序前进"}</span>
+            <span style={{ color: MUTED }}>
+              {paused ? (traceStep + 1 >= traceTotal ? "循行完成" : "已暂停 · 可 ‹ › 单步") : "按穴序前进"}
+            </span>
           </div>
           <div style={{ height: 3, borderRadius: 2, background: "rgba(200,168,107,0.18)", overflow: "hidden" }}>
             <div style={{ width: `${progress * 100}%`, height: "100%", background: "linear-gradient(90deg,#c8a86b,#f0c98a)" }} />

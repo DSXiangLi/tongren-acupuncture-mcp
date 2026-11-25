@@ -50,7 +50,7 @@ export function volNo(book: BookMeta, volume: string | null, chapter: string | n
 const flat = (s: string) => s.replace(/\s+/g, "");
 
 async function main() {
-  const sql = await initSqlJs({ locateFile: (f: string) => join(process.cwd(), "node_modules/sql.js/dist", f) });
+  const sql = await initSqlJs({ locateFile: (f: string) => join(process.cwd(), "node_modules/sql.js/dist", f), useOldExtensionFunctions: false });
   const db = new sql.Database(readFileSync(DB_PATH));
   const rows = (q: string): any[][] => {
     const r = db.exec(q);

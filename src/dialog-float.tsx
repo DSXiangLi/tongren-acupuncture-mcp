@@ -1,9 +1,11 @@
 /**
  * dialog-float.tsx — 对话浮层（用户提问 + AI 回答 + 症状快捷入口）
  *
- * 重构要点（关系驱动）：
- * - 顶部「常见症状」chips：无 AI 时点 chip 直接走症状数据点亮 3D
- * - AI 回答（answer_question 工具回填）在浮层内显示，回答里的穴位可点击联动
+ * 2026-11-25 改版（学习流程修复）：
+ * - **真正的会话**：AI 回答追加进消息流，不再是一块会被下一条覆盖的单例；
+ * - **超时兜底**：模型没走 answer_question 时，15s 后明确告知，而不是永久「正在思考」；
+ * - **「就这个问」**：卡片/古籍点「问 AI」后带着具体问题打开（seed），不用手打；
+ * - 回答里的穴位 chips 保留，可点了看 3D。
  */
 import { useState, useEffect, useRef } from "react";
 import { marked } from "marked";
@@ -31,24 +33,50 @@ export interface DialogFloatProps {
   onSymptomSelect?: (symptom: string) => void;
   /** 点回答里的穴位 → 点亮 3D */
   onAnswerPointClick?: (code: string) => void;
+  /** 「就这个问」：预填问题（nonce 变化才覆盖输入框） */
+  seed?: { q: string; nonce: number } | null;
 }
 
 interface Message {
   role: "user" | "assistant";
   text: string;
+  points?: string[];
+  /** 系统提示（超时/失败），样式弱化 */
+  hint?: boolean;
 }
 
-export function DialogFloat({ app, visible, onClose, relations, aiAnswer, pointNames, selectionContext, onSymptomSelect, onAnswerPointClick }: DialogFloatProps) {
+export function DialogFloat({ app, visible, onClose, relations, aiAnswer, pointNames, selectionContext, onSymptomSelect, onAnswerPointClick, seed }: DialogFloatProps) {
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [sending, setSending] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
+  /** 已消费的回答（避免同一份 aiAnswer 重复追加） */
+  const lastAnswerRef = useRef<string>("");
+  const timeoutRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [messages, aiAnswer]);
+  }, [messages, sending]);
+
+  // 「就这个问」：seed 变了才覆盖输入框（用户可能正在改字）
+  useEffect(() => {
+    if (!seed?.q) return;
+    setInput(seed.q);
+  }, [seed?.nonce]);
+
+  // AI 回答 → 追加为一条 assistant 消息（不是覆盖上一次）
+  useEffect(() => {
+    const answer = aiAnswer?.answer?.trim();
+    if (!answer || answer === lastAnswerRef.current) return;
+    lastAnswerRef.current = answer;
+    if (timeoutRef.current) { window.clearTimeout(timeoutRef.current); timeoutRef.current = null; }
+    setSending(false);
+    setMessages((prev) => [...prev, { role: "assistant", text: answer, points: aiAnswer?.points ?? [] }]);
+  }, [aiAnswer]);
+
+  useEffect(() => () => { if (timeoutRef.current) window.clearTimeout(timeoutRef.current); }, []);
 
   if (!visible) return null;
 
@@ -60,7 +88,7 @@ export function DialogFloat({ app, visible, onClose, relations, aiAnswer, pointN
     setSending(true);
 
     try {
-      // 仅在用户真正提问时，才把当前选中上下文交给模型（点击穴位不会触发）
+      // 仅在用户真正提问时，才把当前上下文交给模型（点击穴位不会触发）
       if (selectionContext) {
         await app.updateModelContext({ content: [{ type: "text", text: selectionContext }] });
       }
@@ -68,12 +96,21 @@ export function DialogFloat({ app, visible, onClose, relations, aiAnswer, pointN
         role: "user",
         content: [{ type: "text", text }],
       });
-      // 回答经 answer_question 工具回填（ontoolinput → aiAnswer），这里只提示
-      setMessages((prev) => [...prev, { role: "assistant", text: "已提问，正在思考…（回答会显示在这里并联动 3D 模型）" }]);
+      // 回答经 answer_question 工具回填；这里只挂一个超时兜底
+      if (timeoutRef.current) window.clearTimeout(timeoutRef.current);
+      timeoutRef.current = window.setTimeout(() => {
+        setSending(false);
+        setMessages((prev) => [...prev, {
+          role: "assistant",
+          hint: true,
+          text: "模型没有回填结构化回答（未调用 answer_question）。可以重试，或直接在 3D 上点穴位查看。",
+        }]);
+        timeoutRef.current = null;
+      }, 15000);
     } catch (e) {
-      setMessages((prev) => [...prev, { role: "assistant", text: "发送失败：" + (e as Error).message }]);
+      setSending(false);
+      setMessages((prev) => [...prev, { role: "assistant", hint: true, text: "发送失败：" + (e as Error).message }]);
     }
-    setSending(false);
   }
 
   const symptomNames = Object.keys(relations?.symptoms ?? {});
@@ -121,36 +158,27 @@ export function DialogFloat({ app, visible, onClose, relations, aiAnswer, pointN
         flex: 1, overflow: "auto", padding: "12px 16px",
         maxHeight: 260, minHeight: 60,
       }}>
-        {messages.length === 0 && !aiAnswer && (
+        {messages.length === 0 && (
           <div style={{ color: "#555", fontSize: 13, textAlign: "center", paddingTop: 20 }}>
             输入问题，例如"头痛应该按哪个穴位？"<br />或点击上方「常见症状」快速查看
           </div>
         )}
 
         {messages.map((m, i) => (
-          <div key={i} style={{
+          <div key={i} data-msg-role={m.hint ? "hint" : m.role} style={{
             marginBottom: 8, padding: "8px 12px", borderRadius: 8,
-            background: m.role === "user" ? "rgba(101,217,235,0.1)" : "rgba(255,255,255,0.05)",
-            color: m.role === "user" ? "#65d9eb" : "#ccc",
-            fontSize: 13, lineHeight: 1.5,
+            background: m.hint ? "rgba(200,168,107,0.08)" : m.role === "user" ? "rgba(101,217,235,0.1)" : "rgba(255,255,255,0.05)",
+            color: m.hint ? "#c8b48a" : m.role === "user" ? "#65d9eb" : "#ccc",
+            fontSize: m.hint ? 12 : 13, lineHeight: 1.5,
             alignSelf: m.role === "user" ? "flex-end" : "flex-start",
           }}>
-            {m.text}
-          </div>
-        ))}
-
-        {/* AI 回答（answer_question 回填） */}
-        {aiAnswer && (
-          <div style={{
-            padding: "10px 12px", borderRadius: 8, marginBottom: 8,
-            background: "rgba(101,217,235,0.06)", border: "1px solid rgba(101,217,235,0.2)",
-          }}>
-            <div style={{ fontSize: 12, color: "#65d9eb", marginBottom: 6 }}>AI 回答</div>
-            <div className="md-dark" dangerouslySetInnerHTML={{ __html: renderMarkdown(aiAnswer.answer) }} />
-            {aiAnswer.points.length > 0 && (
+            {m.role === "assistant" && !m.hint
+              ? <div className="md-dark" dangerouslySetInnerHTML={{ __html: renderMarkdown(m.text) }} />
+              : m.text}
+            {!!m.points?.length && (
               <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 12, color: "#888", lineHeight: "24px" }}>涉及穴位：</span>
-                {aiAnswer.points.map((p) => (
+                {m.points.map((p) => (
                   <button key={p} title={p} onClick={() => onAnswerPointClick?.(p)} style={{
                     padding: "2px 10px", border: "1px solid rgba(184,134,11,0.4)",
                     borderRadius: 10, background: "rgba(184,134,11,0.1)",
@@ -163,7 +191,7 @@ export function DialogFloat({ app, visible, onClose, relations, aiAnswer, pointN
               </div>
             )}
           </div>
-        )}
+        ))}
 
         {sending && (
           <div style={{ color: "#555", fontSize: 12, fontStyle: "italic" }}>AI 思考中...</div>
@@ -180,6 +208,7 @@ export function DialogFloat({ app, visible, onClose, relations, aiAnswer, pointN
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => e.key === "Enter" && send()}
           placeholder="输入问题..."
+          data-dialog-input=""
           style={{
             flex: 1, padding: "8px 12px", border: "1px solid rgba(255,255,255,0.1)",
             borderRadius: 6, background: "rgba(0,0,0,0.3)", color: "#e0e0e0",

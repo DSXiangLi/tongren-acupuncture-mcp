@@ -26,9 +26,9 @@ export interface BottomBarProps {
   onLibrary: () => void;
   onAsk: () => void;
   /** 打开浏览抽屉并切到指定视角 */
-  onBrowseLens: (lens: "symptom" | "region" | "meridian" | "point") => void;
+  onBrowseLens: (lens: import("./browse-panel.tsx").BrowseLens) => void;
   browseOpen: boolean;
-  browseLens: "symptom" | "region" | "meridian" | "point";
+  browseLens: import("./browse-panel.tsx").BrowseLens;
   /** 聚焦经络时只显示这一条经 */
   soloMeridian: boolean;
   onToggleSolo: () => void;
