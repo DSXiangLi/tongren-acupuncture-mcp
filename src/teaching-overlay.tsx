@@ -56,9 +56,9 @@ export interface TeachingOverlayProps {
 const MARKER_RADIUS = 0.0036;
 /** 经管半径：0.0022 在默认机位下约 2px（≈旧 1px 线的两倍宽） */
 const LINE_RADIUS = 0.0022;
-/** 聚焦/循行时加粗（≈3.2px） */
+/** 聚焦/循行时加粗（≈3.2px / 循行 4.3px）——循行要比「只是选中」明显粗一圈 */
 const LINE_RADIUS_FOCUS = 0.0034;
-const LINE_RADIUS_TRACE = 0.0036;
+const LINE_RADIUS_TRACE = 0.0046;
 /** 折线切段阈值：超过这个跳变视为支脉断点（LI/ST/SI/KI/BL 都有） */
 const POLYLINE_BREAK = 0.03;
 
@@ -628,7 +628,8 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       // 光晕管：只给当前聚焦/循行的那一条，additive 叠一层就算「流光」的静态底
       const halo = haloGroupRef.current;
       if (halo) {
-        const key = focusId ?? "";
+        // key 里带状态：聚焦 → 循行 时同一条经的光晕要重建（更粗、更亮）
+        const key = focusId ? `${focusId}:${s.trace?.id === focusId ? "trace" : "focus"}` : "";
         if (haloKeyRef.current !== key) {
           haloKeyRef.current = key;
           for (const o of halo.children as T.Mesh[]) {
@@ -636,21 +637,24 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
             (o.material as T.Material).dispose();
           }
           halo.clear();
-          if (key) {
-            const color = MERIDIAN_COLOR.get(key) ?? "#e9ae58";
+          if (focusId) {
+            const color = MERIDIAN_COLOR.get(focusId) ?? "#e9ae58";
+            const tracing = s.trace?.id === focusId;
             for (const entry of tubeEntriesRef.current) {
-              if (entry.id !== key) continue;
+              if (entry.id !== focusId) continue;
               const g = new T.TubeGeometry(entry.curve, Math.min(200, Math.max(16, entry.curve.points.length * 2)),
-                LINE_RADIUS * 2.4, 5, false);
+                (tracing ? LINE_RADIUS_TRACE : LINE_RADIUS_FOCUS) * 2.4, 5, false);
               const m = new T.Mesh(g, new T.MeshBasicMaterial({
-                color, transparent: true, opacity: 0.16, depthWrite: false, blending: T.AdditiveBlending,
+                // 循行时光晕更亮：用户要的「加粗 + 流光」里，流光是这条光晕 + 粒子 + 彗星
+                color, transparent: true, opacity: tracing ? 0.3 : 0.16, depthWrite: false,
+                blending: T.AdditiveBlending,
               }));
               m.frustumCulled = false;
               halo.add(m);
             }
           }
         }
-        halo.visible = s.showMeridians && !!key;
+        halo.visible = s.showMeridians && !!focusId;
       }
     };
 

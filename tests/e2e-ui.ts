@@ -948,7 +948,7 @@ async function main(): Promise<void> {
     await page.waitForTimeout(2000);
     const tr2 = await snap(frame);
     check("循行按穴序自动推进（2s 内 ≥3 穴）", (tr2?.selected.length ?? 0) >= 3, `lit=${tr2?.selected.length}`);
-    check("循行时经管加粗（半径 → 0.0036）", (tr2?.lineRadiusMax ?? 0) >= 0.0035, `r=${tr2?.lineRadiusMax}`);
+    check("循行时经管加粗（半径 → 0.0046，比聚焦 0.0034 更粗一圈）", (tr2?.lineRadiusMax ?? 0) >= 0.0045, `r=${tr2?.lineRadiusMax}`);
     const traceBar = await frame.evaluate(() => document.querySelector("[data-trace-bar]")?.textContent ?? "");
     check("经卷显示循行进度与当前穴", /循行 \d+ \/ 11/.test(traceBar), traceBar.replace(/\s+/g, " ").slice(0, 36));
     const courseTxt = await frame.evaluate(() => document.querySelector('[data-section="course"]')?.textContent ?? "");

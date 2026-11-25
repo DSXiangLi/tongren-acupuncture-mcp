@@ -1,0 +1,220 @@
+{
+  "results": [
+    {
+      "name": "找到 App iframe",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "3D 数据加载（785 个标记实例）",
+      "ok": true,
+      "detail": "total=785"
+    },
+    {
+      "name": "画面不是空白（整体亮度/方差）",
+      "ok": true,
+      "detail": "mean=93.8 sd=64.2"
+    },
+    {
+      "name": "人体区域有内容（彩色像素占比 >2%）",
+      "ok": true,
+      "detail": "colored=15.8%"
+    },
+    {
+      "name": "穴位按经络分色（≥6 个经的色相出现在画面里）",
+      "ok": true,
+      "detail": "LI:2.950% CV:2.812% SP:1.787% ST:0.764% GV:0.611% LU:0.359% BL:0.301% HT:0.155%"
+    },
+    {
+      "name": "选中出现 3D 光环（不换色也能看出点中）",
+      "ok": true,
+      "detail": "rings=1"
+    },
+    {
+      "name": "名称标签在穴位上方（≥18px）",
+      "ok": true,
+      "detail": "offset=53px"
+    },
+    {
+      "name": "紧凑卡只剩「详情」",
+      "ok": true,
+      "detail": "[\"详情\"]"
+    },
+    {
+      "name": "卡片不压住穴位",
+      "ok": true,
+      "detail": "card=[1048,315,220] anchor=[642,412]"
+    },
+    {
+      "name": "穴位本体没有被标签盖住（锚点邻域仍有高对比像素）",
+      "ok": true,
+      "detail": "121/121 个采样点"
+    },
+    {
+      "name": "展开卡有 详情/主治/古籍/关系",
+      "ok": true,
+      "detail": "×|详情|主治|古籍|关系"
+    },
+    {
+      "name": "卡内没有文字被截断",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "卡内文字对比度 ≥3（最低）",
+      "ok": true,
+      "detail": "min=3.67:1"
+    },
+    {
+      "name": "卡片不压底栏、不被右上视图组压住",
+      "ok": true,
+      "detail": "bar=false view=false"
+    },
+    {
+      "name": "展开后画面确实变化（像素差 >0.5%）",
+      "ok": true,
+      "detail": "diff=8.34%"
+    },
+    {
+      "name": "主治 tab 有现代主治+古籍主治两段",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "关系 tab 有配伍方与角色",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "经卷单列（无左右两列主体）",
+      "ok": true,
+      "detail": "cols=0"
+    },
+    {
+      "name": "五个折叠分区齐全",
+      "ok": true,
+      "detail": "course,movement,generated,luo,points"
+    },
+    {
+      "name": "经卷高度 ≈280px",
+      "ok": true,
+      "detail": "h=278.8"
+    },
+    {
+      "name": "经卷不压底栏",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "经卷文字对比度 ≥3",
+      "ok": true,
+      "detail": "min=3.65:1"
+    },
+    {
+      "name": "经卷内没有文字被截断",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "循行原文分区存在（默认收起，仅有标题）",
+      "ok": true,
+      "detail": "▸循行原文98 字 · 《黄帝内经·灵枢》"
+    },
+    {
+      "name": "循行已启动（traceId=LU）",
+      "ok": true,
+      "detail": "trace=LU"
+    },
+    {
+      "name": "按穴序推进（0.9s 1 穴 → 2.8s ≥3 穴）",
+      "ok": true,
+      "detail": "lit=1→4"
+    },
+    {
+      "name": "经管加粗（循行 0.0046）",
+      "ok": true,
+      "detail": "r=0.0046"
+    },
+    {
+      "name": "肺经色像素明显增多（加粗+光晕真的画出来了）",
+      "ok": true,
+      "detail": "0.78% → 1.00%"
+    },
+    {
+      "name": "经卷 chip 高亮数 = 3D 点亮数（同一时刻）",
+      "ok": true,
+      "detail": "chips=3 3D=3"
+    },
+    {
+      "name": "循行原文自动展开",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "经卷显示进度与当前穴",
+      "ok": true,
+      "detail": "循行 3 / 11 · 天府（LU3） 按穴序前进"
+    },
+    {
+      "name": "循行时画面在动（像素差 >1%）",
+      "ok": true,
+      "detail": "diff=4.56%"
+    },
+    {
+      "name": "停止后 traceId 清空",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "四分类计数正确（12/2/6/15）",
+      "ok": true,
+      "detail": "十二正经 12|任督二脉 2|奇经八脉 6|十五络脉 15"
+    },
+    {
+      "name": "十五络脉 15 条，含公孙/大包",
+      "ok": true,
+      "detail": "rows=15"
+    },
+    {
+      "name": "络脉列表区有内容（文字对比度足够）",
+      "ok": true,
+      "detail": "sd=35.2"
+    },
+    {
+      "name": "选奇经 → 点亮所辖 12 穴",
+      "ok": true,
+      "detail": "selected=12"
+    },
+    {
+      "name": "冲脉画面有变化（12 个光环/标记亮起）",
+      "ok": true,
+      "detail": "diff=42.01%"
+    },
+    {
+      "name": "窄视口卡片不压穴位",
+      "ok": true,
+      "detail": "card=[548,50,340] anchor=[451,411]"
+    },
+    {
+      "name": "窄视口卡片不压底栏",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "窄视口卡内文字无截断",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "窄视口画面仍完整（亮度/方差）",
+      "ok": true,
+      "detail": "sd=92.3"
+    },
+    {
+      "name": "全流程无 JS 报错",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "errors": []
+}

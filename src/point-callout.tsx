@@ -122,6 +122,8 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
   const ink = "#3a2e1e";
   const seal = "#8b2500";
   const gold = "#b8860b";
+  /** 小字号（穴码/穴位码）用深金：金 #b8860b 在羊皮纸上只有 2.55:1，看不清 */
+  const goldText = "#805c10";
 
   if (data.mode === "compact") {
     return (
@@ -135,7 +137,7 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
         width: cardWidth ?? 220, boxSizing: "border-box", borderLeft: `3px solid ${gold}`,
       }} data-callout={data.code} data-callout-mode="compact">
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2, color: ink }}>
-          {data.name}<span style={{ fontSize: 11, color: gold, marginLeft: 4 }}>{data.code}</span>
+          {data.name}<span style={{ fontSize: 11, color: goldText, marginLeft: 4 }}>{data.code}</span>
         </div>
         <div style={{ fontSize: 11, color: "#7a6a50", marginBottom: 4, borderBottom: `1px solid ${gold}22`, paddingBottom: 3 }}>
           {data.meridianName}{data.categories.length > 0 ? ` · ${data.categories.join("")}` : ""}
@@ -169,7 +171,7 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
       }}>
         <div>
           <span style={{ fontWeight: 700, fontSize: 18, color: ink }}>{data.name}</span>
-          <span style={{ fontSize: 11, color: gold, marginLeft: 6 }}>{data.code}</span>
+          <span style={{ fontSize: 11, color: goldText, marginLeft: 6 }}>{data.code}</span>
         </div>
         <button style={{ ...gBtn, padding: "2px 8px", fontSize: 14 }} onClick={onClose}>×</button>
       </div>
@@ -186,7 +188,7 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
             flex: 1, padding: "6px 0", fontSize: 12,
             background: data.activeTab === tab ? `${gold}15` : "transparent",
             border: "none", borderBottom: data.activeTab === tab ? `2px solid ${gold}` : "2px solid transparent",
-            color: data.activeTab === tab ? seal : "#9a8a70", cursor: "pointer",
+            color: data.activeTab === tab ? seal : "#6b5c44", cursor: "pointer",
             fontFamily: "inherit",
           }}>
             {tab === "basic" ? "详情" : tab === "indications" ? "主治" : tab === "classics" ? "古籍" : "关系"}
@@ -274,9 +276,9 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
   );
 }
 
-const srcHint: React.CSSProperties = { marginTop: 4, fontSize: 10.5, color: "#9a8a70" };
+const srcHint: React.CSSProperties = { marginTop: 4, fontSize: 10.5, color: "#6b5c44" };
 const ROLE_LABEL: Record<string, string> = { main: "主穴", core: "主穴", repeat: "复刺", addition: "配穴", classical: "古籍" };
-const emptyHint: React.CSSProperties = { fontSize: 12, color: "#9a8a70", marginBottom: 8 };
+const emptyHint: React.CSSProperties = { fontSize: 12, color: "#6b5c44", marginBottom: 8 };
 
 function pnum(p?: number | null): string {
   return p ? `，第 ${p} 页` : "";
@@ -300,7 +302,7 @@ function FactRow({ label, value, source, danger }: { label: string; value: strin
     <div style={{ display: "flex", gap: 8, fontSize: 12.5, lineHeight: 1.6, padding: "2px 0", borderBottom: "1px dashed rgba(184,134,11,0.18)" }}>
       <span style={{ flex: "0 0 44px", color: "#8b6a20" }}>{label}</span>
       <span style={{ flex: 1, color: danger ? "#8b2500" : "#3a2e1e", fontWeight: danger ? 600 : 400, wordBreak: "break-word" }}>{value}</span>
-      {source && <span style={{ flex: "0 0 auto", fontSize: 10, color: danger ? "#8b2500" : "#a89878" }}>{source}</span>}
+      {source && <span style={{ flex: "0 0 auto", fontSize: 10, color: danger ? "#8b2500" : "#6b5c44" }}>{source}</span>}
     </div>
   );
 }
@@ -325,7 +327,7 @@ function ClassicsPanel({ data, onClassic }: { data: PointCalloutData; onClassic:
       {books.map((book) => (
         <div key={book} style={{ marginBottom: 10 }}>
           <div style={{ fontSize: 11.5, color: "#8b2500", fontWeight: 600, marginBottom: 3 }}>
-            《{book}》<span style={{ color: "#a89878", fontWeight: 400 }}>· {groups.get(book)!.length} 条</span>
+            《{book}》<span style={{ color: "#6b5c44", fontWeight: 400 }}>· {groups.get(book)!.length} 条</span>
           </div>
           {groups.get(book)!.map((r, i) => (
             <div key={i} style={{ marginBottom: 6, paddingLeft: 8, borderLeft: "2px solid rgba(184,134,11,0.25)" }}>
@@ -379,14 +381,14 @@ function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, o
   );
 
   if (!hasRel) {
-    return <div style={{ color: "#9a8a70", fontSize: 12 }}>该穴暂无关联关系数据</div>;
+    return <div style={{ color: "#6b5c44", fontSize: 12 }}>该穴暂无关联关系数据</div>;
   }
 
   // 中文名优先，code 作次要小字
   const renderPointChip = (code: string) => {
     const name = pointNames?.get(code);
     return name ? (
-      <>{name}<small style={{ color: "#9a8a70", marginLeft: 3 }}>{code}</small></>
+      <>{name}<small style={{ color: "#6b5c44", marginLeft: 3 }}>{code}</small></>
     ) : code;
   };
 
@@ -416,13 +418,13 @@ function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, o
               <div key={c.id} style={{ marginBottom: 8 }}>
                 <div style={{ fontSize: 11.5, color: "#8b2500" }}>{c.name}</div>
                 {(c.pattern || c.sourceName) && (
-                  <div style={{ fontSize: 10, color: "#9a8a70", marginBottom: 2 }}>
+                  <div style={{ fontSize: 10, color: "#6b5c44", marginBottom: 2 }}>
                     {[c.pattern, c.sourceName].filter(Boolean).join(" · ")}
                   </div>
                 )}
                 {[...groups.keys()].sort((a, b) => order.indexOf(a) - order.indexOf(b)).map((role) => (
                   <div key={role} style={{ ...chipRow, marginBottom: 4 }}>
-                    <span style={{ fontSize: 10, color: "#9a8a70", alignSelf: "center", minWidth: 28 }}>
+                    <span style={{ fontSize: 10, color: "#6b5c44", alignSelf: "center", minWidth: 28 }}>
                       {ROLE_LABEL[role] ?? role}
                     </span>
                     {groups.get(role)!.map((p) => (
