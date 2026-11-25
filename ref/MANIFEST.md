@@ -24,7 +24,13 @@
 | `acusim/` | github.com/ZoeApokalypse/acuSim（XJTLU） | **CC BY 4.0** | 未取 | 174 穴多视角合成图（Blender）+ 2D/3D keypoints + 遮挡权重 | 与 BodyParts3D 不同源，**只作视觉定位研究参考**，坐标不采用 |
 | `fhIR-twcm/`（网页，不落盘） | build.fhir.org/ig/nricmig/Nricm_TWCMIG 的 `TWCMAcupuncturePoint` | 派生自 WHO *Standard Acupuncture Nomenclature* 2nd ed，原文版权属 WHO | 未取 | 穴位代码系统（FHIR CodeSystem，机器可读） | 仅作代码映射对照；不复制代码表 |
 | 海外教材（**不入 ref，只列名**） | Deadman《A Manual of Acupuncture》、Maciocia《Foundations / Practice of Chinese Medicine》、Cheng Xinnong《Chinese Acupuncture and Moxibustion》 | **商业版权** | 未取 | 英语世界院校主教材 | **只能买来对照**：定位颗粒度、章节组织、英文术语习惯；正文/图表不得入库。事实（归经/定位/主治）可用自己话重写 |
-| `bencaodian/` | bencaodian.org/data/v1/*.json | CC BY-SA 4.0（预期） | 0 | **未取到**：站点因 Netlify 配额暂停（返回 usage_exceeded） | 待站点恢复后重取；其 `acupoints.json`（208 穴）据说明含**针刺深度与手法、特定穴归属**，是 P2 的关键缺口 |
+| `Acu-EBG-dataset/` | gitee.com/tcmdoc/Acu-EBG-dataset | **AGPL-3.0** | 210KB（xlsx） | 28 部《循证针灸临床实践指南》整理成 258 行 × 16 列：病名/证型/诊断标准/PICO/**取穴**/**操作方法**/**疗程**/注意事项/结局指标/**推荐建议（GRADE）**/证据解释；另含 56 题（28 文本 + 28 情境）与 56 组 QA | **可用但要隔离**：只提取事实，派生数据文件单独标注 AGPL-3.0（见 `data/AGPL-NOTICE.md`），代码仍 MIT；不得把表原样并入 MIT 部分 |
+| `standards/gbt21709-*.pdf`（未落盘，openstd 在线阅读） | GB/T 21709《针灸技术操作规范》22 部分 | 国标（在线全文公开，**不可商业复制**） | 未取 | 艾灸/头针/耳针/三棱针/拔罐/穴位注射/皮肤针/皮内针/穴位敷贴/穴位埋线/电针/火针/芒针/鍉针/眼针/腹针/鼻针/口唇针/腕踝针/毫针基本刺法/毫针基本手法/刮痧；.23 热敏灸起草中 | **技能与手法的权威骨架**：提取事实（角度/深度/频率/时长/禁忌）并标 `GB/T 21709.NNN-YYYY §x`，不整篇复制 |
+| NBSDC 人体穴位知识图谱（未申请） | nbsdc.cn CSTR:16666.11.nbsdc.rt5fZiea（天津中医药大学/东北大学） | NBSDC 协议（CC 类），需注册申请 | 未取 | 1.67GB / 27 文件 / neo4j：疾病-症状-证型-穴位-操作手法 五层图谱 | 获批前不使用；获批后仅用于校验穴位-手法对应 |
+| NBSDC 中医施针手法数据集（未申请） | 国家基础学科公共科学数据中心（天津中医药大学） | 同上，需申请 | 未取 | 名老中医提插/捻转补泻的力度/速度/位移/角度/时间/频率参数，3 类病，位移精度 0.5–1mm、角度 0.2° | 手法量化研究参考，非操作规范 |
+| 香港《Evidence-based CM CPG for Stroke》 | chinmed-englishmed / Springer Open | **CC BY 4.0** | 未取 | 中风中西医诊断 + 针灸推荐 | 可引用/改编（署名） |
+
+| `bencaodian/` bencaodian.org/data/v1/*.json | CC BY-SA 4.0（预期） | 0 | **未取到**：站点因 Netlify 配额暂停（返回 usage_exceeded） | 待站点恢复后重取；其 `acupoints.json`（208 穴）据说明含**针刺深度与手法、特定穴归属**，是 P2 的关键缺口 |
 
 ## 许可红线（写代码前先看）
 

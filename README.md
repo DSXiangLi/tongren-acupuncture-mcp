@@ -84,6 +84,9 @@ ref/           外部数据源本地副本（**不入库**，见下）
 | WHO 培训/实践基准（2020）、ICTM 术语（2022） | 课程结构与术语对照 | who.int / iris.who.int | CC BY-NC-SA 3.0 IGO（IGO 版限政府间组织，其他方用 3.0/4.0 等价条款）→ **只引用事实，不整篇分发** |
 | AcuBench | 穴名代码与经络邻接交叉校验 | huggingface.co/datasets/fromhope/acubench | 数据 CC BY 4.0 / 代码 MIT（**待取**） |
 | AcuSim | 2D/3D 穴位定位研究 | github.com/ZoeApokalypse/acuSim | CC BY 4.0（**未取**） |
+| Acu-EBG | 治疗学/手法/疗程/推荐等级 | gitee.com/tcmdoc/Acu-EBG-dataset | **AGPL-3.0**（已取，258 行 / 28 部指南）→ 只提取事实并单独声明，代码仍 MIT |
+| GB/T 21709（22 部分） | 技能与手法操作规范 | openstd.samr.gov.cn | 国标（在线公开阅读）→ 提取事实并标条款，不整篇复制 |
+| NBSDC 穴位知识图谱 / 施针手法数据集 | 病症-穴位-手法图谱、手法参数 | nbsdc.cn | 需注册申请 → **获批前不使用** |
 | 海外教材（Deadman / Maciocia / Cheng） | 术语与章节结构对照 | 商业出版 | **商业版权，只能读不能复制** |
 | vAcuGene | 神经节段候选源 | GitHub | MIT，但**仓库为空，无数据** |
 | 历史摘录页 `legacy-excerpts/` | 对照 meridian-atlas 当时怎么整理 | 原 `wiki/sources/`（meridian-atlas 编纂） | AGPL 编纂内容 → **仅参考、不入库、不分发**；原文已改用 `data/books/`（笈成 CC0） |
