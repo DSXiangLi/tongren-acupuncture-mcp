@@ -81,6 +81,10 @@ ref/           外部数据源本地副本（**不入库**，见下）
 | WHO 2008 PDF | 定位文字核对 | WHO IRIS 10665/353407 | WHO 版权，公开下载 → 不整篇再分发 |
 | GB/T 12346-2021 / 40997-2021 PDF | 条款核对 | 国家标准全文公开系统 | 国标 → 不整篇再分发 |
 | 本草典 | 刺灸法/特定穴候选源 | bencaodian.org | CC BY-SA 4.0（预期）；**当前站点暂停，未取到** |
+| WHO 培训/实践基准（2020）、ICTM 术语（2022） | 课程结构与术语对照 | who.int / iris.who.int | CC BY-NC-SA 3.0 IGO（IGO 版限政府间组织，其他方用 3.0/4.0 等价条款）→ **只引用事实，不整篇分发** |
+| AcuBench | 穴名代码与经络邻接交叉校验 | huggingface.co/datasets/fromhope/acubench | 数据 CC BY 4.0 / 代码 MIT（**待取**） |
+| AcuSim | 2D/3D 穴位定位研究 | github.com/ZoeApokalypse/acuSim | CC BY 4.0（**未取**） |
+| 海外教材（Deadman / Maciocia / Cheng） | 术语与章节结构对照 | 商业出版 | **商业版权，只能读不能复制** |
 | vAcuGene | 神经节段候选源 | GitHub | MIT，但**仓库为空，无数据** |
 | 历史摘录页 `legacy-excerpts/` | 对照 meridian-atlas 当时怎么整理 | 原 `wiki/sources/`（meridian-atlas 编纂） | AGPL 编纂内容 → **仅参考、不入库、不分发**；原文已改用 `data/books/`（笈成 CC0） |
 

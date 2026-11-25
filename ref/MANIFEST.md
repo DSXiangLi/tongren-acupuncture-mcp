@@ -18,11 +18,19 @@
 | `standards/gbt12346-2021.pdf` | 上海中医药大学公开文件 | 国家标准（推荐性，全文公开系统可阅） | 481KB | GB/T 12346-2021《经穴名称与定位》48 页**扫描件**（无文字层） | **仅核对**：需看图/OCR；不整篇复制分发 |
 | `standards/gbt40997-2021.pdf` | 第三方转载（仅前 3 页预览） | 同上 | 32KB | GB/T 40997-2021《经外奇穴名称与定位》预览页 | 需另找全文；定位数据可从 openstd 在线预览逐条核对 |
 | `legacy-excerpts/` | 本项目早期从 meridian-atlas 整理出的穴位摘录页（原 `wiki/sources/`） | meridian-atlas（AGPL-3.0）编纂内容 + 公有领域原文 | 196KB | 大成卷六摘录（含白话摘要/校勘）、灵枢经脉/络脉整理、奇经八脉摘要、歌诀选段 | **仅参考、不入库、不分发**：白话与校勘是他人编纂成果；原文已改用 `data/books/`（笈成 CC0），见该目录 README |
+| `standards/who_training_2020.pdf` / `standards/who_practice_2020.pdf` | WHO《Benchmarks for the training / practice of acupuncture》(2020) | WHO 版权，默认 CC BY-NC-SA 3.0 IGO（IGO 版仅限政府间组织，其他方用 CC BY-NC-SA 3.0/4.0 等价条款） | 未取 | 培训基准含**完整课程结构与学时**（经络腧穴 128h、技能 128h、治疗学 208h…合计 1568/2468）；实践基准含禁刺部位与不良事件处置 | **仅引用事实**（学时、科目、安全边界），不整篇分发；已整理成对照表见 `docs/research/现代针灸教材与开放课程调研.md` §四 |
+| `standards/who_ictm_2022.pdf` | WHO《International Standard Terminologies on Traditional Chinese Medicine》(2022) | 同上（CC BY-NC-SA 3.0 IGO） | 未取 | 453 页 / **3415 条术语**，中英对照 + 定义（证候、治法、脏腑、经络） | **仅核对术语**：用于统一英文名/定义，不复制词表；若做衍生数据须按 CC BY-NC-SA 标注 |
+| `acubench/` | huggingface.co/datasets/fromhope/acubench | 数据 **CC BY 4.0**，代码 MIT；明示**不含** AcuKG | 未取（HF 抓取失败，待重试） | `who_acupoints.csv`（WHO 361 穴）、`meridian_adjacency.csv`（经络邻接）、`sample_labels.jsonl` | **可用**：做穴名代码与经络邻接的独立交叉校验；署名 AcuBench（Taewan You, 2026） |
+| `acusim/` | github.com/ZoeApokalypse/acuSim（XJTLU） | **CC BY 4.0** | 未取 | 174 穴多视角合成图（Blender）+ 2D/3D keypoints + 遮挡权重 | 与 BodyParts3D 不同源，**只作视觉定位研究参考**，坐标不采用 |
+| `fhIR-twcm/`（网页，不落盘） | build.fhir.org/ig/nricmig/Nricm_TWCMIG 的 `TWCMAcupuncturePoint` | 派生自 WHO *Standard Acupuncture Nomenclature* 2nd ed，原文版权属 WHO | 未取 | 穴位代码系统（FHIR CodeSystem，机器可读） | 仅作代码映射对照；不复制代码表 |
+| 海外教材（**不入 ref，只列名**） | Deadman《A Manual of Acupuncture》、Maciocia《Foundations / Practice of Chinese Medicine》、Cheng Xinnong《Chinese Acupuncture and Moxibustion》 | **商业版权** | 未取 | 英语世界院校主教材 | **只能买来对照**：定位颗粒度、章节组织、英文术语习惯；正文/图表不得入库。事实（归经/定位/主治）可用自己话重写 |
 | `bencaodian/` | bencaodian.org/data/v1/*.json | CC BY-SA 4.0（预期） | 0 | **未取到**：站点因 Netlify 配额暂停（返回 usage_exceeded） | 待站点恢复后重取；其 `acupoints.json`（208 穴）据说明含**针刺深度与手法、特定穴归属**，是 P2 的关键缺口 |
 
 ## 许可红线（写代码前先看）
 
 - **CC BY-SA 4.0**（Acu361、本草典）：可商用、可改，但衍生数据必须同协议分发并署名 → 若入库，`wiki/` 相关页面需带署名与协议声明。
+- **CC BY-NC-SA 3.0 IGO**（WHO 全部出版物）：WHO 官网明确「IGO 版只限政府间组织使用」，个人/企业应按 **CC BY-NC-SA 3.0 或 4.0** 的等价条款使用 → 可引用事实并署名，**不整篇分发**；基于其内容生成的衍生数据须以 CC BY-NC-SA 标注（与项目 MIT 并存时在文件头写明哪部分来自 WHO）。
+- **CC BY 4.0**（AcuBench、AcuSim）：可入库，署名即可。
 - **CC BY-NC-ND 4.0**（《针灸临床实践指南数据集》Scientific Data 2026）：**不可**改作、不可商用 → 只能阅读后用自己的话重写事实，不能整表搬运。
 - **无许可仓库**（AcuKG、TCM-Ancient-Books）：默认"保留所有权利"→ 只能内部参考，不随产品分发。
 - **AGPL-3.0**（meridian-atlas 上游，已在 `docs/source/`）：只引用事实数据，不复制代码；本项目 MIT 不受污染。
