@@ -4,38 +4,45 @@ code: EX-HN11
 name: 海泉
 pinyin: 
 meridian: EX-HN
+meridian_name: 经外奇穴（头颈部）
 categories: []
 region: 口腔内
 bilateral: true
 catalog: extra
+standard: GB/T 12346-2021 §7.1.10
+classics_refs: 0
+derived_from: [points, location_facts, location_relations, point_categories, combination_points]
 ---
 
 # 海泉 EX-HN11
 
 ## 基本信息
 
-- **归经**：EX-HN
+- **归经**：经外奇穴（头颈部）
 - **穴类**：—
 - **定位**：口腔内（GB/T 12346-2021 §7.1.10）
+- **左右**：双侧
 
 ## 3D 位置
 
-- 坐标：待导入
-- 区域：口腔内
-
-
-## 主治
-
-（待古籍编译填充）
-
-## 古籍记载
-
-（待古籍编译填充）
+- 坐标：[0.000258, 1.536133, 0.112431]
+- 体表区域：口腔内
+- 来源：meridian-atlas additionsTPS-aligned
 
 ## 配伍
 
-（待配穴数据填充）
+共见于 4 方（按引文出处回溯：`data://relations` 的 point-combination 边）。
 
-## 神经解剖
+### 主穴（3）
 
-（待神经节段数据填充）
+- 口內生瘡 〔治症總要〔第28〕〕 — 针灸大成·卷九·治症總要
+- 單乳蛾症 〔治症總要〔第12〕〕 — 针灸大成·卷九·治症總要
+- 重舌，腰痛 〔治症總要〔第14〕〕 — 针灸大成·卷九·治症總要
+
+### 重复出现（1）
+
+- 消渴 〔治症總要〔第85〕〕 — 针灸大成·卷九·治症總要
+
+---
+
+> 本页由 `scripts/render-wiki-from-db.ts` 从 `data/tcm.db` 生成，勿手工编辑。

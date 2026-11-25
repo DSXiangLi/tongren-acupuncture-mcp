@@ -42,6 +42,9 @@ async function main(): Promise<void> {
   const client = new Client({ name: "e2e-test", version: "1.0.0" });
   await client.connect(transport);
 
+  // UI 资源 URI 带构建指纹（?v=<mtime>），宿主据此判断是否换包，不能写死无参 URI
+  const UI_URI_RE = /^ui:\/\/tcm-acupuncture\/mcp-app\.html(\?v=\d+)?$/;
+
   // 1. 工具注册（数据通道已改走 resource，工具数 = 12）
   const tools = await client.listTools();
   const names = new Set(tools.tools.map((t) => t.name));
@@ -51,27 +54,22 @@ async function main(): Promise<void> {
   }
   // 工具定义里也必须带 _meta.ui.resourceUri（宿主在 tools/list 时据此预取 widget HTML）
   const oaaTool = tools.tools.find((t) => t.name === "open_acupuncture_app") as any;
-  check(
-    "open_acupuncture_app tool definition carries _meta.ui.resourceUri",
-    oaaTool?._meta?.ui?.resourceUri === "ui://tcm-acupuncture/mcp-app.html",
-    oaaTool?._meta?.ui?.resourceUri ?? "missing",
-  );
+  const toolUri = oaaTool?._meta?.ui?.resourceUri as string | undefined;
+  check("open_acupuncture_app tool definition carries _meta.ui.resourceUri",
+    !!toolUri && UI_URI_RE.test(toolUri) && toolUri.includes("?v="), toolUri ?? "missing");
 
   // 2. 资源注册
   const resources = await client.listResources();
-  check(
-    "ui resource registered",
-    resources.resources.some((r) => r.uri === "ui://tcm-acupuncture/mcp-app.html"),
-  );
+  check("ui resource registered",
+    resources.resources.some((r) => UI_URI_RE.test(r.uri)),
+    resources.resources.map((r) => r.uri).filter((u) => u.includes("mcp-app")).join(",") || "missing");
 
   // 2b. open_acupuncture_app 调用结果必须带 _meta.ui.resourceUri（宿主据此渲染 widget）
   const oaa = await client.callTool({ name: "open_acupuncture_app", arguments: { initial_view: "front" } });
   const oaaMeta = (oaa as any)?._meta as any;
-  check(
-    "open_acupuncture_app CallToolResult carries _meta.ui.resourceUri",
-    oaaMeta?.ui?.resourceUri === "ui://tcm-acupuncture/mcp-app.html",
-    oaaMeta?.ui?.resourceUri ?? "missing",
-  );
+  const callUri = oaaMeta?.ui?.resourceUri as string | undefined;
+  check("open_acupuncture_app CallToolResult carries _meta.ui.resourceUri",
+    !!callUri && UI_URI_RE.test(callUri), callUri ?? "missing");
 
   // 3. query_point
   const qp = await client.callTool({ name: "query_point", arguments: { code: "LI4" } });
@@ -92,8 +90,8 @@ async function main(): Promise<void> {
   const qp2 = await client.callTool({ name: "query_point", arguments: { code: "EX-HN3" } });
   check("query_point EX-HN3 → 印堂", (qp2.structuredContent as any)?.name === "印堂");
 
-  // 7. UI 资源读取
-  const rr = await client.readResource({ uri: "ui://tcm-acupuncture/mcp-app.html" });
+  // 7. UI 资源读取（用工具实际下发的带指纹 URI）
+  const rr = await client.readResource({ uri: callUri ?? "ui://tcm-acupuncture/mcp-app.html" });
   const content = rr.contents?.[0];
   const html = content && "text" in content ? content.text : "";
   check("resource html loaded (>10KB)", html.length > 10000, `${Math.round(html.length / 1024)}KB`);

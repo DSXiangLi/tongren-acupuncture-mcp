@@ -4,10 +4,14 @@ code: TE9
 name: 四渎
 pinyin: Sidu
 meridian: TE
+meridian_name: 手少阳三焦经
 categories: []
 region: 前臂后侧
 bilateral: true
 catalog: standard
+standard: GB/T 12346-2021 §5.10.9
+classics_refs: 4
+derived_from: [points, location_facts, location_relations, point_categories, point_indications_modern, point_classics]
 ---
 
 # 四渎 TE9
@@ -17,30 +21,35 @@ catalog: standard
 - **归经**：[[meridians/TE-手少阳三焦经|手少阳三焦经]] 第9穴
 - **穴类**：—
 - **定位**：前臂后侧（GB/T 12346-2021 §5.10.9）
+- **取穴**：从尺骨鹰嘴尖下5寸；尺骨与桡骨间隙中点
+- **左右**：双侧
 
 ## 3D 位置
 
 - 坐标：[0.247965, 1.022429, -0.057767]
-- 区域：arm
+- 体表区域：前臂后侧
 - 来源：旧铜人逐穴种子，经同区域参考点加权姿态适配；运行时射线吸附皮肤。未经逐穴专业审核。
 
 ## 主治
 
-耳聋、下齿龋痛（本条古籍记载节选）。
+**现代主治**（WHO 2008；Chinese Acupuncture and Moxibustion, 1999（经 TARA 整理） 第 162 页）
+
+- 耳聋、牙痛、偏头痛、声音嘶哑。
+
+> 整理方式：从来源提取常见主治关键词；非全文翻译
 
 ## 古籍记载
 
-### 《针灸大成》卷六·卷七·十
+| 书 | 卷 | 篇 | 条数 |
+|---|---|---|---|
+| 针灸大成 | 卷七 | 手少陽經穴主治 | 1 |
+| 针灸甲乙经 | 卷十二 | 手太陽少陽脈動發耳病第五 | 1 |
+| 针灸甲乙经 | 卷十二 | 手足陽明脈動發口齒病第六 | 1 |
+| 针灸资生经 | 針灸資生經第一 | 手少陽三焦經左右二十四穴 | 1 |
 
-> 耳聾下齒齲痛
+> 原文不在此页复制。取全文：工具 `get_classic_text(point_code="TE9")`；
+> 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。
 
-白话：耳聋、下齿龋痛（本条古籍记载节选）。
-出处：[[sources/zhenjiu_dajeng/vol6#TE9|原文]]
+---
 
-## 配伍
-
-（待配穴数据填充）
-
-## 神经解剖
-
-（待神经节段数据填充）
+> 本页由 `scripts/render-wiki-from-db.ts` 从 `data/tcm.db` 生成，勿手工编辑。

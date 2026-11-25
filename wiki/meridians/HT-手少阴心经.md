@@ -7,36 +7,36 @@ hour: 11
 branch: 午
 paired: SI
 next: SI
+point_count: 9
+derived_from: [meridians, points, location_facts, meridian_channel, luo_vessels]
 ---
 
 # 手少阴心经
 
 ## 经脉循行
 
-起于心中，属心（心系），络小肠。
-
-交接：手小指：心经至小指内侧端，小肠经由小指端起。
-
-**分段**（《灵枢·经脉》）：
-
-
-详见：[[sources/lingshu/jingmai#meridian-HT|原文]]
+- 起于心中，属心，络小肠。
+- 交接：目内眦
+- 原文定位：《黄帝内经灵枢集注》卷二·经脉第十（「是动则病 / 所生病」两段）
+  取全文：`data://book/lingshu_jizhu/2` 或工具 `get_classic_text`。
+- 备注：体表经穴顺序示意；未显示完整体内分支，三维位置待专业校准。
 
 ## 属络关系
 
 - 属：心 / 络：小肠
 - 表里经：[[meridians/SI-手太阳小肠经|手太阳小肠经]]
+- 下一条经：[[meridians/SI-手太阳小肠经|手太阳小肠经]]
+
+## 络脉
+
+- 手少阴络脉（络穴 [[points/HT5-通里|HT5]]）
+- 通里分出，上行入心中，联系舌根和目系；并与手太阳相联系。
+- 别走：别走手太阳
 
 ## 穴位序列（9穴）
 
 [[points/HT1-极泉|极泉]] → [[points/HT2-青灵|青灵]] → [[points/HT3-少海|少海]] → [[points/HT4-灵道|灵道]] → [[points/HT5-通里|通里]] → [[points/HT6-阴郄|阴郄]] → [[points/HT7-神门|神门]] → [[points/HT8-少府|少府]] → [[points/HT9-少冲|少冲]]
 
-## 穴序歌
+---
 
-> 九穴午时手少阴，极泉青灵少海深，灵道通里阴郄邃，神门少府少冲寻。
-
-出处：https://m.gushiwen.cn/guwen/bookv_09a6c05a4cf4.aspx
-
-## 相关原理
-
-（待编译填充）
+> 本页由 `scripts/render-wiki-from-db.ts` 从 `data/tcm.db` 生成，勿手工编辑。

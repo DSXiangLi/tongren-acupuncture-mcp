@@ -4,10 +4,14 @@ code: LU3
 name: 天府
 pinyin: Tianfu
 meridian: LU
+meridian_name: 手太阴肺经
 categories: []
 region: 臂前外侧
 bilateral: true
 catalog: standard
+standard: GB/T 12346-2021 §5.1.3
+classics_refs: 4
+derived_from: [points, location_facts, location_relations, point_categories, point_indications_modern, point_classics]
 ---
 
 # 天府 LU3
@@ -17,30 +21,35 @@ catalog: standard
 - **归经**：[[meridians/LU-手太阴肺经|手太阴肺经]] 第3穴
 - **穴类**：—
 - **定位**：臂前外侧（GB/T 12346-2021 §5.1.3）
+- **取穴**：从腋前纹头下3寸；肱二头肌桡侧缘处
+- **左右**：双侧
 
 ## 3D 位置
 
 - 坐标：[0.233331, 1.258275, 0.002062]
-- 区域：arm
+- 体表区域：臂前外侧
 - 来源：旧铜人逐穴种子，经同区域参考点加权姿态适配；运行时射线吸附皮肤。未经逐穴专业审核。
 
 ## 主治
 
-暴痹、口鼻出血、喘息、寒热、目眩（本条古籍记载节选）。
+**现代主治**（WHO 2008；Chinese Acupuncture and Moxibustion, 1999（经 TARA 整理） 第 27 页）
+
+- 哮喘、鼻衄、上臂内侧痛。
+
+> 整理方式：从来源提取常见主治关键词；非全文翻译
 
 ## 古籍记载
 
-### 《针灸大成》卷六·卷六·九
+| 书 | 卷 | 篇 | 条数 |
+|---|---|---|---|
+| 针灸大成 | 卷六 | 手太陰經穴主治 | 1 |
+| 针灸甲乙经 | 卷九 | 邪在肺五臟六腑受病發咳逆上氣第三 | 1 |
+| 针灸甲乙经 | 卷十 | 陽受病發風第二（下） | 1 |
+| 针灸资生经 | 針灸資生經第一 | 手太陰肺經左右十八穴 | 1 |
 
-> 主暴痺口鼻衄血
+> 原文不在此页复制。取全文：工具 `get_classic_text(point_code="LU3")`；
+> 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。
 
-白话：暴痹、口鼻出血、喘息、寒热、目眩（本条古籍记载节选）。
-出处：[[sources/zhenjiu_dajeng/vol6#LU3|原文]]
+---
 
-## 配伍
-
-（待配穴数据填充）
-
-## 神经解剖
-
-（待神经节段数据填充）
+> 本页由 `scripts/render-wiki-from-db.ts` 从 `data/tcm.db` 生成，勿手工编辑。

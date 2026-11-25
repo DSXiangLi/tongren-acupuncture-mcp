@@ -4,10 +4,14 @@ code: GB1
 name: 瞳子髎
 pinyin: Tongziliao
 meridian: GB
+meridian_name: 足少阳胆经
 categories: []
 region: 头部
 bilateral: true
 catalog: standard
+standard: GB/T 12346-2021 §5.11.1
+classics_refs: 1
+derived_from: [points, location_facts, location_relations, point_categories, point_indications_modern, point_classics]
 ---
 
 # 瞳子髎 GB1
@@ -17,30 +21,32 @@ catalog: standard
 - **归经**：[[meridians/GB-足少阳胆经|足少阳胆经]] 第1穴
 - **穴类**：—
 - **定位**：头部（GB/T 12346-2021 §5.11.1）
+- **取穴**：从目外眦外侧0.5寸
+- **左右**：双侧
 
 ## 3D 位置
 
 - 坐标：[0.052915, 1.613090, 0.094412]
-- 区域：head
+- 体表区域：头部
 - 来源：旧铜人逐穴种子，经同区域参考点加权姿态适配；运行时射线吸附皮肤。未经逐穴专业审核。
 
 ## 主治
 
-目翳、视物不明、远视不清、眼赤痛、流泪、目眦痒、头痛、喉痹（本条古籍记载节选）。
+**现代主治**（WHO 2008；Chinese Acupuncture and Moxibustion, 1999（经 TARA 整理） 第 172 页）
+
+- 头痛、眼痛、流泪。
+
+> 整理方式：从来源提取常见主治关键词；非全文翻译
 
 ## 古籍记载
 
-### 《针灸大成》卷六·卷七·十六
+| 书 | 卷 | 篇 | 条数 |
+|---|---|---|---|
+| 针灸大成 | 卷七 | 足少陽經穴主治 | 1 |
 
-> 赤痛淚出
+> 原文不在此页复制。取全文：工具 `get_classic_text(point_code="GB1")`；
+> 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。
 
-白话：目翳、视物不明、远视不清、眼赤痛、流泪、目眦痒、头痛、喉痹（本条古籍记载节选）。
-出处：[[sources/zhenjiu_dajeng/vol6#GB1|原文]]
+---
 
-## 配伍
-
-（待配穴数据填充）
-
-## 神经解剖
-
-（待神经节段数据填充）
+> 本页由 `scripts/render-wiki-from-db.ts` 从 `data/tcm.db` 生成，勿手工编辑。

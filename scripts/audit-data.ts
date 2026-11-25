@@ -92,52 +92,49 @@ add("经络", "十二经病候（是动/所生病）", q1("SELECT COUNT(*) FROM 
 add("经络", "八脉交会穴", q1("SELECT COUNT(*) FROM vessel_confluent"), 8, "", "8");
 add("经络", "络脉条目", q1("SELECT COUNT(*) FROM luo_vessels"), 15, "", "15+");
 
-// ---------------- 知识库层 ----------------
+// ---------------- 知识库层（wiki 是 L4 派生物，判据看 frontmatter 声明的数据源） ----------------
 const pointFiles = readdirSync(join(WIKI_DIR, "points")).filter((f) => f.endsWith(".md"));
-let indFilled = 0, indChars = 0, classicQuote = 0, comboFilled = 0, innFilled = 0;
+let indFilled = 0, indChars = 0, classicQuote = 0, comboFilled = 0, techFilled = 0;
 let pageBytes = 0;
 const noClassic: string[] = [];
 for (const f of pointFiles) {
   const t = readFileSync(join(WIKI_DIR, "points", f), "utf-8").replace(/\r\n/g, "\n");
   pageBytes += t.length;
-  const m = t.match(/## 主治\n\n([\s\S]*?)\n\n##/);
-  if (m && m[1].trim().length > 5) { indFilled++; indChars += m[1].trim().length; }
-  if (/^> /m.test(t)) classicQuote++; else noClassic.push(f);
-  if (!/待配穴数据填充/.test(t)) comboFilled++;
-  if (!/待神经节段数据填充/.test(t)) innFilled++;
+  const derived = /^derived_from:\s*\[([^\]]*)\]/m.exec(t)?.[1] ?? "";
+  const indM = /## 主治\n\n([\s\S]*?)\n\n##/.exec(t);
+  if (derived.includes("point_indications_modern")) { indFilled++; indChars += indM?.[1].trim().length ?? 0; }
+  if (Number(/^classics_refs:\s*(\d+)/m.exec(t)?.[1] ?? 0) > 0) classicQuote++;
+  else noClassic.push(f);
+  if (derived.includes("combination_points")) comboFilled++;
+  if (derived.includes("point_technique")) techFilled++;
 }
-add("知识库·穴位", "穴位页", pointFiles.length, nPoints, "缺 7 页（印堂等别名重复）", "420");
-add("知识库·穴位", "主治有正文", indFilled, pointFiles.length, `平均 ${Math.round(indChars / Math.max(1, indFilled))} 字（全部来自《针灸大成》卷六）`, "100% 且 ≥150 字");
-add("知识库·穴位", "有古籍引文", classicQuote, pointFiles.length, `无引文 ${noClassic.length} 页（多为奇穴）`, "100%");
-add("知识库·穴位", "有配穴段", comboFilled, pointFiles.length, "413 页全为「待配穴数据填充」", "≥70%");
-add("知识库·穴位", "有神经段", innFilled, pointFiles.length, "413 页全为「待神经节段数据填充」", "≥80%");
-add("知识库·穴位", "平均页字节", Math.round(pageBytes / pointFiles.length), 3000, "模板骨架约 500-600 字节", "≥3000");
+add("知识库·穴位", "穴位页", pointFiles.length, nPoints, "含 58 奇穴（D3 补齐）", "420");
+add("知识库·穴位", "主治有正文", indFilled, pointFiles.length, `平均 ${Math.round(indChars / Math.max(1, indFilled))} 字（WHO 2008 关键词）`, "≥70%");
+add("知识库·穴位", "有古籍定位", classicQuote, pointFiles.length, `无条文 ${noClassic.length} 穴（奇穴为主）`, "≥70%");
+add("知识库·穴位", "有配穴段", comboFilled, pointFiles.length, "来自 combination_points 反查", "≥50%");
+add("知识库·穴位", "有刺灸段", techFilled, pointFiles.length, "来自《针灸甲乙经》卷三诸穴", "≥50%");
+add("知识库·穴位", "平均页字节", Math.round(pageBytes / pointFiles.length), 1500, "只留定位不抄原文，故目标下调", "≥1500");
 
 const cnt = (dir: string) => {
   const p = join(WIKI_DIR, dir);
   return existsSync(p) ? readdirSync(p).filter((f) => f.endsWith(".md")).length : 0;
 };
-const rootCount = ([] as string[]).concat(...["categories", "meridians", "points", "principles", "symptoms", "sources", "explorations"].map((d) => [d]));
 
 add("知识库·专题", "原理页（principles）", cnt("principles"), 30, "6 页已完成（四关/四总/原络/俞募/八脉交会/面口）", "≥30");
 add("知识库·专题", "症状页（symptoms）", cnt("symptoms"), 80, "仅 7 个：头痛/失眠/感冒/牙痛/胃痛/腰痛/便秘", "≥80");
-add("知识库·专题", "穴类页（categories）", cnt("categories"), 22, "7 页且正文为「待编译填充」", "≥22");
-add("知识库·专题", "解剖区域页（anatomy）", cnt("anatomy"), 20, "", "≥20");
-add("知识库·专题", "AI 分析记录（explorations）", cnt("explorations"), 200, "", "按需");
-add("知识库·专题", "经络页（meridians）", cnt("meridians"), 14, "有页但「分段」为空", "14 完整");
+add("知识库·专题", "穴类页（categories）", cnt("categories"), 22, "7 页（井荥输经合原络）", "≥22");
+add("知识库·专题", "经络页（meridians）", cnt("meridians"), 14, "循行/属络/络脉/穴序/八脉交会", "14 完整");
 
-const sourceFiles: string[] = [];
-const walk = (dir: string) => {
-  const p = join(WIKI_DIR, dir);
-  if (!existsSync(p)) return;
-  for (const f of readdirSync(p)) {
-    const fp = join(p, f);
-    if (statSync(fp).isDirectory()) walk(join(dir, f));
-    else if (f.endsWith(".md")) sourceFiles.push(join(dir, f));
-  }
-};
-walk("sources");
-add("知识库·古籍", "古籍文本文件", sourceFiles.length, 20, "4 部：针灸大成卷六 / 灵枢经脉·络脉 / 奇经八脉考 / 歌诀", "≥10 部、≥20 文件");
+// L1 原文：data/books 按卷统计（唯一原文来源）
+let bookCount = 0, volCount = 0;
+try {
+  const manifest = JSON.parse(readFileSync(join(DATA_DIR, "books", "manifest.json"), "utf-8"));
+  const books = Array.isArray(manifest) ? manifest : manifest.books ?? [];
+  bookCount = books.length;
+  volCount = books.reduce((a: number, b: any) => a + (b.volumes?.length ?? 0), 0);
+} catch { /* 无书目 */ }
+add("知识库·古籍", "原文书目 / 卷数", volCount, 20, `${bookCount} 部 · data/books（逐字，非摘录）`, "≥20 卷");
+
 
 // ---------------- 一致性 ----------------
 const allPages: string[] = [];
@@ -150,7 +147,7 @@ const walkAll = (dir: string) => {
     else if (f.endsWith(".md")) allPages.push(join(dir, f));
   }
 };
-for (const d of ["points", "meridians", "categories", "symptoms", "principles", "sources", "anatomy", "explorations", "INDEX.md"]) {
+for (const d of ["points", "meridians", "categories", "symptoms", "principles", "INDEX.md"]) {
   const p = join(WIKI_DIR, d);
   if (!existsSync(p)) continue;
   if (p.endsWith(".md")) allPages.push(d);
@@ -172,27 +169,20 @@ for (const rel of allPages) {
 add("一致性", "wikilink 总数", links, links, "", "—");
 add("一致性", "死链", broken, links, brokenSamples.join("；"), "0");
 
-// ---------------- 打标层（规范见 docs/design/18-数据打标规范.md） ----------------
+// ---------------- L4 规范层（规范见 docs/design/22-数据分层与清理规范.md） ----------------
 const contentPages = allPages
   .map((p) => p.replace(/\\/g, "/"))
   .filter((p) => /^(points|meridians|categories|symptoms|principles)\//.test(p));
-let taggedPages = 0, citedPages = 0;
+let derivedPages = 0;
+let rawQuotePages = 0;
 for (const rel of contentPages) {
   const t = readFileSync(join(WIKI_DIR, rel), "utf-8");
-  if (/^tags:\s*\[[^\]]+\]/m.test(t)) taggedPages++;
-  if (/\^\[src\.[^\]]+@[^\]]+\]/.test(t)) citedPages++;
+  if (/^derived_from:/m.test(t)) derivedPages++;
+  // 页面里出现「原文引用块 + 白话/校勘」即视为把原文搬进了 L4
+  if (/^> 白话[:：]/m.test(t) || /^> 出处[:：]/m.test(t)) rawQuotePages++;
 }
-add("打标", "页面带 tags", taggedPages, contentPages.length, "词表 data/tags/vocab.json", "100%");
-add("打标", "页面有内联引用", citedPages, contentPages.length, "语法 ^[src.x@locator]", "≥90%");
-
-const manifestPath = join(DATA_DIR, "archive", "MANIFEST.json");
-let archiveCount = 0, archiveTierA = 0;
-if (existsSync(manifestPath)) {
-  const m = JSON.parse(readFileSync(manifestPath, "utf-8")) as { assets?: { tier: string }[] };
-  archiveCount = m.assets?.length ?? 0;
-  archiveTierA = m.assets?.filter((a) => a.tier === "A").length ?? 0;
-}
-add("打标", "归档资产已登记", archiveCount, archiveCount, `Tier A 片段 ${archiveTierA} 个`, "keep");
+add("L4 规范", "页面带 derived_from", derivedPages, contentPages.length, "标注数据来自哪张表", "100%");
+add("L4 规范", "页面内嵌原文/白话", rawQuotePages, contentPages.length, "应为 0：原文只在 data/books", "0");
 
 // ---------------- 输出 ----------------
 const groupW = 14, nameW = 24;

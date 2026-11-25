@@ -33,7 +33,7 @@ npm run migrate:b2   # B2 抽取管线（现代主治/别名/刺灸/配穴/多�
 server/        MCP Server（工具与资源注册、SQLite 查询、wiki 读取）
 src/           App 前端（Three.js 3D + React 浮层）
 data/          tcm.db（结构化事实）、3D 模型、区域与关系 JSON
-wiki/          知识库（Markdown）：穴位页 / 经络页 / 古籍原文 / 原理
+wiki/          知识库（Markdown，**派生物**）：穴位页 / 经络页 / 穴类 / 原理 / 症状
 scripts/       数据迁移、抽取、编译、审计脚本（scripts/lib 为共用工具）
 tests/         协议 E2E、UI E2E、预览宿主
 docs/          设计、调研、进度

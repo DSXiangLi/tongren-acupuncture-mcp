@@ -103,15 +103,6 @@ const VIA_LABEL: Record<string, string> = {
   pinyin_partial: "拼音包含", code_partial: "编码前缀",
 };
 
-/** 从 wiki 页提取某个 `## 标题` 段落的正文（不含标题行，截到下一个 `## `） */
-function extractWikiSection(md: string, heading: string): string {
-  const idx = md.indexOf(`## ${heading}`);
-  if (idx < 0) return "";
-  const rest = md.slice(idx + heading.length + 3);
-  const end = rest.indexOf("\n## ");
-  return (end >= 0 ? rest.slice(0, end) : rest).trim();
-}
-
 /** 建立 code → wiki 页全文 的映射（一次性读取 points/ 目录，结果缓存） */
 function buildPointWikiMap(): Map<string, string> {
   const map = new Map<string, string>();
@@ -868,8 +859,14 @@ export function createServer(): McpServer {
       const dupMap = new Map<string, { canonical: string; reason: string }>();
       for (const d of dupRows) dupMap.set(d.point_code, { canonical: d.canonical_code, reason: d.reason ?? "" });
 
-      // wiki 页：主治 + 定位（模块级缓存）
+      // wiki 页：只取「定位」一行（wiki 是 L4 派生物，主治/古籍不再内嵌原文）
       const wikiMap = getPointWikiMap();
+
+      // 古籍主治摘录：真源 point_classics（每穴取首条，最多 240 字，供卡片摘要）
+      const classicFirst = new Map<string, string>();
+      for (const r of queryAll(db, "SELECT point_code, excerpt FROM point_classics ORDER BY point_code, book_name, id")) {
+        if (!classicFirst.has(r.point_code)) classicFirst.set(r.point_code, String(r.excerpt ?? "").slice(0, 240));
+      }
 
       const mapped = points.map((p: any) => {
         const wiki = wikiMap.get(p.code) ?? "";
@@ -899,7 +896,7 @@ export function createServer(): McpServer {
           confluent: confMap.get(p.code) ?? null,
           luo: luoMap.get(p.code) ?? null,
           duplicateOf: dupMap.get(p.code) ?? null,
-          keyIndications: extractWikiSection(wiki, "主治"),
+          keyIndications: classicFirst.get(p.code) ?? "",
         };
       });
       return {

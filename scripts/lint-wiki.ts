@@ -79,13 +79,20 @@ function checkPointCompleteness(): LintResult {
 
   for (const file of files) {
     const content = readFileSync(join(pointsDir, file), "utf-8");
-    const hasBasic = content.includes("## 基本信息");
-    const hasLocation = content.includes("## 3D 位置") || content.includes("## 定位");
-    const hasTreatment = content.includes("## 主治");
+    const derived = /derived_from:\s*\[([^\]]*)\]/.exec(content)?.[1] ?? "";
+    // 只有页头声明了该数据源，才要求对应段落存在（没数据就不许写空段）
+    const must = [
+      { need: "## 基本信息", why: "基本事实" },
+      { need: "## 3D 位置", why: "坐标" },
+    ];
+    if (derived.includes("point_indications_modern")) must.push({ need: "## 主治", why: "modern 主治" });
+    if (derived.includes("point_classics")) must.push({ need: "## 古籍记载", why: "古籍定位" });
+    if (derived.includes("combination_points")) must.push({ need: "## 配伍", why: "配伍" });
 
-    if (!hasBasic || !hasLocation || !hasTreatment) {
+    const missing = must.filter((x) => !content.includes(x.need)).map((x) => x.why);
+    if (missing.length) {
       incomplete++;
-      if (incomplete <= 5) details.push(`${file}: missing sections`);
+      if (incomplete <= 5) details.push(`${file}: 缺 ${missing.join("/")}`);
     }
   }
 
@@ -117,37 +124,31 @@ function checkIndexSync(): LintResult {
   };
 }
 
-function checkSourceAnchors(): LintResult {
+/** L4 规范：每页 frontmatter 必带 derived_from（数据来自哪张表/哪部书/手写） */
+function checkDerivedFrom(): LintResult {
   const details: string[] = [];
-  const sourcesDir = join(WIKI, "sources");
-  if (!existsSync(sourcesDir)) return { name: "source-anchors", passed: false, details: ["sources/ directory not found"] };
-
-  function walk(dir: string) {
-    for (const entry of readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isDirectory()) {
-        walk(join(dir, entry.name));
-      } else if (entry.name.endsWith(".md")) {
-        const content = readFileSync(join(dir, entry.name), "utf-8");
-        if (!content.includes("<!-- anchor:")) {
-          details.push(`${entry.name}: no anchor markers`);
-        }
-        if (!content.includes("<!-- 不可变")) {
-          details.push(`${entry.name}: missing immutability marker`);
-        }
+  const dirs = ["points", "meridians", "categories", "principles", "symptoms"];
+  let total = 0;
+  for (const d of dirs) {
+    const dir = join(WIKI, d);
+    if (!existsSync(dir)) continue;
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".md"))) {
+      total++;
+      const content = readFileSync(join(dir, f), "utf-8");
+      if (!/^derived_from:/m.test(content)) {
+        details.push(`${d}/${f}: 缺 derived_from`);
       }
     }
   }
-  walk(sourcesDir);
-
   return {
-    name: "source-anchors",
+    name: "derived-from",
     passed: details.length === 0,
-    details,
+    details: [`${total - details.length}/${total} 页有 derived_from`, ...details.slice(0, 8)],
   };
 }
 
 // Run all checks
-const checks = [checkDeadLinks(), checkPointCompleteness(), checkIndexSync(), checkSourceAnchors()];
+const checks = [checkDeadLinks(), checkPointCompleteness(), checkIndexSync(), checkDerivedFrom()];
 
 console.log("=== Wiki Lint Report ===\n");
 let allPassed = true;

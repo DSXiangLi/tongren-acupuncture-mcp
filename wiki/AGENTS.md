@@ -1,56 +1,45 @@
-# AGENTS.md — Wiki 维护规则
+# AGENTS.md — wiki/ 维护规则（L4 层）
 
-> 本文件定义 LLM 维护 wiki 的规则。wiki/ 是纯 Markdown 知识库，LLM 编译式，无向量库。
+> 本目录是**派生物**，不是数据源。规范见 `docs/design/22-数据分层与清理规范.md`。
+> 改数据请改 `data/tcm.db` 或 `data/books/`，然后重建本目录。
 
-## 核心原则
+## 硬规则
 
-1. **古籍原文不可变**：`sources/` 目录一旦写入不修改。原文带 `<!-- anchor: CODE -->` 锚点标记。
-2. **编译式知识**：导入时 LLM 将古籍原文编译为 wiki 页面（`points/`、`classics/`、`principles/`），不只是检索。
-3. **原理层是核心**：`principles/` 页面承载"为什么"的推理链，是本知识库的最大价值。
-4. **SQLite 存硬事实，wiki 存叙述知识**：坐标/编码在 SQLite，原理/古籍在 wiki。
+1. **`points/`、`meridians/`、`categories/`、`INDEX.md` 由脚本生成，禁止手改**——下次重建会被覆盖。
+   重建：`npm run wiki`（生成 + lint）。
+2. **不存古籍原文**。原文唯一来源是 `data/books/`（逐字、按卷）；结构化条文在 `point_classics`。
+   页面只写「书·卷·篇 + 条数 + 取法」，全文用 `get_classic_text(point_code)` 或 `data://book/{bookId}/{vol}` 读。
+3. **不写「待填充」占位**。没数据的段落直接不输出；要加段落就先让数据落进 DB。
+4. **每页 frontmatter 必带 `derived_from`**（`lint-wiki` 会查）：
+   - 生成页：列出用到的表名；
+   - 手写页（`principles/`、`symptoms/`）：`[handwritten]`，并在正文给依据（书·卷·篇）。
+5. **`principles/`、`symptoms/` 是唯一可手写的地方**，但不得抄原文、不得写无出处的「常一起用」。
 
-## 页面类型
+## 页面结构
 
-| 类型 | 目录 | 文件名规范 | 必含段落 |
-|---|---|---|---|
-| point | points/ | `{code}-{name}.md` | 基本信息/定位/主治/古籍记载/配伍 |
-| meridian | meridians/ | `{id}-{name}.md` | 循行/属络关系/穴位序列/穴序歌 |
-| category | categories/ | `{name}.md` | 定义/成员穴位/临床意义 |
-| principle | principles/ | `{name}.md` | 定义/原理/关联穴位/出处 |
-| symptom | symptoms/ | `{name}.md` | 辨经选穴/经典配穴/相关原理 |
-| classic | classics/ | `{name}.md` | 编译摘要/原文链接 |
-| source | sources/ | 不可变 | 原文+锚点 |
-| exploration | explorations/ | `{name}.md` | 分析记录 |
+| 目录 | 生成方式 | 内容 |
+|---|---|---|
+| `points/` | 脚本 | 基本信息 / 3D 位置 / 主治（WHO）/ 刺灸（甲乙经）/ 古籍记载定位 / 配伍 / 八脉 / 络脉 |
+| `meridians/` | 脚本 | 循行（结构化）/ 属络 / 络脉 / 穴位序列 / 八脉交会 |
+| `categories/` | 脚本 | 成员表（按经分组）+ 归类来源 |
+| `principles/` | 手写 | 配穴法与原理 |
+| `symptoms/` | 手写 | 症状辨治 |
+| `INDEX.md` | 脚本 | 全站目录（不写体量数字，数字看 `data://index`） |
 
-## wikilink 规范
+## wikilink
 
-| 链接类型 | 格式 |
-|---|---|
-| 穴位 | `[[points/{code}-{name}|显示名]]` |
-| 经络 | `[[meridians/{id}-{name}|显示名]]` |
-| 原理 | `[[principles/{name}|显示名]]` |
-| 古籍编译 | `[[classics/{name}|显示名]]` |
-| 古籍原文 | `[[sources/{path}#anchor|显示名]]` |
-| 穴类 | `[[categories/{name}|显示名]]` |
+`[[points/{code}-{name}|显示名]]`、`[[meridians/{id}-{name}|显示名]]`、
+`[[categories/{name}|显示名]]`、`[[principles/{name}|显示名]]`、`[[symptoms/{name}|显示名]]`。
+死链会被 `lint-wiki` 拦下。
 
-## 操作流程
+## 已退役
 
-### 添加古籍
-1. 原文存入 `sources/{book}/{chapter}.md`，带锚点
-2. LLM 编译为 `classics/{book}-{chapter}.md`
-3. 更新相关 `points/` 页面的古籍记载段落
-4. 发现新原理 → 创建 `principles/` 页面
-5. 更新 `INDEX.md`
-
-### 写穴位页面
-必含：基本信息（归经/穴类/定位）、主治（附原理链接）、古籍记载（带出处）、配伍表
-
-### 写原理页面
-必含：定义、原理（中医逻辑表格或叙述）、关联穴位、出处
+- `sources/`：第三方摘录站（笈成 / meridian-atlas 编译稿）页面，既非原文也非结构化事实，2026-11-24 删除。
+  需要原文去 `data/books/`。
+- `classics/`：只做编译摘要的中间层，未落地即被 `point_classics` 取代。
 
 ## 不可做的事
 
-- 不删除用户手工编辑
-- 不编造未经古籍记载的理论
-- 不修改 `sources/` 原文
+- 不手改生成页（改脚本或 DB）
+- 不编造未经记载的理论
 - 不引入向量数据库或外部搜索服务

@@ -150,8 +150,8 @@ tcm-acupuncture-app/
 - Server 用 tsx 运行（开发时热重载）
 - 前端用 Vite + vite-plugin-singlefile 打包为单 HTML
 - SQLite 用 sql.js（WASM，无原生编译依赖）
-- 古籍原文不可变（sources/ 目录一旦写入不修改）
-- wiki/ 页面可由 LLM 编译和人工编辑，用 git 版本管理
+- 古籍原文只有一处：`data/books/`（逐字、按卷、不可改写）
+- `wiki/` 是派生物：`points/`/`meridians/`/`categories/`/`INDEX.md` 由 `npm run wiki` 生成，禁止手改；只有 `principles/`、`symptoms/` 可手写
 - 不引入向量数据库、不引入 ORM、不引入 Redux
 - **每轮改动必须跑 `npm run test:ui`**（真实 MCP 协议 + 真鼠标 + 3D 内部快照断言），失败先修实现
 - **改完前端要验证「宿主拿到的是新包」**：App HTML 的 URI 带构建指纹

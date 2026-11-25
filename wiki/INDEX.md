@@ -1,10 +1,23 @@
 # 中医针灸知识库索引
 
-> 自动生成（穴位/经络/穴类三节），勿手工编辑；运行 `npm run init-wiki` 重建。
-> 本索引只列**页面**（人/离线 LLM 阅读用）。运行时的「哪类数据用什么工具/资源」看 `data://index`。
-> 数据来源：GB/T 12346-2021 + 笈成古籍（CC0）+ tcm-3d；规范见 `docs/design/22-数据分层与清理规范.md`
+> 自动生成，勿手工编辑。重建：`npm run init-wiki`（全部页面，含本索引）。
+> 体量数字不写在这里（会过期）：运行时导航见 `data://index`。
 
-## 穴位（413）
+## 总览
+
+| 目录 | 内容 |
+|---|---|
+| `points/` | 每穴一页：归经、取穴、3D、主治、刺灸、古籍定位、配伍 |
+| `meridians/` | 十二经：循行、属络、络脉、穴位序列、八脉交会 |
+| `categories/` | 五输穴/原穴/络穴成员表 |
+| `principles/` | 配穴法与原理（手写叙述） |
+| `symptoms/` | 症状辨治（手写叙述） |
+
+## 古籍原文
+
+原文不落在 wiki：`data/books/` 逐字分卷，入口 `data://books`，按卷读 `data://book/{bookId}/{vol}`。
+
+## 穴位
 
 ### 任脉（24穴）
 
@@ -410,16 +423,16 @@
 - [[points/GB43-侠溪|GB43 侠溪]] [荥]
 - [[points/GB44-足窍阴|GB44 足窍阴]] [井]
 
-### 奇穴（51穴）
+### 经外奇穴（58穴）
 
-- [[points/N-HN54-安眠|N-HN54 安眠]]
-- [[points/N-HN20-牵正|N-HN20 牵正]]
-- [[points/EXTRA-XINSHE-新设|EXTRA-XINSHE 新设]]
-- [[points/EXTRA-XUEYADIAN-血压点|EXTRA-XUEYADIAN 血压点]]
-- [[points/EXTRA-TITUO-提托|EXTRA-TITUO 提托]]
 - [[points/EX-CA1-子宫|EX-CA1 子宫]]
 - [[points/EXTRA-JIEJI-接脊|EXTRA-JIEJI 接脊]]
 - [[points/EXTRA-LINEITING-里内庭|EXTRA-LINEITING 里内庭]]
+- [[points/EXTRA-TITUO-提托|EXTRA-TITUO 提托]]
+- [[points/EXTRA-XINSHE-新设|EXTRA-XINSHE 新设]]
+- [[points/EXTRA-XUEYADIAN-血压点|EXTRA-XUEYADIAN 血压点]]
+- [[points/N-HN20-牵正|N-HN20 牵正]]
+- [[points/N-HN54-安眠|N-HN54 安眠]]
 - [[points/EX-B1-定喘|EX-B1 定喘]]
 - [[points/EX-B2-夹脊|EX-B2 夹脊]]
 - [[points/EX-B3-胃脘下俞|EX-B3 胃脘下俞]]
@@ -427,32 +440,39 @@
 - [[points/EX-B6-腰宜|EX-B6 腰宜]]
 - [[points/EX-B7-腰眼|EX-B7 腰眼]]
 - [[points/EX-B8-十七椎|EX-B8 十七椎]]
+- [[points/EX-B9-腰奇|EX-B9 腰奇]]
+- [[points/M-BW34-环中|M-BW34 环中]]
 - [[points/EX-HN1-四神聪|EX-HN1 四神聪]]
+- [[points/EX-HN10-聚泉|EX-HN10 聚泉]]
+- [[points/EX-HN11-海泉|EX-HN11 海泉]]
+- [[points/EX-HN12-金津玉液|EX-HN12 金津玉液]]
+- [[points/EX-HN14-翳明|EX-HN14 翳明]]
+- [[points/EX-HN15-颈百劳|EX-HN15 颈百劳]]
 - [[points/EX-HN2-当阳|EX-HN2 当阳]]
+- [[points/EX-HN3-印堂|EX-HN3 印堂]]
 - [[points/EX-HN4-鱼腰|EX-HN4 鱼腰]]
 - [[points/EX-HN5-太阳|EX-HN5 太阳]]
 - [[points/EX-HN6-耳尖|EX-HN6 耳尖]]
 - [[points/EX-HN7-球后|EX-HN7 球后]]
 - [[points/EX-HN8-上迎香|EX-HN8 上迎香]]
 - [[points/EX-HN9-内迎香|EX-HN9 内迎香]]
-- [[points/EX-HN10-聚泉|EX-HN10 聚泉]]
-- [[points/EX-HN11-海泉|EX-HN11 海泉]]
-- [[points/EX-HN12-金津玉液|EX-HN12 金津玉液]]
-- [[points/EX-HN14-翳明|EX-HN14 翳明]]
-- [[points/EX-HN15-颈百劳|EX-HN15 颈百劳]]
+- [[points/M-HN18-夹承浆|M-HN18 夹承浆]]
+- [[points/M-HN21-上廉泉|M-HN21 上廉泉]]
 - [[points/EX-LE1-髋骨|EX-LE1 髋骨]]
+- [[points/EX-LE10-八风|EX-LE10 八风]]
+- [[points/EX-LE11-独阴|EX-LE11 独阴]]
+- [[points/EX-LE12-气端|EX-LE12 气端]]
 - [[points/EX-LE2-鹤顶|EX-LE2 鹤顶]]
 - [[points/EX-LE3-百虫窝|EX-LE3 百虫窝]]
 - [[points/EX-LE4-内膝眼|EX-LE4 内膝眼]]
+- [[points/EX-LE5-膝眼|EX-LE5 膝眼]]
 - [[points/EX-LE6-胆囊|EX-LE6 胆囊]]
 - [[points/EX-LE7-阑尾|EX-LE7 阑尾]]
 - [[points/EX-LE8-内踝尖|EX-LE8 内踝尖]]
 - [[points/EX-LE9-外踝尖|EX-LE9 外踝尖]]
-- [[points/EX-LE10-八风|EX-LE10 八风]]
-- [[points/EX-LE11-独阴|EX-LE11 独阴]]
-- [[points/EX-LE12-气端|EX-LE12 气端]]
-- [[points/M-UE48-肩前|M-UE48 肩前]]
 - [[points/EX-UE1-肘尖|EX-UE1 肘尖]]
+- [[points/EX-UE10-四缝|EX-UE10 四缝]]
+- [[points/EX-UE11-十宣|EX-UE11 十宣]]
 - [[points/EX-UE2-二白|EX-UE2 二白]]
 - [[points/EX-UE3-中泉|EX-UE3 中泉]]
 - [[points/EX-UE4-中魁|EX-UE4 中魁]]
@@ -461,10 +481,10 @@
 - [[points/EX-UE7-腰痛点|EX-UE7 腰痛点]]
 - [[points/EX-UE8-外劳宫|EX-UE8 外劳宫]]
 - [[points/EX-UE9-八邪|EX-UE9 八邪]]
-- [[points/EX-UE10-四缝|EX-UE10 四缝]]
-- [[points/EX-UE11-十宣|EX-UE11 十宣]]
+- [[points/M-UE30-臂中|M-UE30 臂中]]
+- [[points/M-UE48-肩前|M-UE48 肩前]]
 
-## 经络（14）
+## 经络
 
 - [[meridians/CV-任脉|任脉]] — 奇经八脉
 - [[meridians/GV-督脉|督脉]] — 奇经八脉
@@ -481,29 +501,35 @@
 - [[meridians/TE-手少阳三焦经|手少阳三焦经]] — 手三阳 21时
 - [[meridians/GB-足少阳胆经|足少阳胆经]] — 足三阳 23时
 
-## 穴类（7）
+## 穴类
 
-- [[categories/井|井]] — 12穴
-- [[categories/原|原]] — 12穴
-- [[categories/合|合]] — 12穴
-- [[categories/经|经]] — 12穴
-- [[categories/络|络]] — 12穴
-- [[categories/荥|荥]] — 12穴
-- [[categories/输|输]] — 12穴
+- [[categories/井|井]]
+- [[categories/原|原]]
+- [[categories/合|合]]
+- [[categories/经|经]]
+- [[categories/络|络]]
+- [[categories/荥|荥]]
+- [[categories/输|输]]
 
-## 配穴原理
+## 原理
 
-6 篇：`wiki/principles/`（消渴、头痛、失眠等）。跨穴的"为什么"在页面里，取穴清单在库里。
+- [[principles/俞募配穴|俞募配穴]]
+- [[principles/八脉交会穴|八脉交会穴]]
+- [[principles/原络配穴|原络配穴]]
+- [[principles/四关穴|四关穴]]
+- [[principles/四总穴歌|四总穴歌]]
+- [[principles/面口合谷收|面口合谷收]]
 
-## 症状 / 古籍病名
+## 症状
 
-- 常见症状 7 个：`wiki/symptoms/`
-- 古籍病名 149 方（含出处卷·篇·条目号）：`data/tcm.db` 的 `combinations`
-  → 界面「浏览 → 症状 → 古籍病名」，AI 用 `get_combination`
-- 不在此处重复抄写方剂，避免与库不同步
+- [[symptoms/便秘|便秘]]
+- [[symptoms/失眠|失眠]]
+- [[symptoms/头痛|头痛]]
+- [[symptoms/感冒|感冒]]
+- [[symptoms/牙痛|牙痛]]
+- [[symptoms/胃痛|胃痛]]
+- [[symptoms/腰痛|腰痛]]
 
-## 古籍
+---
 
-- **原文全文**：`data/books/`（6 部 52 卷，逐字繁体）→ `data://books`、`data://book/{bookId}/{vol}`
-- **按穴条文**：`point_classics`（1570 条 / 4 部）→ 卡片「古籍」tab、`get_classic_text`
-- wiki 只保留「读后叙述」与引用，不存原文（规范 §1 L4）
+> 本页由 `scripts/render-wiki-from-db.ts` 生成，勿手工编辑。

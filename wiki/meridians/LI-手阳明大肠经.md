@@ -7,32 +7,36 @@ hour: 5
 branch: 卯
 paired: LU
 next: ST
+point_count: 20
+derived_from: [meridians, points, location_facts, meridian_channel, luo_vessels]
 ---
 
 # 手阳明大肠经
 
 ## 经脉循行
 
-起于食指端，属大肠，络肺。
-
-（待《灵枢·经脉》编译填充）
+- 起于食指端，属大肠，络肺。
+- 交接：鼻旁
+- 原文定位：《黄帝内经灵枢集注》卷二·经脉第十（「是动则病 / 所生病」两段）
+  取全文：`data://book/lingshu_jizhu/2` 或工具 `get_classic_text`。
+- 备注：体表经穴顺序示意；未显示完整体内分支，三维位置待专业校准。
 
 ## 属络关系
 
 - 属：大肠 / 络：肺
 - 表里经：[[meridians/LU-手太阴肺经|手太阴肺经]]
+- 下一条经：[[meridians/ST-足阳明胃经|足阳明胃经]]
+
+## 络脉
+
+- 手阳明络脉（络穴 [[points/LI6-偏历|LI6]]）
+- 偏历分出，联系手太阴；另一支沿臂、肩髃上行至颊、齿，又分支入耳，合于宗脉。
+- 别走：别入手太阴
 
 ## 穴位序列（20穴）
 
 [[points/LI1-商阳|商阳]] → [[points/LI2-二间|二间]] → [[points/LI3-三间|三间]] → [[points/LI4-合谷|合谷]] → [[points/LI5-阳溪|阳溪]] → [[points/LI6-偏历|偏历]] → [[points/LI7-温溜|温溜]] → [[points/LI8-下廉|下廉]] → [[points/LI9-上廉|上廉]] → [[points/LI10-手三里|手三里]] → [[points/LI11-曲池|曲池]] → [[points/LI12-肘髎|肘髎]] → [[points/LI13-手五里|手五里]] → [[points/LI14-臂臑|臂臑]] → [[points/LI15-肩髃|肩髃]] → [[points/LI16-巨骨|巨骨]] → [[points/LI17-天鼎|天鼎]] → [[points/LI18-扶突|扶突]] → [[points/LI19-口禾髎|口禾髎]] → [[points/LI20-迎香|迎香]]
 
-## 穴序歌
+---
 
-> 手阳明穴起商阳，二间三间合谷藏，阳溪偏历温溜长，下廉上廉手三里，曲池肘髎五里近，臂臑肩髃巨骨当，天鼎扶突禾髎接，鼻旁五分号迎香。
-
-出处：https://m.gushiwen.cn/guwen/bookv_dbb13f42694f.aspx
-注：歌中“五里、禾髎”对应现代标准穴名“手五里、口禾髎”。
-
-## 相关原理
-
-（待编译填充）
+> 本页由 `scripts/render-wiki-from-db.ts` 从 `data/tcm.db` 生成，勿手工编辑。

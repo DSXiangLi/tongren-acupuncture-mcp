@@ -4,10 +4,15 @@ code: GV4
 name: 命门
 pinyin: Mingmen
 meridian: GV
+meridian_name: 督脉
 categories: []
 region: 腰部
 bilateral: false
 catalog: standard
+standard: GB/T 12346-2021 §5.13.4
+aliases: [属累]
+classics_refs: 4
+derived_from: [points, location_facts, location_relations, point_categories, point_indications_modern, point_technique, point_classics, combination_points]
 ---
 
 # 命门 GV4
@@ -17,30 +22,49 @@ catalog: standard
 - **归经**：[[meridians/GV-督脉|督脉]] 第4穴
 - **穴类**：—
 - **定位**：腰部（GB/T 12346-2021 §5.13.4）
+- **取穴**：第2腰椎棘突下凹陷中
+- **别名**：属累
 
 ## 3D 位置
 
 - 坐标：[0.000000, 1.021233, -0.115541]
-- 区域：waist
+- 体表区域：腰部
 - 来源：旧铜人逐穴种子，经同区域参考点加权姿态适配；运行时射线吸附皮肤。未经逐穴专业审核。
 
 ## 主治
 
-头痛、身热、汗不出、腰腹牵引痛（本条古籍记载节选）。
+**现代主治**（WHO 2008；Chinese Acupuncture and Moxibustion, 1999（经 TARA 整理） 第 205 页）
+
+- 拘急强直、阳痿、遗精、月经不调、泄泻、消化不良。
+
+> 整理方式：从来源提取常见主治关键词；非全文翻译
+
+## 刺灸
+
+| 书 | 卷 | 篇 | 刺 | 灸 |
+|---|---|---|---|---|
+| 针灸甲乙经 | 卷三 | 諸穴 | 刺入五分 | 灸三壯 |
 
 ## 古籍记载
 
-### 《针灸大成》卷六·卷七·四十五
+| 书 | 卷 | 篇 | 条数 |
+|---|---|---|---|
+| 针灸大成 | 卷七 | 督脈經穴主治 | 1 |
+| 针灸甲乙经 | 卷七 | 六經受病發傷寒熱病第一（中） | 1 |
+| 针灸甲乙经 | 卷三 | 諸穴 | 1 |
+| 针灸聚英 | 卷一下 | 督脈 | 1 |
 
-> 腰腹相引痛
-
-白话：头痛、身热、汗不出、腰腹牵引痛（本条古籍记载节选）。
-出处：[[sources/zhenjiu_dajeng/vol6#GV4|原文]]
+> 原文不在此页复制。取全文：工具 `get_classic_text(point_code="GV4")`；
+> 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。
 
 ## 配伍
 
-（待配穴数据填充）
+共见于 1 方（按引文出处回溯：`data://relations` 的 point-combination 边）。
 
-## 神经解剖
+### 重复出现（1）
 
-（待神经节段数据填充）
+- 遺精白濁 〔治症總要〔第86〕〕 — 针灸大成·卷九·治症總要
+
+---
+
+> 本页由 `scripts/render-wiki-from-db.ts` 从 `data/tcm.db` 生成，勿手工编辑。

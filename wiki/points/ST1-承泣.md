@@ -4,10 +4,15 @@ code: ST1
 name: 承泣
 pinyin: Chengqi
 meridian: ST
+meridian_name: 足阳明胃经
 categories: []
 region: 面部
 bilateral: true
 catalog: standard
+standard: GB/T 12346-2021 §5.3.1
+aliases: [鼷穴]
+classics_refs: 3
+derived_from: [points, location_facts, location_relations, point_categories, point_indications_modern, point_technique, point_classics]
 ---
 
 # 承泣 ST1
@@ -17,30 +22,41 @@ catalog: standard
 - **归经**：[[meridians/ST-足阳明胃经|足阳明胃经]] 第1穴
 - **穴类**：—
 - **定位**：面部（GB/T 12346-2021 §5.3.1）
+- **取穴**：眼球与眶下缘之间；瞳孔直下
+- **别名**：鼷穴
+- **左右**：双侧
 
 ## 3D 位置
 
 - 坐标：[0.033715, 1.593895, 0.110758]
-- 区域：head
+- 体表区域：面部
 - 来源：旧铜人逐穴种子，经同区域参考点加权姿态适配；运行时射线吸附皮肤。未经逐穴专业审核。
 
 ## 主治
 
-眼冷流泪、远视不清、昏夜不见、口眼歪斜、不能言、眼赤痛、耳鸣耳聋（本条古籍记载节选）。
+**现代主治**（WHO 2008；Chinese Acupuncture and Moxibustion, 1999（经 TARA 整理） 第 46 页）
+
+- 目肿痛、眼痛、流泪、眼睑瞤动、面瘫。
+
+> 整理方式：从来源提取常见主治关键词；非全文翻译
+
+## 刺灸
+
+| 书 | 卷 | 篇 | 刺 | 灸 |
+|---|---|---|---|---|
+| 针灸甲乙经 | 卷三 | 諸穴 | 刺入三分 | 不可灸 |
 
 ## 古籍记载
 
-### 《针灸大成》卷六·卷六·二十二
+| 书 | 卷 | 篇 | 条数 |
+|---|---|---|---|
+| 针灸大成 | 卷六 | 足陽明經穴主治 | 1 |
+| 针灸甲乙经 | 卷三 | 諸穴 | 1 |
+| 针灸资生经 | 針灸資生經第一 | 面第三行左右十穴 | 1 |
 
-> 眼赤痛耳鳴耳聾
+> 原文不在此页复制。取全文：工具 `get_classic_text(point_code="ST1")`；
+> 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。
 
-白话：眼冷流泪、远视不清、昏夜不见、口眼歪斜、不能言、眼赤痛、耳鸣耳聋（本条古籍记载节选）。
-出处：[[sources/zhenjiu_dajeng/vol6#ST1|原文]]
+---
 
-## 配伍
-
-（待配穴数据填充）
-
-## 神经解剖
-
-（待神经节段数据填充）
+> 本页由 `scripts/render-wiki-from-db.ts` 从 `data/tcm.db` 生成，勿手工编辑。
