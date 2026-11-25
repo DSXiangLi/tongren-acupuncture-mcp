@@ -44,8 +44,7 @@ derived_from: [points, location_facts, location_relations, point_categories, poi
 |---|---|---|---|
 | 针灸大成 | 卷七 | 手厥陰經穴主治 | 1 |
 | 针灸资生经 | 針灸資生經第一 | 手厥陰心主脈左右十六穴 | 1 |
-| 针灸资生经 | 針灸資生經第四 | 心煩悶 | 1 |
-| 针灸资生经 | 針灸資生經第四 | 心痛 | 1 |
+| 针灸资生经 | 針灸資生經第四 | 心痛 | 2 |
 
 > 原文不在此页复制。取全文：工具 `get_classic_text(point_code="PC6")`；
 > 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。

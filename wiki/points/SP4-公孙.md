@@ -52,8 +52,7 @@ derived_from: [points, location_facts, location_relations, point_categories, poi
 | 针灸甲乙经 | 卷三 | 諸穴 | 1 |
 | 针灸甲乙经 | 卷十一 | 陽厥大驚發狂癇第二 | 1 |
 | 针灸资生经 | 針灸資生經第一 | 足太陰脾經左右二十二穴 | 1 |
-| 针灸资生经 | 針灸資生經第七 | 傷寒 | 1 |
-| 针灸资生经 | 針灸資生經第四 | 嘆息（太息） | 1 |
+| 针灸资生经 | 針灸資生經第四 | 嘆息（太息） | 2 |
 
 > 原文不在此页复制。取全文：工具 `get_classic_text(point_code="SP4")`；
 > 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。

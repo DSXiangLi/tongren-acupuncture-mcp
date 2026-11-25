@@ -10,6 +10,7 @@ region: 腰部
 bilateral: false
 catalog: standard
 standard: GB/T 12346-2021 §5.13.3
+aliases: [阳关]
 classics_refs: 1
 derived_from: [points, location_facts, location_relations, point_categories, point_indications_modern, point_classics]
 ---
@@ -22,6 +23,7 @@ derived_from: [points, location_facts, location_relations, point_categories, poi
 - **穴类**：—
 - **定位**：腰部（GB/T 12346-2021 §5.13.3）
 - **取穴**：第4腰椎棘突下凹陷中
+- **别名**：阳关
 
 ## 3D 位置
 

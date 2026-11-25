@@ -57,9 +57,7 @@ derived_from: [points, location_facts, location_relations, point_categories, poi
 | 针灸甲乙经 | 卷八 | 水膚脹鼓脹腸覃石瘕第四 | 1 |
 | 针灸甲乙经 | 卷八 | 經絡受病入腸胃五臟積發伏梁息賁肥氣痞氣奔豚第二 | 1 |
 | 针灸聚英 | 卷一下 | 任脈 | 1 |
-| 针灸资生经 | 針灸資生經第三 | 疝 | 1 |
-| 针灸资生经 | 針灸資生經第四 | 心痛 | 1 |
-| 针灸资生经 | 針灸資生經第四 | 賁豚氣 | 1 |
+| 针灸资生经 | 針灸資生經第三 | 疝 | 3 |
 
 > 原文不在此页复制。取全文：工具 `get_classic_text(point_code="CV5")`；
 > 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。

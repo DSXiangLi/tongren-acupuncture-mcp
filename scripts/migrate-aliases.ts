@@ -69,6 +69,19 @@ async function main(): Promise<void> {
     rows.push({ line: i + 1, host, hostKey, code, aliases: finalAliases });
   }
 
+  // 古籍异体/异写：原文用的字形与国标正名不同（鬲/膈、附/跗、裡/里），
+  // 收为别名而非改原文。每条都必须能在对应书卷原文里逐字找到，见下面的验收。
+  const VARIANT_ALIASES: Array<{ code: string; alias: string; book: string; vol: number; note: string }> = [
+    { code: "BL17", alias: "鬲俞", book: "zhenjiu_dajeng", vol: 6, note: "《大成》卷六作「鬲俞」" },
+    { code: "BL59", alias: "附阳", book: "zhenjiu_dajeng", vol: 6, note: "《大成》卷六作「附陽」" },
+    { code: "LI13", alias: "五里", book: "zhenjiu_dajeng", vol: 6, note: "《大成》卷六作「五裡」" },
+    { code: "GB22", alias: "渊液", book: "zhenjiu_dajeng", vol: 7, note: "《大成》卷七作「淵液」（液/腋 异写）" },
+    { code: "GV3", alias: "阳关", book: "zhenjiu_dajeng", vol: 7, note: "《大成》卷七作「陽關」（省称，与膝阳关同名）" },
+    { code: "GB33", alias: "阳关", book: "zhenjiu_dajeng", vol: 7, note: "《大成》卷七作「陽關」（省称，与腰阳关同名）" },
+    { code: "BL66", alias: "通谷", book: "zhenjiu_dajeng", vol: 6, note: "《大成》卷六作「通谷」（省称，与腹通谷同名）" },
+    { code: "KI20", alias: "通谷", book: "zhenjiu_dajeng", vol: 6, note: "《大成》卷六作「通谷」（省称，与足通谷同名）" },
+  ];
+
   // 2) 写回 points.aliases（同一穴多条合并）
   const perPoint = new Map<string, string[]>();
   for (const r of rows) {
@@ -79,6 +92,11 @@ async function main(): Promise<void> {
       if (s && !list.includes(s)) list.push(s);
     }
     perPoint.set(r.code, list);
+  }
+  for (const v of VARIANT_ALIASES) {
+    const list = perPoint.get(v.code) ?? [];
+    if (!list.includes(v.alias)) list.push(v.alias);
+    perPoint.set(v.code, list);
   }
   db.run("BEGIN TRANSACTION");
   db.run("UPDATE points SET aliases = NULL");
@@ -112,6 +130,17 @@ async function main(): Promise<void> {
     if (r) console.log(`  抽样 ${s}: L${r.line} ${r.host} → ${r.aliases.join("、")}  |  ${lines[r.line - 1].slice(0, 60)}`);
   }
 
+  if (problems.length) {
+    console.error(`\n[别名] 验收失败 ${problems.length} 项：`);
+    for (const p of problems.slice(0, 15)) console.error("  - " + p);
+    process.exit(1);
+  }
+  // 2c) 异体别名必须在声明的书卷原文里逐字存在（繁简归一后比对）
+  for (const v of VARIANT_ALIASES) {
+    const fp = join(PROJECT_ROOT, "data", "books", v.book, `v${v.vol}.json`);
+    const raw = toSimp(JSON.parse(readFileSync(fp, "utf-8")).sections.flatMap((s: any) => s.paragraphs).join(""));
+    if (!raw.replace(/\s+/g, "").includes(v.alias)) problems.push(`${v.code} 异体别名「${v.alias}」在 ${v.book} 卷${v.vol} 找不到（${v.note}）`);
+  }
   if (problems.length) {
     console.error(`\n[别名] 验收失败 ${problems.length} 项：`);
     for (const p of problems.slice(0, 15)) console.error("  - " + p);

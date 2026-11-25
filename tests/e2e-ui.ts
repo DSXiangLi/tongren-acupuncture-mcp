@@ -87,6 +87,14 @@ interface TcmSnapshot {
   showMeridians: boolean;
   soloMeridian: boolean;
   camera: number[];
+  /** 2026-11-25 新增：标记半径 / 经管半径 / 选中光环 / 标签偏移 / 循行 */
+  markerRadius: number;
+  lineRadius: number;
+  lineRadiusMax: number;
+  rings: number;
+  labelOffsetPx: number | null;
+  traceId: string | null;
+  traceProgress: number | null;
 }
 
 const snap = (f: Frame): Promise<TcmSnapshot | null> =>
@@ -199,6 +207,13 @@ async function main(): Promise<void> {
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     };
 
+    /**
+     * 卡片内按钮：卡片挂在 rAF 跟随层里，Playwright 的 actionability（stable / receives events）
+     * 会偶发卡死——实测 30s 超时，而同一元素矩形 40 帧完全不变、elementFromPoint 也返回它本身，
+     * 真实鼠标坐标点击则立即生效。所以卡内交互统一走坐标点击（与用户行为一致）。
+     */
+    const clickCard = async (sel: string) => clickByBox(sel);
+
     const ready = await waitAppReady(frame);
     check("3D 数据加载完成（无「加载中」）", ready);
     await frame.waitForSelector("canvas", { timeout: 20000 });
@@ -230,7 +245,7 @@ async function main(): Promise<void> {
       await page.waitForTimeout(500);
       check("点击穴位弹出标注卡", (await cardCount(frame)) === 1);
       check("卡片内容对得上点中的穴位", (await cardText(frame)).includes(hv.code), `expect ${hv.code}`);
-      await frame.locator('[data-callout] button:text-is("详情")').first().click();
+      await clickByBox(`[data-callout="${hv.code}"] button:text-is("详情")`);
       await page.waitForTimeout(400);
       const cardTabs = await frame.evaluate(() => {
         const c = document.querySelector("[data-callout]");
@@ -255,8 +270,8 @@ async function main(): Promise<void> {
     check("query_point LI4 → 弹出合谷卡", (await cardText(frame)).includes("合谷") && (await cardText(frame)).includes("LI4"));
 
     // 卡片四 tab：详情 / 主治 / 古籍 / 关系（AI 分析、神经已删）
-    await frame.locator('[data-callout] button:text-is("详情")').first().click();
-    await page.waitForTimeout(400);
+      await clickCard('[data-callout] button:text-is("详情")');
+      await page.waitForTimeout(400);
     const li4Tabs = await frame.evaluate(() => {
       const c = document.querySelector("[data-callout]");
       return c ? Array.from(c.querySelectorAll("button")).map((b) => (b.textContent ?? "").trim()) : [];
@@ -265,25 +280,25 @@ async function main(): Promise<void> {
       ["详情", "主治", "古籍", "关系"].every((t) => li4Tabs.includes(t)) && !li4Tabs.includes("AI分析") && !li4Tabs.includes("神经"),
       `tabs=${li4Tabs.join("|")}`);
 
-    await frame.locator('[data-callout] button:text-is("主治")').first().click();
+    await clickByBox('[data-callout="LI4"] button:text-is("主治")');
     await page.waitForTimeout(300);
     let tabText = await cardText(frame);
     check("主治 tab 显示现代主治（WHO 2008）", tabText.includes("颈痛") || tabText.includes("头痛"), tabText.slice(0, 40));
     check("主治 tab 分「现代/古籍」两段", tabText.includes("现代主治") && tabText.includes("古籍主治"));
 
-    await frame.locator('[data-callout] button:text-is("古籍")').first().click();
+    await clickByBox('[data-callout="LI4"] button:text-is("古籍")');
     await page.waitForTimeout(300);
     tabText = await cardText(frame);
     check("古籍 tab 列出多书条文", tabText.includes("针灸甲乙经") || tabText.includes("针灸资生经"), tabText.slice(0, 60));
     check("古籍条目带卷/篇定位", /卷[一二三四五六七八九十\d]/.test(tabText) || tabText.includes("諸穴"));
 
-    await frame.locator('[data-callout] button:text-is("关系")').first().click();
+    await clickByBox('[data-callout="LI4"] button:text-is("关系")');
     await page.waitForTimeout(300);
     tabText = await cardText(frame);
     check("关系 tab 显示配伍（新 143 条已接线）", tabText.includes("配伍 ·"), tabText.slice(0, 50));
 
     // 清态：关卡片 + Esc 清高亮/经络聚焦，避免污染后面的机位与区域断言
-    await frame.locator('[data-callout] button[aria-label="关闭"], [data-callout] button:text-is("×")').first().click().catch(() => {});
+    await clickByBox('[data-callout="LI4"] button[aria-label="关闭"], [data-callout="LI4"] button:text-is("×")').catch(() => {});
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
@@ -330,7 +345,7 @@ async function main(): Promise<void> {
     const reset = (await snap(frame))!;
     check("复位后回到正视机位", reset.camera[2] > 1.5, `camera=${reset.camera.join(",")}`);
 
-    await frame.locator("button", { hasText: "浏览" }).first().click();
+    await clickByBox('[data-bar="browse"]');
     await page.waitForTimeout(400);
     await frame.locator('[data-lens="region"]').click();
     await page.waitForTimeout(300);
@@ -344,7 +359,7 @@ async function main(): Promise<void> {
     check("选「头面」→ 过滤生效（scope=80）", head.scopeSize === 80, `scope=${head.scopeSize} visible=${head.visible}`);
     check("「头面」下头顶穴可见、小腿穴隐藏", gv20 && !st36, `GV20=${gv20} ST36=${st36}`);
     check("「头面」可见数少于全量", head.visible < all_before.visible, `${head.visible} < ${all_before.visible}`);
-    await frame.locator("button", { hasText: "全部" }).first().click();
+    await frame.locator('button:text-is("全部"):visible').first().click();
     await page.waitForTimeout(500);
     const all = (await snap(frame))!;
     check("点「全部」恢复", all.scopeSize === null && Math.abs(all.visible - reset.visible) <= 2,
@@ -375,7 +390,7 @@ async function main(): Promise<void> {
     check("范围外被选中的穴仍然可见（绕过 scope）", await isVisible(frame, "LU1"));
     check("卡片仍指向该穴", (await cardText(frame)).includes("LU1"));
 
-    await frame.locator("button", { hasText: "全部" }).first().click();
+    await frame.locator('button:text-is("全部"):visible').first().click();
     await page.waitForTimeout(700);
     const all2 = (await snap(frame))!;
     check("点「全部」恢复全量并回全景", all2.scopeSize === null && all2.camera[2] > 1.5,
@@ -417,7 +432,7 @@ async function main(): Promise<void> {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(300);
     }
-    await frame.locator("button", { hasText: "浏览" }).first().click();
+    await clickByBox('[data-bar="browse"]');
     await page.waitForTimeout(400);
     check("打开浏览抽屉", (await frame.locator("[data-browse-panel]").count()) === 1);
 
@@ -433,7 +448,7 @@ async function main(): Promise<void> {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(300);
     }
-    await frame.locator("button", { hasText: "浏览" }).first().click();
+    await clickByBox('[data-bar="browse"]');
     await page.waitForTimeout(300);
     await frame.locator("[data-browse-panel] input").fill("hegu");
     await page.waitForTimeout(350);
@@ -466,7 +481,7 @@ async function main(): Promise<void> {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(300);
     }
-    await frame.locator("button", { hasText: "浏览" }).first().click();
+    await clickByBox('[data-bar="browse"]');
     await page.waitForTimeout(600);
     const geo = await frame.evaluate(() => {
       const c = document.querySelector("[data-callout]")?.getBoundingClientRect();
@@ -576,11 +591,11 @@ async function main(): Promise<void> {
     console.log("\n[8] 卡片与视图控件不冲突");
     await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4" }));
     await page.waitForTimeout(700);
-    await frame.locator("[data-callout] button", { hasText: "详情" }).first().click();
+    await clickCard("[data-callout] button:text-is(\"详情\")");
     await page.waitForTimeout(600);
     check("展开为大卡片", (await frame.locator('[data-callout-mode="expanded"]').count()) === 1);
 
-    await frame.locator("[data-callout] button", { hasText: "×" }).first().click();
+    await clickCard("[data-callout] button:text-is(\"×\")");
     await page.waitForTimeout(400);
     check("点卡片 × 能关闭（未被右上按钮压住）", (await cardCount(frame)) === 0);
 
@@ -614,13 +629,32 @@ async function main(): Promise<void> {
     check("点 × 清除 AI 结果条", (await frame.locator("[data-ai-bar]").count()) === 0);
     check("清除后 AI 高亮也消失", ((await snap(frame))?.aiSelected.length ?? -1) === 0);
 
+    // 9b. 从穴位卡「古籍」跳原文：必须切到该条所在的书+卷，否则用户看到空页
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST36" }));
+    await page.waitForTimeout(800);
+    const expSt = frame.locator('[data-callout="ST36"] button:text-is("详情")').first();
+    if (await expSt.count()) { await clickByBox('[data-callout="ST36"] button:text-is("详情")'); await page.waitForTimeout(300); }
+    await clickByBox('[data-callout="ST36"] button:text-is("古籍")');
+    await page.waitForTimeout(300);
+    const openBtn = frame.locator('[data-callout="ST36"] button:has-text("打开《")').first();
+    check("古籍 tab 有「打开原文」入口", (await openBtn.count()) === 1);
+    await clickByBox('[data-callout="ST36"] button:has-text("打开《")');
+    await page.waitForTimeout(1200);
+    const selBook = await frame.locator("[data-book-select]").first().inputValue().catch(() => "");
+    const selVol = await frame.locator("[data-vol-select]").first().inputValue().catch(() => "");
+    check("跳转切到该条古籍所在书", selBook === "zhenjiu_dajeng", `book=${selBook}`);
+    check("跳转切到该条古籍所在卷（不是默认卷一）", selVol === "6", `vol=${selVol}`);
+    const drawerText = await bodyText(frame);
+    check("跳转后原文页非空且含该穴条文", drawerText.includes("三裡") || drawerText.includes("三里"), drawerText.slice(0, 60));
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+
     // ---------- 10. 数据接线（U1-U4） ----------
     console.log("\n[10] 数据接线：刺灸 / 配穴语义 / 骨度 / 奇穴");
     await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "GV20" }));
     await page.waitForTimeout(800);
     const expand = frame.locator('[data-callout] button:text-is("详情")').first();
-    if (await expand.count()) { await expand.click(); await page.waitForTimeout(300); }
-    await frame.locator('[data-callout] button:text-is("详情")').first().click().catch(() => {});
+    if (await expand.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
     await page.waitForTimeout(300);
     let wiringText = await cardText(frame);
     check("详情显示古籍刺灸（刺入/灸）", /刺入|灸三/.test(wiringText), wiringText.slice(0, 80));
@@ -628,8 +662,8 @@ async function main(): Promise<void> {
     await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4" }));
     await page.waitForTimeout(800);
     const exp2 = frame.locator('[data-callout] button:text-is("详情")').first();
-    if (await exp2.count()) { await exp2.click(); await page.waitForTimeout(300); }
-    await frame.locator('[data-callout] button:text-is("关系")').first().click();
+    if (await exp2.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
+    await clickByBox('[data-callout="LI4"] button:text-is("关系")');
     await page.waitForTimeout(400);
     wiringText = await cardText(frame);
     check("配伍带出处（治症總要）", wiringText.includes("治症總要"), wiringText.slice(0, 60));
@@ -637,7 +671,7 @@ async function main(): Promise<void> {
     const more = frame.locator('[data-callout] button', { hasText: "展开全部" }).first();
     check("配穴可展开全部", (await more.count()) === 1);
     if (await more.count()) {
-      await more.click();
+      await clickByBox('[data-callout] button:has-text("展开全部")');
       await page.waitForTimeout(300);
       check("展开后出现「收起」", (await cardText(frame)).includes("收起"));
     }
@@ -645,11 +679,11 @@ async function main(): Promise<void> {
     await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST14" }));
     await page.waitForTimeout(800);
     const exp3 = frame.locator('[data-callout] button:text-is("详情")').first();
-    if (await exp3.count()) { await exp3.click(); await page.waitForTimeout(300); }
+    if (await exp3.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
     check("骨度显示肋间隙（此前被丢弃的 19 条）", (await cardText(frame)).includes("肋间隙"), (await cardText(frame)).slice(0, 60));
 
     if ((await frame.locator("[data-browse-panel]").count()) === 0) {
-      await frame.locator("button", { hasText: "浏览" }).first().click();
+      await clickByBox('[data-bar="browse"]');
       await page.waitForTimeout(300);
     }
     await frame.locator('[data-lens="point"]').click();
@@ -665,8 +699,7 @@ async function main(): Promise<void> {
     await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LU7" }));
     await page.waitForTimeout(800);
     const lu7Detail = frame.locator('[data-callout] button:text-is("详情")').first();
-    if (await lu7Detail.count()) { await lu7Detail.click(); await page.waitForTimeout(300); }
-    await frame.locator('[data-callout] button:text-is("详情")').first().click().catch(() => {});
+    if (await lu7Detail.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
     await page.waitForTimeout(300);
     let lu7Text = await cardText(frame);
     check("八脉交会显示「通任脉」", lu7Text.includes("通任脉"), lu7Text.slice(0, 60));
@@ -674,7 +707,7 @@ async function main(): Promise<void> {
 
     // U7：症状视角分两组，病名可点并高亮
     if ((await frame.locator("[data-browse-panel]").count()) === 0) {
-      await frame.locator("button", { hasText: "浏览" }).first().click();
+      await clickByBox('[data-bar="browse"]');
       await page.waitForTimeout(300);
     }
     await frame.locator('[data-lens="symptom"]').click();
@@ -824,6 +857,171 @@ async function main(): Promise<void> {
     await clickByBox('[data-close="meridian"]');
     await page.waitForTimeout(400);
     check("关闭经卷（26×26 热区可点）", (await frame.locator("[data-meridian-scroll]").count()) === 0);
+
+    // ---------- 13b. 本轮六项 UI 修复（docs/design/23） ----------
+    console.log("\n[13b] 标记比例 / 同配色 / 选中光环 / 循行 / 单列经卷 / 分类 / 卡片按钮");
+    // 清场：关面板、清选中、相机复位——颜色与尺寸断言要在稳定态下做
+    if ((await frame.locator("[data-browse-panel]").count()) > 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    await page.keyboard.press("Escape");
+    await frame.locator("button", { hasText: "⟲" }).first().click();
+    await frame.locator('[data-view="front"]').first().click();
+    await page.waitForTimeout(800);
+
+    const sz = await snap(frame);
+    check("穴位球半径减半（0.0036，原 0.007）", sz?.markerRadius === 0.0036, `r=${sz?.markerRadius}`);
+    check("经络线改为有厚度的管（≥0.002；旧 linewidth 被 WebGL 忽略恒 1px）",
+      (sz?.lineRadius ?? 0) >= 0.002, `r=${sz?.lineRadius}`);
+
+    // 同配色：取样多个经的穴位（只取当前可见的那些——朝向剔除会让背面的取不到色）
+    const col = await frame.evaluate(() => {
+      const t = (window as any).__tcm;
+      const s = t.snapshot();
+      const codes = ["LU9", "LU5", "HT7", "PC6", "ST36", "SP6", "GB34", "LR3", "KI3", "BL40", "GV20", "CV12"];
+      const colors: Record<string, string> = {};
+      for (const c of codes) { const v = t.colorOf(c); if (v) colors[c] = v; }
+      return { colors, ai: s.pointColors ?? {}, aiSet: s.aiSelected ?? [] };
+    });
+    // AI 分色 / AI 结果的穴不参与「本经配色」断言（它们本来就是按语义上色的）
+    const sampled = Object.entries(col.colors).filter(([c]) => !col.ai[c] && !col.aiSet.includes(c));
+    check("肺经穴位用本经青（#65d9eb）", col.colors["LU9"] === "#65d9eb", JSON.stringify(col.colors));
+    check("不同经络的穴位颜色互不相同（不再统一墨绿 #4e958b）",
+      new Set(sampled.map(([, v]) => v)).size >= 3 && sampled.every(([, v]) => v !== "#4e958b"),
+      JSON.stringify(sampled));
+
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4" }));
+    await page.waitForTimeout(900);
+    const selSnap = await snap(frame);
+    check("选中穴出现 3D 光环（不再靠换色表示选中）", (selSnap?.rings ?? 0) === 1, `rings=${selSnap?.rings}`);
+    check("穴名标签沿屏幕上方偏移，不再盖住穴位", (selSnap?.labelOffsetPx ?? 0) >= 18, `offset=${selSnap?.labelOffsetPx}px`);
+    const compactBtns = await frame.evaluate(() => {
+      const c = document.querySelector('[data-callout-mode="compact"]');
+      return c ? [...c.querySelectorAll("button")].map((b) => (b.textContent ?? "").trim()) : null;
+    });
+    check("紧凑卡底部只剩「详情」（古籍并入详情）",
+      !!compactBtns && compactBtns.length === 1 && compactBtns[0] === "详情", JSON.stringify(compactBtns));
+
+    // 卡片避让锚点：宽屏与窄屏各测一次
+    const overlapAt = async (w: number, h: number) => {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(1000);
+      await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST25" }));
+      await page.waitForTimeout(800);
+      if (await frame.locator('[data-callout] button:text-is("详情")').count()) {
+        await clickByBox('[data-callout] button:text-is("详情")');
+      }
+      await page.waitForTimeout(700);
+      return frame.evaluate(() => {
+        const c = document.querySelector("[data-callout]")?.getBoundingClientRect();
+        const a = (window as any).__tcm?.screenOf("ST25");
+        if (!c || !a) return { ok: false, why: "no rect" };
+        const pad = 8;
+        const hit = a.x > c.left - pad && a.x < c.right + pad && a.y > c.top - pad && a.y < c.bottom + pad;
+        return { ok: !hit, card: [Math.round(c.left), Math.round(c.top), Math.round(c.width)], anchor: [Math.round(a.x), Math.round(a.y)] };
+      });
+    };
+    const ov1280 = await overlapAt(1280, 820);
+    check("1280×820：展开卡不遮住穴位", ov1280.ok, JSON.stringify(ov1280));
+    const ov900 = await overlapAt(900, 700);
+    check("900×700（窄）：展开卡仍不遮住穴位", ov900.ok, JSON.stringify(ov900));
+    await page.setViewportSize({ width: 1280, height: 820 });
+    await page.waitForTimeout(700);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+
+    // 循行：底栏入口已移除，改在经卷卷首
+    await page.evaluate(() => (window as any).__host.callTool("trace_meridian", { meridian_id: "LU" }));
+    await page.waitForTimeout(900);
+    const barText2 = await frame.evaluate(() => document.querySelector("[data-bottom-bar]")?.textContent ?? "");
+    check("底栏不再有「循行」（入口移入经卷）", !barText2.includes("循行"), barText2.replace(/\s+/g, " "));
+    check("经卷卷首出现「循行」按钮", (await frame.locator("[data-trace-toggle]").count()) === 1);
+    await clickByBox("[data-trace-toggle]");
+    await page.waitForTimeout(800);
+    const tr1 = await snap(frame);
+    check("循行启动：traceId=LU 且只点亮第 1 穴",
+      tr1?.traceId === "LU" && (tr1?.selected.length ?? 0) === 1, `trace=${tr1?.traceId} lit=${tr1?.selected.length}`);
+    await page.waitForTimeout(2000);
+    const tr2 = await snap(frame);
+    check("循行按穴序自动推进（2s 内 ≥3 穴）", (tr2?.selected.length ?? 0) >= 3, `lit=${tr2?.selected.length}`);
+    check("循行时经管加粗（半径 → 0.0036）", (tr2?.lineRadiusMax ?? 0) >= 0.0035, `r=${tr2?.lineRadiusMax}`);
+    const traceBar = await frame.evaluate(() => document.querySelector("[data-trace-bar]")?.textContent ?? "");
+    check("经卷显示循行进度与当前穴", /循行 \d+ \/ 11/.test(traceBar), traceBar.replace(/\s+/g, " ").slice(0, 36));
+    const courseTxt = await frame.evaluate(() => document.querySelector('[data-section="course"]')?.textContent ?? "");
+    check("循行时自动展开「循行原文」（灵枢·经脉）",
+      courseTxt.includes("起於中焦") || courseTxt.includes("肺手太陰之脈"), courseTxt.replace(/\s+/g, " ").slice(0, 30));
+    check("经卷里走过的穴位高亮（与 3D 同步）",
+      (await frame.locator('[data-meridian-point][data-lit="1"]').count()) >= 3);
+    await clickByBox("[data-trace-toggle]");
+    await page.waitForTimeout(600);
+    check("点「停止」退出循行", (await snap(frame))?.traceId === null);
+
+    // 单列经卷：四个折叠分区，无左右两列
+    const sections = await frame.evaluate(() => [...document.querySelectorAll("[data-section]")].map((s) => s.getAttribute("data-section")));
+    check("经卷改单列分区（循行原文/是动/所生病/络脉/穴序）",
+      ["course", "movement", "generated", "luo", "points"].every((k) => sections.includes(k)), JSON.stringify(sections));
+    const noCols = await frame.evaluate(() => {
+      const el = document.querySelector("[data-meridian-scroll]");
+      if (!el) return false;
+      // 旧版主体是「左病候 / 右穴序」两列：高 >100px 的横向 flex 容器
+      const wide = [...el.querySelectorAll("div")].filter((d) => {
+        const cs = getComputedStyle(d);
+        return cs.display === "flex" && cs.flexDirection === "row"
+          && d.children.length >= 2 && d.getBoundingClientRect().height > 100;
+      });
+      return wide.length === 0;
+    });
+    check("经卷内没有左右两列主体（单列纵向）", noCols);
+    await frame.locator('[data-section="generated"] button').first().scrollIntoViewIfNeeded().catch(() => {});
+    await page.waitForTimeout(200);
+    await clickByBox('[data-section="generated"] button');
+    await page.waitForTimeout(300);
+    check("点「所生病」展开病候正文",
+      ((await frame.evaluate(() => document.querySelector('[data-meridian-scroll]')?.textContent ?? "")).includes("是主")));
+
+    // 浏览分类：十二正经 / 任督二脉 / 奇经八脉 / 十五络脉
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    if ((await frame.locator("[data-browse-panel]").count()) > 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+    }
+    await frame.locator('[data-bar="meridian"]').first().click();
+    await page.waitForTimeout(600);
+    const cats = await frame.evaluate(() => [...document.querySelectorAll("[data-mercat]")].map((b) => (b.textContent ?? "").trim()));
+    check("经络视角分四类且计数来自数据（12/2/6/15）",
+      cats.join("|") === "十二正经 12|任督二脉 2|奇经八脉 6|十五络脉 15", cats.join("|"));
+    await frame.locator('[data-mercat="luo"]').click();
+    await page.waitForTimeout(400);
+    const luoText = await frame.evaluate(() => document.querySelector("[data-browse-panel]")?.textContent ?? "");
+    check("十五络脉 15 条（SP4 公孙与 SP21 大包不再互相覆盖）",
+      (await frame.locator("[data-luo]").count()) === 15 && luoText.includes("大包") && luoText.includes("列缺"));
+    await frame.locator('[data-luo="LUO-LU"]').click();
+    await page.waitForTimeout(900);
+    check("点络脉 → 打开其络穴（手太阴络脉 → 列缺 LU7）", (await cardText(frame)).includes("LU7"));
+
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    await frame.locator('[data-bar="meridian"]').first().click();
+    await page.waitForTimeout(500);
+    await frame.locator('[data-mercat="vessel"]').click();
+    await page.waitForTimeout(300);
+    check("奇经八脉 6 条", (await frame.locator("[data-vessel]").count()) === 6);
+    await frame.locator('[data-vessel="CHONG"]').click();
+    await page.waitForTimeout(1000);
+    const vs = await snap(frame);
+    check("选奇经 → 点亮所辖 12 穴（原来屏幕上什么都不亮）",
+      (vs?.selected.length ?? 0) === 12, `selected=${vs?.selected.length}`);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    if ((await frame.locator("[data-browse-panel]").count()) > 0) {
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(250);
+    }
+    await frame.locator("button", { hasText: "⟲" }).first().click();
+    await frame.locator('[data-view="front"]').first().click();
+    await page.waitForTimeout(600);
 
     // ---------- 14. AI 侧：查穴 / 全字段 / 配穴 / 古籍 / 区域 ----------
     console.log("\n[14] AI 侧工具：search_points / query_point / get_combination / get_classic_text / query_by_region");

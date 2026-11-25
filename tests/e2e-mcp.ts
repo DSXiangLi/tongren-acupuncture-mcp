@@ -97,6 +97,15 @@ async function main(): Promise<void> {
   const qp2 = await client.callTool({ name: "query_point", arguments: { code: "EX-HN3" } });
   check("query_point EX-HN3 → 印堂", (qp2.structuredContent as any)?.name === "印堂");
 
+  // 6b. data://point-classics 必须带 bookId + vol，卡片「打开原文」才能一次跳对卷
+  const pcRes = await client.readResource({ uri: "data://point-classics" });
+  const pc = JSON.parse((pcRes.contents?.[0] as any)?.text ?? "{}");
+  const st36 = (pc.byPoint?.ST36 ?? [])[0];
+  check("data://point-classics 带 bookId", !!st36?.bookId, st36?.bookId ?? "missing");
+  check("data://point-classics 带 vol（可精确跳卷）", typeof st36?.vol === "number" && st36.vol > 0, `vol=${st36?.vol}`);
+  const allHaveLoc = Object.values(pc.byPoint ?? {}).flat().every((e: any) => e.bookId && typeof e.vol === "number");
+  check("全部古籍条目都能定位到书+卷", allHaveLoc);
+
   // 7. UI 资源读取（用工具实际下发的带指纹 URI）
   const rr = await client.readResource({ uri: callUri ?? "ui://tcm-acupuncture/mcp-app.html" });
   const content = rr.contents?.[0];

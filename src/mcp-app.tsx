@@ -97,13 +97,17 @@ function TcmApp() {
   /** 经络属性/病候/本经穴序（data://meridian-info，一次下发） */
   const [meridianInfo, setMeridianInfo] = useState<MeridianInfoData | null>(null);
   /** 按穴古籍条文（data://point-classics，一次下发） */
-  const [pointClassics, setPointClassics] = useState<Map<string, Array<{ book: string; volume: string; chapter: string; excerpt: string }>>>(new Map());
+  const [pointClassics, setPointClassics] = useState<Map<string, Array<{ book: string; bookId?: string; vol?: number | null; volume: string; chapter: string; excerpt: string }>>>(new Map());
   const [displayMode, setDisplayMode] = useState<string>("inline");
   const [controlCmd, setControlCmd] = useState<{
     action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view" | "frame";
     nonce: number; target?: [number, number, number]; view?: "front" | "back" | "left" | "right"; distance?: number;
   } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  /** 循行模式：按穴序逐个点亮。order 来自库里的 points.point_index / vessel_members.ordinal */
+  const [trace, setTrace] = useState<{ id: string; order: string[]; step: number } | null>(null);
+  const traceRef = useRef<{ id: string; order: string[]; step: number } | null>(null);
+  const traceTimerRef = useRef<number | null>(null);
   // 区域过滤（P1）：null = 显示全部
   const [scopeRegion, setScopeRegion] = useState<string | null>(null);
   const [regions, setRegions] = useState<{ regions: Array<{ id: string; name: string; count: number }>; byPoint: Record<string, string> } | null>(null);
@@ -250,6 +254,75 @@ function TcmApp() {
     showToast(`${d.nameSimp} · ${pts.length} 穴　${d.sourceName ?? ""}`);
   };
 
+  // ---- 循行：按穴序依次点亮 ----
+  // 顺序不编造：正经取 points.point_index（本经第 N 穴），奇经取 vessel_members.ordinal。
+  const traceOrder = useCallback((id: string): string[] => {
+    const mer = meridianInfo?.meridians.find((m) => m.id === id);
+    if (mer) return mer.points.map((p) => p.code);
+    const v = meridianInfo?.vessels.find((x) => x.id === id);
+    return v ? v.members.map((m) => m.code) : [];
+  }, [meridianInfo]);
+
+  const stopTrace = useCallback(() => {
+    if (traceTimerRef.current) {
+      window.clearInterval(traceTimerRef.current);
+      traceTimerRef.current = null;
+    }
+    traceRef.current = null;
+    setTrace(null);
+  }, []);
+
+  /** 有循行在跑才停（避免每次点穴都触发一次 setState） */
+  const stopTraceIfAny = useCallback(() => {
+    if (traceRef.current) stopTrace();
+  }, [stopTrace]);
+
+  const startTrace = useCallback((id: string) => {
+    const order = traceOrder(id);
+    if (!order.length) {
+      showToast("这条经络暂无穴位序列（数据未入库），不能循行");
+      return;
+    }
+    stopTrace();
+    const st = { id, order, step: 0 };
+    traceRef.current = st;
+    setTrace(st);
+    setHighlightedMeridian(id);
+    setHighlightedPoints([order[0]]);
+    setCallouts([]);
+    setScopeRegion(null);
+    setScopeSymptom(null);
+    setScopeDisease(null);
+    showToast(`循行 ${MERIDIAN_NAMES[id] ?? id} · 1/${order.length}`);
+    traceTimerRef.current = window.setInterval(() => {
+      const cur = traceRef.current;
+      if (!cur) return;
+      const next = cur.step + 1;
+      if (next >= cur.order.length) {
+        if (traceTimerRef.current) window.clearInterval(traceTimerRef.current);
+        traceTimerRef.current = null;
+        return;
+      }
+      const ns = { ...cur, step: next };
+      traceRef.current = ns;
+      setTrace(ns);
+      // 累积点亮：走过的穴位保持亮，形成「一条被走完的经」
+      setHighlightedPoints(cur.order.slice(0, next + 1));
+    }, 620);
+  }, [traceOrder, stopTrace, showToast]);
+
+  // 卸载时清定时器（否则离开面板后还在 setState）
+  useEffect(() => () => {
+    if (traceTimerRef.current) window.clearInterval(traceTimerRef.current);
+  }, []);
+
+  // 奇经没有 3D 经线，选中后必须把它所辖穴位点亮，否则屏幕上「什么都没发生」
+  useEffect(() => {
+    if (!highlightedMeridian || traceRef.current) return;
+    const v = meridianInfo?.vessels.find((x) => x.id === highlightedMeridian);
+    if (v && v.members.length) setHighlightedPoints(v.members.map((m) => m.code));
+  }, [highlightedMeridian, meridianInfo]);
+
   // 只认库里存在的 code：服务端/AI 返回的未知编码如果原样上屏，会被当成有效穴位
   const aiKnownCodes = useMemo(
     () => (aiResult?.codes ?? []).filter((c) => pointNameMap.has(c)),
@@ -266,6 +339,8 @@ function TcmApp() {
       if (quiz) { setQuiz(null); return; }
       if (aiResult) { setAiResult(null); setPointColors(null); return; }
       if (panel) { setPanel(null); return; }
+      if (traceRef.current) { stopTrace(); showToast("已停止循行"); return; }
+      if (panel) { setPanel(null); return; }
       if (scopeRegion || scopeSymptom || scopeDisease) {
         setScopeRegion(null); setScopeSymptom(null); setScopeDisease(null); sendControl("reset");
         setHighlightedPoints([]);
@@ -276,7 +351,7 @@ function TcmApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panel, scopeRegion, scopeSymptom, scopeDisease, aiResult, quiz]);
+  }, [panel, scopeRegion, scopeSymptom, scopeDisease, aiResult, quiz, stopTrace, showToast]);
 
   // GPU 上下文丢失已久仍未恢复 → 给用户一个明确出口，别让他对着空白发呆
   useEffect(() => {
@@ -366,15 +441,18 @@ function TcmApp() {
   const onPointClick = useCallback((code: string) => {
     // 自测中点击 = 作答，不弹卡片（否则卡片上有穴名，等于给答案）
     if (quizRef.current) { answerQuizRef.current(code); return; }
+    // 用户主动点穴 = 打断循行：否则 620ms 后定时器会把高亮改回去，看起来像「点了没用」
+    stopTraceIfAny();
     linkageRef.current?.dispatch({ type: "point_selected", code, source: "3d" });
-  }, []);
+  }, [stopTraceIfAny]);
 
   const onEmptyClick = useCallback(() => {
     if (quizRef.current) { answerQuizRef.current(""); return; }
+    stopTraceIfAny();
     setCallouts([]);
     setHighlightedPoints([]);
     setHighlightedMeridian(null);
-  }, []);
+  }, [stopTraceIfAny]);
 
   const linkageRef = useRef<LinkageEngine | null>(null);
   const sceneRef = useRef<T.Scene | null>(null);
@@ -396,12 +474,13 @@ function TcmApp() {
   }, []);
 
   const callbacks: LinkageCallbacks = {
-    highlightPoint: (code) => setHighlightedPoints([code]),
+    highlightPoint: (code) => { stopTraceIfAny(); setHighlightedPoints([code]); },
     highlightPoints: (codes) => {
+      stopTraceIfAny();
       setHighlightedPoints(codes);
       if (codes.length > 1) showToast(`已点亮 ${codes.length} 个穴位`);
     },
-    highlightMeridian: (id) => setHighlightedMeridian(id),
+    highlightMeridian: (id) => { stopTraceIfAny(); setHighlightedMeridian(id); },
     focusCamera: (code) => {
       const d = pointDetails.get(code);
       if (d?.position) sendControl("focus", d.position);
@@ -425,7 +504,12 @@ function TcmApp() {
     closeCallout: (code) => setCallouts((prev) => prev.filter((c) => c.code !== code)),
     setCalloutMode: (code, mode) => setCallouts((prev) => prev.map((c) => c.code === code ? { ...c, mode } : c)),
     setCalloutTab: (code, tab) => setCallouts((prev) => prev.map((c) => c.code === code ? { ...c, activeTab: tab } : c)),
-    openBookDrawer: (data) => { setBookOpen(true); if (data?.anchor) setBookAnchor(data.anchor); },
+    openBookDrawer: (data) => {
+      setBookOpen(true);
+      if (data?.anchor) setBookAnchor(data.anchor);
+      // 从穴位卡进来时，必须把卷切到该条古籍所在的卷，否则停在默认卷一 → 看起来是空页
+      if (data?.bookId && data?.vol != null) setBookSel({ bookId: data.bookId, vol: data.vol });
+    },
     scrollBookToPoint: (code) => setBookAnchor(code),
     scrollBookToMeridian: (id) => setBookAnchor(`meridian-${id}`),
     isBookOpen: () => bookOpen,
@@ -537,8 +621,8 @@ function TcmApp() {
   const meridianDataMissing = !!highlightedMeridian && !meridianInfo;
   // 底栏在窄窗口会折成两行（58px），56 会让经卷压住底栏 → 固定留 78
   const scrollBottom = immersive ? 16 : 78;
-  /** 经卷实际高度 = min(216, 32vh)，卡片据此让位 */
-  const scrollHeight = meridianScrollVisible ? Math.min(240, Math.round(viewport.height * 0.34)) : 0;
+  /** 经卷实际高度 = min(280, 34vh)，卡片据此让位 */
+  const scrollHeight = meridianScrollVisible ? Math.min(280, Math.round(viewport.height * 0.34)) : 0;
 
 
   useEffect(() => {
@@ -796,12 +880,19 @@ function TcmApp() {
   }, [bookOpen, app, books.length, bookSel.bookId, bookSel.vol, classicId]);
 
   // Teaching overlay
+  const traceProp = useMemo(
+    () => (trace
+      ? { id: trace.id, progress: trace.order.length <= 1 ? 1 : (trace.step + 1) / trace.order.length }
+      : null),
+    [trace],
+  );
   const overlayApi = useTeachingOverlay({
     scene: sceneRef.current!, camera: cameraRef.current!, renderer: rendererRef.current!,
     points, meridians: MERIDIAN_DATA, meridianSurfaceData: meridianSurface,
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
     soloMeridian, invalidateRef,
     scopeCodes, aiPoints: aiPointSet, pointColors,
+    trace: traceProp,
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
   });
@@ -865,7 +956,7 @@ function TcmApp() {
         pointNames={pointNameMap}
         onDetail={(code) => callbacks.setCalloutMode(code, "expanded")}
         onClose={(code) => callbacks.closeCallout(code)}
-        onClassic={(code) => linkageRef.current?.dispatch({ type: "book_requested", pointCode: code })}
+        onClassic={(code, book) => linkageRef.current?.dispatch({ type: "book_requested", pointCode: code, book })}
         onTabChange={(code, tab) => callbacks.setCalloutTab(code, tab)}
         onRelationPoint={(code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" })}
         onRelationSymptom={(symptom) => {
@@ -895,8 +986,16 @@ function TcmApp() {
         data={meridianInfo}
         leftInset={browseOpen ? 284 : 56}
         bottomInset={scrollBottom}
-        onClose={() => { setHighlightedMeridian(null); sendControl("reset"); }}
+        tracing={!!trace}
+        traceStep={trace?.step ?? 0}
+        traceTotal={trace?.order.length ?? 0}
+        onToggleTrace={() => {
+          if (trace) { stopTrace(); showToast("已停止循行"); return; }
+          if (highlightedMeridian) startTrace(highlightedMeridian);
+        }}
+        onClose={() => { stopTrace(); setHighlightedMeridian(null); sendControl("reset"); }}
         onSelectPoint={(code) => {
+          stopTraceIfAny();
           setPanel(null);
           linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" });
         }}
@@ -972,7 +1071,6 @@ function TcmApp() {
         selectedType={selectedType as "point" | "meridian" | "none"}
         meridianFocused={!!highlightedMeridian}
         onDetail={() => callouts[0] && callbacks.setCalloutMode(callouts[0].code, "expanded")}
-        onTrace={() => highlightedMeridian && linkageRef.current?.dispatch({ type: "meridian_selected", id: highlightedMeridian, source: "card" })}
         onQuiz={() => {
           if (quiz) { setQuiz(null); return; }
           // 先复位到整体正视，再出题：否则相机还贴着上一个穴位，题目可能落在屏幕外
@@ -1006,6 +1104,8 @@ function TcmApp() {
         scopeRegion={scopeRegion}
         onSelectRegion={(id) => applyRegion(id)}
         meridians={MERIDIAN_DATA}
+        vessels={meridianInfo?.vessels ?? []}
+        luoVessels={meridianInfo?.luoVessels ?? []}
         highlightedMeridian={highlightedMeridian}
         onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
         soloMeridian={soloMeridian}

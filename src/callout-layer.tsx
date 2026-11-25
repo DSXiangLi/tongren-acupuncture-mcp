@@ -12,12 +12,14 @@ import * as T from "three";
 import { PointCallout, type PointCalloutData } from "./point-callout.tsx";
 
 /** 标注卡尺寸（必须与 point-callout.tsx 里的真实宽高一致） */
-function cardSize(mode: "compact" | "expanded"): { w: number; h: number } {
-  return mode === "expanded" ? { w: 340, h: 480 } : { w: 220, h: 190 };
+function cardSize(mode: "compact" | "expanded", compactW = 220): { w: number; h: number } {
+  return mode === "expanded" ? { w: 340, h: 480 } : { w: compactW, h: 190 };
 }
 
 /** 停靠边距 */
 const DOCK_MARGIN = 12;
+/** 卡片与锚点之间要留的空隙：小于这个距离就算「压住穴位了」 */
+const ANCHOR_GAP = 18;
 
 interface Placed {
   x: number;
@@ -44,7 +46,7 @@ export interface CalloutLayerProps {
   pointNames?: Map<string, string>;
   onDetail: (code: string) => void;
   onClose: (code: string) => void;
-  onClassic: (code: string) => void;
+  onClassic: (code: string, book?: string) => void;
   onTabChange: (code: string, tab: "basic" | "indications" | "classics" | "relations") => void;
   onRelationPoint?: (code: string) => void;
   onRelationSymptom?: (symptom: string) => void;
@@ -67,6 +69,8 @@ export function CalloutLayer(props: CalloutLayerProps) {
       frameRef.current = requestAnimationFrame(update);
 
       let changed = false;
+      // 窄视口让紧凑卡收窄，减少遮挡面积（渲染宽度必须与这里一致）
+      const compactW = canvasWidth < 900 ? 200 : 220;
       for (const c of callouts) {
         const worldPos = new T.Vector3(c.position[0], c.position[1], c.position[2]);
         const screenPos = worldPos.clone().project(camera);
@@ -76,18 +80,36 @@ export function CalloutLayer(props: CalloutLayerProps) {
 
         // 停靠到锚点的对侧：锚点在右半边 → 卡片停左边，保证卡片不压住穴位
         const dock: -1 | 1 = ax > canvasWidth * 0.55 ? -1 : 1;
-        const { w: cardW, h: cardH } = cardSize(c.mode);
+        const { w: cardW, h: cardH } = cardSize(c.mode, compactW);
         const x = dock === -1 ? leftInset + DOCK_MARGIN : canvasWidth - cardW - DOCK_MARGIN;
-        const y = Math.max(topInset, Math.min(canvasHeight - cardH - bottomInset, ay - cardH / 2));
+        let y = Math.max(topInset, Math.min(canvasHeight - cardH - bottomInset, ay - cardH / 2));
+
+        // 窄视口里边距可能让卡片横跨屏幕中线，锚点就被压在卡片下面了：
+        // 只要锚点落进卡片矩形（外扩 ANCHOR_GAP），就把卡片整体推到锚点的另一侧。
+        const spansX = ax > x - ANCHOR_GAP && ax < x + cardW + ANCHOR_GAP;
+        if (spansX && ay > y - ANCHOR_GAP && ay < y + cardH + ANCHOR_GAP) {
+          const below = ay + ANCHOR_GAP;
+          const above = ay - cardH - ANCHOR_GAP;
+          y = below + cardH <= canvasHeight - bottomInset ? below : above;
+          y = Math.max(topInset, Math.min(canvasHeight - cardH - bottomInset, y));
+        }
 
         const visible = screenPos.z < 1
           && screenPos.x > -1.2 && screenPos.x < 1.2
           && screenPos.y > -1.2 && screenPos.y < 1.2;
 
+        // 亚像素量化：相机阻尼收敛时锚点每帧只动零点几个像素，若照原样写入 state，
+        // 卡片 DOM 会被每帧重排（React 每帧 forceUpdate），既费 CPU 又让 Playwright
+        // 判定元素「一直在动」而点不中。取到 0.5px 后收敛即静止。
+        const qx = Math.round(x * 2) / 2;
+        const qy = Math.round(y * 2) / 2;
+        const qax = Math.round(ax * 2) / 2;
+        const qay = Math.round(ay * 2) / 2;
+
         const prev = positionsRef.current.get(c.code);
-        if (!prev || prev.ax !== ax || prev.ay !== ay || prev.x !== x || prev.y !== y
+        if (!prev || prev.ax !== qax || prev.ay !== qay || prev.x !== qx || prev.y !== qy
           || prev.visible !== visible || prev.dock !== dock) {
-          positionsRef.current.set(c.code, { x, y, ax, ay, visible, opacity: 1, dock });
+          positionsRef.current.set(c.code, { x: qx, y: qy, ax: qax, ay: qay, visible, opacity: 1, dock });
           changed = true;
         }
       }
@@ -113,13 +135,15 @@ export function CalloutLayer(props: CalloutLayerProps) {
 
   if (callouts.length === 0) return null;
 
+  const compactW = canvasWidth < 900 ? 200 : 220;
+
   return (
     <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
       <svg style={{ position: "absolute", inset: 0, pointerEvents: "none", width: "100%", height: "100%" }}>
         {calloutsWithPos.filter((c) => c.visible).map((c) => {
           const placed = positionsRef.current.get(c.code);
           const dock = placed?.dock ?? (c.anchorX > canvasWidth * 0.55 ? -1 : 1);
-          const { w: cardW, h: cardH } = cardSize(c.mode);
+          const { w: cardW, h: cardH } = cardSize(c.mode, compactW);
 
           // 引导线起点：卡片朝向穴位那条边的中部（垂直夹在卡片高度内）
           const sy = Math.max(c.screenY + 16, Math.min(c.screenY + cardH - 16, c.anchorY));
@@ -139,10 +163,12 @@ export function CalloutLayer(props: CalloutLayerProps) {
         })}
       </svg>
       {calloutsWithPos.map((c) => (
-        <PointCallout key={c.code} data={c} viewportWidth={canvasWidth} pointNames={pointNames}
+        <PointCallout key={c.code} data={c} viewportWidth={canvasWidth}
+          cardWidth={c.mode === "compact" ? compactW : 340}
+          pointNames={pointNames}
           onDetail={() => props.onDetail(c.code)}
           onClose={() => props.onClose(c.code)}
-          onClassic={() => props.onClassic(c.code)}
+          onClassic={(book) => props.onClassic(c.code, book)}
           onTabChange={(tab) => props.onTabChange(c.code, tab)}
           onRelationPoint={(code) => props.onRelationPoint?.(code)}
           onRelationSymptom={(s) => props.onRelationSymptom?.(s)}

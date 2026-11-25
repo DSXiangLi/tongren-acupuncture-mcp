@@ -30,7 +30,7 @@ export interface PointCalloutData {
   indicationsModern?: string;
   indicationsModernPage?: number | null;
   /** 多书古籍条文（书名/卷/篇/原文） */
-  classics?: Array<{ book: string; volume: string; chapter: string; excerpt: string }>;
+  classics?: Array<{ book: string; bookId?: string; vol?: number | null; volume: string; chapter: string; excerpt: string }>;
   /** 古籍刺灸法（甲乙经卷三） */
   technique?: { needle: string; moxa: string; source: string; forbidden: boolean } | null;
   /** 八脉交会：所属奇经 + 配对穴 */
@@ -68,7 +68,7 @@ export interface PointDetail {
   locationRelations?: string[];
   indicationsModern?: string;
   indicationsModernPage?: number | null;
-  classics?: Array<{ book: string; volume: string; chapter: string; excerpt: string }>;
+  classics?: Array<{ book: string; bookId?: string; vol?: number | null; volume: string; chapter: string; excerpt: string }>;
   technique?: { needle: string; moxa: string; source: string; forbidden: boolean } | null;
   catalog?: string;
   confluent?: { vesselId: string; vesselName: string; pairCode: string; pairName: string } | null;
@@ -79,11 +79,14 @@ export interface PointDetail {
 export interface PointCalloutProps {
   data: PointCalloutData;
   viewportWidth?: number;
+  /** 紧凑卡实际宽度（窄视口由 CalloutLayer 收到 200，停靠计算必须与实际渲染一致） */
+  cardWidth?: number;
   /** code → 中文名，用于关系面板配伍穴位的展示 */
   pointNames?: Map<string, string>;
   onDetail: () => void;
   onClose: () => void;
-  onClassic: () => void;
+  /** 传书名：卡片里可能有多部书的条文，跳转要跳到用户正看的那部 */
+  onClassic: (book?: string) => void;
   onTabChange: (tab: "basic" | "indications" | "classics" | "relations") => void;
   /** 关系门回调：点配伍/主治/归经/原理中的穴位或经络 */
   onRelationPoint?: (code: string) => void;
@@ -98,7 +101,7 @@ function renderMarkdown(text: string): string {
   return marked.parse(text, { async: false }) as string;
 }
 
-export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClose, onClassic, onTabChange, onRelationPoint, onRelationSymptom, onRelationMeridian, onRelationPrinciple }: PointCalloutProps) {
+export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDetail, onClose, onClassic, onTabChange, onRelationPoint, onRelationSymptom, onRelationMeridian, onRelationPrinciple }: PointCalloutProps) {
   const baseX = data.manualOffset ? data.anchorX + data.manualOffset.x : data.screenX;
   const baseY = data.manualOffset ? data.anchorY + data.manualOffset.y : data.screenY;
 
@@ -129,7 +132,7 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
         fontFamily: "'Noto Serif SC', 'Songti SC', serif", fontSize: 13,
         pointerEvents: "auto", opacity: data.opacity,
         boxShadow: "0 2px 12px rgba(58,46,30,0.25), inset 0 0 20px rgba(184,134,11,0.05)",
-        width: 220, boxSizing: "border-box", borderLeft: `3px solid ${gold}`,
+        width: cardWidth ?? 220, boxSizing: "border-box", borderLeft: `3px solid ${gold}`,
       }} data-callout={data.code} data-callout-mode="compact">
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2, color: ink }}>
           {data.name}<span style={{ fontSize: 11, color: gold, marginLeft: 4 }}>{data.code}</span>
@@ -140,8 +143,8 @@ export function PointCallout({ data, viewportWidth, pointNames, onDetail, onClos
         <div className="md" style={{ fontSize: 11, color: "#5a4a30", marginBottom: 6, maxHeight: 90, overflowY: "auto", paddingRight: 2 }}
           dangerouslySetInnerHTML={{ __html: compactHtml }} />
         <div style={{ display: "flex", gap: 6 }}>
+          {/* 古籍按钮已删：展开卡的「详情」里就有完整古籍，底部再放一个只是重复占宽 */}
           <button style={gBtn} onClick={onDetail}>详情</button>
-          <button style={gBtn} onClick={onClassic}>古籍</button>
         </div>
       </div>
     );
@@ -303,7 +306,7 @@ function FactRow({ label, value, source, danger }: { label: string; value: strin
 }
 
 /** 古籍 tab：按书分组列出该穴条文（书名 · 卷 · 篇 + 原文） */
-function ClassicsPanel({ data, onClassic }: { data: PointCalloutData; onClassic: () => void }) {
+function ClassicsPanel({ data, onClassic }: { data: PointCalloutData; onClassic: (book?: string) => void }) {
   const rows = data.classics ?? [];
   if (!rows.length) return <div style={emptyHint}>暂无该书条文</div>;
   const order = ["针灸大成", "针灸甲乙经", "针灸资生经", "针灸聚英"];
@@ -339,7 +342,7 @@ function ClassicsPanel({ data, onClassic }: { data: PointCalloutData; onClassic:
       ))}
       {/* 按钮跟着当前条文里真实存在的书走：甲乙经/资生经/聚英目前没有可读全文，只在有该书时给入口 */}
       {books.length > 0 && (
-        <button style={gBtnSmall} onClick={onClassic}>打开《{books[0]}》原文</button>
+        <button style={gBtnSmall} onClick={() => onClassic(books[0])}>打开《{books[0]}》原文</button>
       )}
     </div>
   );

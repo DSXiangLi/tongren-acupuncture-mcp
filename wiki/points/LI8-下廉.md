@@ -45,8 +45,7 @@ derived_from: [points, location_facts, location_relations, point_categories, poi
 | 针灸大成 | 卷六 | 手陽明經穴主治 | 1 |
 | 针灸甲乙经 | 卷九 | 足厥陰脈動喜怒不時發疝遺溺癃第十一 | 1 |
 | 针灸甲乙经 | 卷十二 | 足太陽陽明手少陽脈動發目病第四 | 1 |
-| 针灸资生经 | 針灸資生經第一 | 手陽明大腸經左右二十八穴 | 1 |
-| 针灸资生经 | 針灸資生經第一 | 足陽明胃經左右三十穴 | 1 |
+| 针灸资生经 | 針灸資生經第一 | 手陽明大腸經左右二十八穴 | 2 |
 
 > 原文不在此页复制。取全文：工具 `get_classic_text(point_code="LI8")`；
 > 逐字原文：`data://book/{bookId}/{vol}`（书名→ID 见 `data://books`）。

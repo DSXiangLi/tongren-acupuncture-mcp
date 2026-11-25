@@ -2,7 +2,10 @@
  * bottom-bar.tsx — 底部工具栏（6 键）
  *
  * 六个**入口**：穴位 / 经络 / 浏览 / 自测 / 典籍 / 提问
- * 上下文按钮：详情（选中穴）/ 循行（聚焦经）/ 独显（聚焦经时）
+ * 上下文按钮：详情（选中穴）/ 独显（聚焦经时）
+ *
+ * 2026-11-25：删掉「循行」——它原来只是把「选中同一条经」再派一次，界面零变化；
+ * 循行是动效模式（依次点亮 + 经线加粗流光），入口已移入经络卡卷首。
  *
  * 2026-11-24 修正：原来「穴位」「经络」两个键是「显示/隐藏标记与经络线」的图层开关，
  * 但用户按字面理解成「查看穴位 / 查看经络」，点了只看到图层切换，以为坏了。
@@ -17,7 +20,6 @@ export interface BottomBarProps {
   /** 当前是否聚焦某条经络（决定「独显」是否可见，与卡片是否打开无关） */
   meridianFocused: boolean;
   onDetail: () => void;
-  onTrace: () => void;
   onQuiz: () => void;
   /** 自测进行中（按钮高亮） */
   quizActive?: boolean;
@@ -77,7 +79,6 @@ export function BottomBar(props: BottomBarProps) {
         data-bar="browse"
       >浏览</button>
       {props.selectedType === "point" && <button onClick={props.onDetail} style={btn}>详情</button>}
-      {props.selectedType === "meridian" && <button onClick={props.onTrace} style={btn}>循行</button>}
       <button onClick={props.onQuiz} style={props.quizActive ? activeBtn : btn} title="给穴名，在 3D 上点出位置">自测</button>
       <button onClick={props.onLibrary} style={btn}>典籍</button>
       <button onClick={props.onAsk} style={{ ...btn, background: "rgba(101,217,235,0.15)", color: "#65d9eb" }}>提问</button>

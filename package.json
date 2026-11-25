@@ -16,12 +16,14 @@
     "normalize-region": "tsx scripts/normalize-region.ts",
     "lint-wiki": "tsx scripts/lint-wiki.ts",
     "audit": "tsx scripts/audit-data.ts",
+    "audit:coverage": "tsx scripts/audit-coverage.ts",
+    "audit:layout": "tsx scripts/audit-layout.ts",
     "migrate:b2": "tsx scripts/migrate-b2.ts",
+    "migrate:sections": "tsx scripts/migrate-meridian-sections.ts",
+    "fix:classics-location": "tsx scripts/fix-classics-location.ts",
     "test:e2e": "tsx tests/e2e-mcp.ts",
     "test:ui": "tsx tests/e2e-ui.ts",
-    "audit:layout": "tsx scripts/audit-layout.ts",
-    "wiki": "tsx scripts/render-wiki-from-db.ts && tsx scripts/lint-wiki.ts",
-    "migrate:sections": "tsx scripts/migrate-meridian-sections.ts"
+    "wiki": "tsx scripts/render-wiki-from-db.ts && tsx scripts/lint-wiki.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.0.0",

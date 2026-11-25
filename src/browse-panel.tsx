@@ -12,7 +12,7 @@
  *   穴位 = pointDetails（编码/名/拼音）
  * 不含：别名、特定穴、神经、刺灸法（无数据 → 不做界面）。
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { RelationsData, DiseaseRef } from "./relations.ts";
 import type { MeridianData } from "./teaching-overlay.tsx";
 
@@ -53,6 +53,10 @@ export interface BrowsePanelProps {
   onSelectRegion: (id: string | null) => void;
 
   meridians: MeridianData[];
+  /** 奇经八脉（data://meridian-info.vessels，6 条） */
+  vessels?: Array<{ id: string; name: string; members: Array<{ code: string; name: string }> }>;
+  /** 十五络脉（data://meridian-info.luoVessels，15 条） */
+  luoVessels?: Array<{ id: string; name: string; parentMeridian: string; pointCode: string; pointName: string; connection: string }>;
   highlightedMeridian: string | null;
   onSelectMeridian: (id: string) => void;
   soloMeridian: boolean;
@@ -80,12 +84,24 @@ export function BrowsePanel(props: BrowsePanelProps) {
   const {
     visible, lens, onLens, onClose, relations, pointNames, onSelectSymptom, scopeSymptom,
     onSelectDisease, scopeDisease,
-    regions, scopeRegion, onSelectRegion, meridians, highlightedMeridian, onSelectMeridian,
-    soloMeridian, onToggleSolo, points, onSelectPoint, locked,
+    regions, scopeRegion, onSelectRegion, meridians, vessels = [], luoVessels = [],
+    highlightedMeridian, onSelectMeridian, soloMeridian, onToggleSolo, points, onSelectPoint, locked,
   } = props;
 
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string | null>(highlightedMeridian);
+  /** 经络视角的分类：十二正经 / 任督二脉 / 奇经八脉 / 十五络脉 */
+  const [cat, setCat] = useState<"jing" | "rendu" | "vessel" | "luo">("jing");
+  // 从别处选中的是奇经时，列表自动切到对应分类（否则「选中的东西不在列表里」像坏了）
+  useEffect(() => {
+    if (!highlightedMeridian) return;
+    if (meridians.some((m) => m.id === highlightedMeridian)) {
+      setCat(highlightedMeridian === "CV" || highlightedMeridian === "GV" ? "rendu" : "jing");
+      setExpanded(highlightedMeridian);
+    } else if (vessels.some((v) => v.id === highlightedMeridian)) {
+      setCat("vessel");
+    }
+  }, [highlightedMeridian, meridians, vessels]);
 
   const byMeridian = useMemo(() => {
     const map = new Map<string, NavPoint[]>();
@@ -285,41 +301,92 @@ export function BrowsePanel(props: BrowsePanelProps) {
           </>
         )}
 
-        {/* ---- 经络 ---- */}
+        {/* ---- 经络：分「十二正经 / 任督二脉 / 奇经八脉 / 十五络脉」四类 ---- */}
         {lens === "meridian" && (
           <>
-            {highlightedMeridian && (
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 8 }}>
+              {([
+                ["jing", `十二正经 ${meridians.filter((m) => m.id !== "CV" && m.id !== "GV").length}`],
+                ["rendu", `任督二脉 ${meridians.filter((m) => m.id === "CV" || m.id === "GV").length}`],
+                ["vessel", `奇经八脉 ${vessels.length}`],
+                ["luo", `十五络脉 ${luoVessels.length}`],
+              ] as const).map(([key, label]) => (
+                <button key={key} onClick={() => setCat(key)} style={chip(cat === key)} data-mercat={key}>{label}</button>
+              ))}
+            </div>
+
+            {highlightedMeridian && cat !== "luo" && (
               <button onClick={() => !locked && onToggleSolo()} style={rowStyle(soloMeridian)}>
                 <span>只显示本经</span>
                 <span style={{ fontSize: 11, color: "#8a93a8" }}>{soloMeridian ? "开" : "关"}</span>
               </button>
             )}
-            {meridians.map((m) => {
-              const list = byMeridian.get(m.id) ?? [];
-              const open = expanded === m.id;
-              return (
-                <div key={m.id} style={{ marginBottom: 4 }}>
-                  <button
-                    onClick={() => {
-                      if (locked) return;
-                      setExpanded(open ? null : m.id);
-                      onSelectMeridian(m.id);
-                    }}
-                    style={rowStyle(highlightedMeridian === m.id)}
-                    data-meridian={m.id}
-                  >
-                    <span><span style={{ color: m.color, marginRight: 6 }}>●</span>{m.name}</span>
-                    <span style={{ fontSize: 11, color: "#8a93a8" }}>{list.length}</span>
-                  </button>
-                  {open && list.map((p) => (
-                    <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={{ ...rowStyle(false), marginLeft: 10, width: "calc(100% - 10px)" }} data-browse-point={p.code}>
-                      <span>{p.name}</span>
-                      <span style={{ fontSize: 11, color: "#7c869b" }}>{p.code}</span>
+
+            {cat !== "luo" && meridians
+              .filter((m) => (cat === "rendu" ? m.id === "CV" || m.id === "GV" : cat === "jing" ? m.id !== "CV" && m.id !== "GV" : false))
+              .map((m) => {
+                const list = byMeridian.get(m.id) ?? [];
+                const open = expanded === m.id;
+                return (
+                  <div key={m.id} style={{ marginBottom: 4 }}>
+                    <button
+                      onClick={() => {
+                        if (locked) return;
+                        setExpanded(open ? null : m.id);
+                        onSelectMeridian(m.id);
+                      }}
+                      style={rowStyle(highlightedMeridian === m.id)}
+                      data-meridian={m.id}
+                    >
+                      <span><span style={{ color: m.color, marginRight: 6 }}>●</span>{m.name}</span>
+                      <span style={{ fontSize: 11, color: "#8a93a8" }}>{list.length}</span>
                     </button>
-                  ))}
-                </div>
-              );
-            })}
+                    {open && list.map((p) => (
+                      <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={{ ...rowStyle(false), marginLeft: 10, width: "calc(100% - 10px)" }} data-browse-point={p.code}>
+                        <span>{p.name}</span>
+                        <span style={{ fontSize: 11, color: "#7c869b" }}>{p.code}</span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+
+            {cat === "vessel" && (
+              <>
+                {vessels.length === 0 && <div style={emptyText}>奇经数据未加载</div>}
+                {vessels.map((v) => (
+                  <button
+                    key={v.id}
+                    onClick={() => !locked && onSelectMeridian(v.id)}
+                    style={rowStyle(highlightedMeridian === v.id)}
+                    data-vessel={v.id}
+                  >
+                    <span>{v.name}</span>
+                    <span style={{ fontSize: 11, color: "#8a93a8" }}>{v.members.length} 穴</span>
+                  </button>
+                ))}
+              </>
+            )}
+
+            {cat === "luo" && (
+              <>
+                {luoVessels.length === 0 && <div style={emptyText}>络脉数据未加载</div>}
+                {luoVessels.map((l) => (
+                  <button
+                    key={l.id}
+                    onClick={() => !locked && onSelectPoint(l.pointCode)}
+                    style={rowStyle(false)}
+                    data-luo={l.id}
+                    title={`${l.name}：${l.connection}（络穴 ${l.pointName} ${l.pointCode}）`}
+                  >
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{l.name}</span>
+                    <span style={{ fontSize: 10.5, color: "#7c869b", flex: "0 0 auto" }}>
+                      {l.pointName} {l.pointCode}
+                    </span>
+                  </button>
+                ))}
+              </>
+            )}
           </>
         )}
 

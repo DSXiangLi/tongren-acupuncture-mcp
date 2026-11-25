@@ -21,7 +21,7 @@ export type LinkageEvent =
   | { type: "point_selected"; code: string; source: "3d" | "card" | "book" | "ai" }
   | { type: "meridian_selected"; id: string; source: "3d" | "card" | "book" | "ai" }
   | { type: "points_selected"; codes: string[]; source: "3d" | "ai" }
-  | { type: "book_requested"; pointCode?: string; meridianId?: string }
+  | { type: "book_requested"; pointCode?: string; meridianId?: string; book?: string }
   | { type: "tool_applied"; tool: ToolId; pointCode: string };
 
 export interface LinkageCallbacks {
@@ -68,7 +68,7 @@ export class LinkageEngine {
           this.handlePointsSelected(event.codes);
           break;
         case "book_requested":
-          await this.handleBookRequested(event.pointCode, event.meridianId);
+          await this.handleBookRequested(event.pointCode, event.meridianId, event.book);
           break;
         case "tool_applied":
           break;
@@ -135,9 +135,14 @@ export class LinkageEngine {
     this.callbacks.highlightPoints(codes);
   }
 
-  private async handleBookRequested(pointCode?: string, meridianId?: string): Promise<void> {
-    // 古籍内容已由 data://book/{id} resource 加载，这里只负责打开抽屉 + 定位锚点
-    this.callbacks.openBookDrawer();
+  private async handleBookRequested(pointCode?: string, meridianId?: string, book?: string): Promise<void> {
+    // 打开抽屉时就把书和卷定好：否则抽屉停在默认卷一，锚点找不到 → 用户看到的是空页
+    const detail = pointCode ? this.pointDetails.get(pointCode) : undefined;
+    const list = detail?.classics ?? [];
+    const pick = (book ? list.find((c) => c.book === book) : undefined) ?? list[0];
+    this.callbacks.openBookDrawer(
+      pick?.bookId && pick?.vol != null ? { anchor: pointCode, bookId: pick.bookId, vol: pick.vol } : undefined,
+    );
     if (pointCode) this.callbacks.scrollBookToPoint(pointCode);
     else if (meridianId) this.callbacks.scrollBookToMeridian(meridianId);
   }

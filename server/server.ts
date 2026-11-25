@@ -42,6 +42,20 @@ const SURFACE_PATH = join(MODELS_DIR, "meridian-surface.json");
 const EXTRA_PATH = join(MODELS_DIR, "extra-surface.json");
 const RELATIONS_PATH = join(DATA_DIR, "relations.json");
 const BOOKS_DIR = join(DATA_DIR, "books");
+
+/** bookId → (manifest 里的分卷名 → vol 号)。DB 的 point_classics.volume 存的就是分卷名 */
+function volNumberMap(): Map<string, Map<string, number>> {
+  const out = new Map<string, Map<string, number>>();
+  const p = join(BOOKS_DIR, "manifest.json");
+  if (!existsSync(p)) return out;
+  try {
+    const m = JSON.parse(readFileSync(p, "utf-8"));
+    for (const b of (Array.isArray(m) ? m : m.books ?? [])) {
+      out.set(b.id, new Map((b.volumes ?? []).map((v: any) => [v.title, v.vol])));
+    }
+  } catch { /* 书目缺失时降级：前端只能按书名跳 */ }
+  return out;
+}
 const CHUNK_SIZE = 512 * 1024; // 512KB per chunk（base64 后 ~700KB，块数 31→16，兼顾单条消息体积安全）
 
 // body 分块 base64 预编码缓存（7.92MB → 8 段 base64，只编码一次）
@@ -1094,12 +1108,19 @@ export function createServer(): McpServer {
       const db = await getDB();
       const rows = queryAll(
         db,
-        "SELECT point_code, book_name, volume, chapter, excerpt FROM point_classics ORDER BY point_code, book_name, id",
+        "SELECT point_code, book_id, book_name, volume, chapter, excerpt FROM point_classics ORDER BY point_code, book_name, id",
       );
-      const byPoint: Record<string, Array<{ book: string; volume: string; chapter: string; excerpt: string }>> = {};
+      const volMap = volNumberMap();
+      const byPoint: Record<string, Array<{ book: string; bookId: string; vol: number | null; volume: string; chapter: string; excerpt: string }>> = {};
       for (const r of rows) {
         (byPoint[r.point_code] ??= []).push({
-          book: r.book_name ?? "", volume: r.volume ?? "", chapter: r.chapter ?? "", excerpt: r.excerpt ?? "",
+          book: r.book_name ?? "",
+          bookId: r.book_id ?? "",
+          // 卡片「打开原文」要一次跳对卷，不能靠前端猜分卷名
+          vol: volMap.get(r.book_id ?? "")?.get(r.volume ?? "") ?? null,
+          volume: r.volume ?? "",
+          chapter: r.chapter ?? "",
+          excerpt: r.excerpt ?? "",
         });
       }
       return {

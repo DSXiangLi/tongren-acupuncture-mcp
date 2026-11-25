@@ -1,0 +1,152 @@
+{
+  "note": "《大成》卷六等源文本标题残缺/异体，卷内检索不到完整穴名；条文归属已按穴序人工核对（每条 excerpt 仍能在该卷命中）",
+  "entries": [
+    {
+      "pointCode": "BL31",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "上",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "BL32",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "次",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "BL33",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "中",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "BL34",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "下",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "BL38",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "浮",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "BL45",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "",
+      "reason": "原文标题整段缺失（仅剩 ____）"
+    },
+    {
+      "pointCode": "GB1",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "瞳子",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "GB29",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "居",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "GV25",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "素",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "HT6",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "陰",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "KI26",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "中",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "LI12",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "肘",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "LI14",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "臂",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "LI15",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "肩",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "LI19",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "禾",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "PC4",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "門",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "ST3",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "巨",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "TE13",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "會",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "TE14",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "肩",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "TE15",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "天",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "TE18",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "脈",
+      "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    }
+  ]
+}
