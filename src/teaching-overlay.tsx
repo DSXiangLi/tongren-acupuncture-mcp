@@ -489,7 +489,9 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         }
 
         // 选中的穴永远显示：被 scope 藏掉会出现「卡片在、引线指向空气」
-        const shown = s.showPoints && !hiddenBySolo && (isSelected || (!hiddenByScope && facing));
+        // AI 结果的穴允许绕过朝向剔除（否则 AI 说「取这 4 穴」而画面上一半在背面看不见），
+        // 但**不能绕过 scope**：用户说「只看头面」时，别处的穴位就该消失。
+        const shown = s.showPoints && !hiddenBySolo && (isSelected || (!hiddenByScope && (facing || aiSet.has(m.code))));
         vis[i] = shown ? 1 : 0;
 
         setInstance(i, shown, isSelected ? 1.45 : i === hovered ? 1.3 : 1);
@@ -523,6 +525,18 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           if (dotArr[i] <= LABEL_MIN_DOT && !highlighted.has(code)) continue;
           const cur = bestIdx.get(code);
           if (cur === undefined || dotArr[i] > dotArr[cur]) bestIdx.set(code, i);
+        }
+      }
+
+      // AI 结果的穴位也要有光环：3.2px 的淡粉点撒在 420 个点里等于没亮。
+      // 单独建索引（不给它们名字标签，否则 AI 一次点亮 10 个会糊满屏）。
+      const ringIdx = new Map<string, number>();
+      if (s.showPoints) {
+        for (let i = 0; i < info.length; i++) {
+          const code = info[i].code;
+          if (!(highlighted.has(code) || aiSet.has(code)) || !vis[i]) continue;
+          const cur = ringIdx.get(code);
+          if (cur === undefined || dotArr[i] > dotArr[cur]) ringIdx.set(code, i);
         }
       }
 
@@ -566,15 +580,14 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       const rings = ringMapRef.current;
       if (ringGroup) {
         for (const [code, sp] of Array.from(rings)) {
-          if (!highlighted.has(code) || !bestIdx.has(code)) {
+          if (!ringIdx.has(code)) {
             ringGroup.remove(sp);
             (sp.material as T.SpriteMaterial).dispose();
             rings.delete(code);
           }
         }
         if (!ringTexRef.current) ringTexRef.current = makeRingTexture();
-        for (const [code, idx] of bestIdx) {
-          if (!highlighted.has(code)) continue;
+        for (const [code, idx] of ringIdx) {
           const m = info[idx];
           let sp = rings.get(code);
           if (!sp) {
@@ -587,7 +600,9 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
             ringGroup.add(sp);
             rings.set(code, sp);
           }
-          (sp.material as T.SpriteMaterial).color.set(s.pointColors?.[code] ?? "#e9ae58");
+          // AI 结果的环用粉色，与「选中」的金环区分；AI 分色仍最高优先
+          const fallback = !highlighted.has(code) && aiSet.has(code) ? "#e58fb0" : "#e9ae58";
+          (sp.material as T.SpriteMaterial).color.set(s.pointColors?.[code] ?? fallback);
           sp.position.copy(m.pos).addScaledVector(m.normal, 0.0045);
           sp.scale.set(RING_SIZE, RING_SIZE, 1);
           sp.visible = true;

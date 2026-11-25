@@ -161,6 +161,12 @@ export function BrowsePanel(props: BrowsePanelProps) {
     return Object.keys(relations?.symptoms ?? {}).filter((s) => s.includes(q));
   }, [query, relations]);
 
+  /** 部位视角：选中某区后要能看见「这区有哪几个穴」，不能只有一个 chip 和 3D 上的点 */
+  const regionPoints = useMemo(() => {
+    if (!scopeRegion || !regions) return [] as NavPoint[];
+    return points.filter((p) => regions.byPoint[p.code] === scopeRegion);
+  }, [scopeRegion, regions, points]);
+
   if (!visible) return null;
 
   const rowStyle = (active: boolean): React.CSSProperties => ({
@@ -188,9 +194,11 @@ export function BrowsePanel(props: BrowsePanelProps) {
     color: active ? "#65d9eb" : "#b9c2d0", opacity: locked ? 0.55 : 1,
   });
 
-  const symptoms = Object.keys(relations?.symptoms ?? {});
+  const symptoms = Object.keys(relations?.symptoms ?? {}).filter((s) => !query.trim() || s.includes(query.trim()));
   const currentSymptom = scopeSymptom ? relations?.symptoms?.[scopeSymptom] : null;
-  const diseases: DiseaseRef[] = relations?.diseases ?? [];
+  const diseases: DiseaseRef[] = (relations?.diseases ?? []).filter(
+    (d) => !query.trim() || d.nameSimp.includes(query.trim()) || String((d as any).name ?? "").includes(query.trim()),
+  );
   const currentDisease = scopeDisease ? diseases.find((d) => d.id === scopeDisease) ?? null : null;
 
   return (
@@ -219,7 +227,7 @@ export function BrowsePanel(props: BrowsePanelProps) {
       <div style={{ padding: "6px 12px 10px", flexShrink: 0 }}>
         <input
           value={query}
-          onChange={(e) => { setQuery(e.target.value); if (e.target.value) onLens("point"); }}
+          onChange={(e) => setQuery(e.target.value)}
           placeholder="编码 / 穴名 / 拼音 / 别名"
           style={{
             width: "100%", boxSizing: "border-box", padding: "6px 9px", fontSize: 12.5,
@@ -227,6 +235,34 @@ export function BrowsePanel(props: BrowsePanelProps) {
             background: "rgba(255,255,255,0.05)", color: "#dfe6f2", outline: "none", fontFamily: "system-ui",
           }}
         />
+        {/* 跨视角命中：不夺焦。搜索原本会把视角强行切到「穴位」，
+            用户在症状视角搜病名会被踢走；现在只报命中，点哪一项才切到哪个视角。 */}
+        {query.trim() && lens !== "point" && searchHits && searchHits.total > 0 && (
+          <div style={{ marginTop: 6 }} data-search-cross="">
+            <div style={{ color: "#8a93a8", fontSize: 11, marginBottom: 3 }}>
+              穴位命中 {searchHits.total}
+              <button onClick={() => onLens("point")} style={{ ...chip(false), padding: "0 8px", marginLeft: 6, fontSize: 10.5 }}>
+                在「穴位」里看全部
+              </button>
+            </div>
+            {[...searchHits.byCode, ...searchHits.byName, ...searchHits.byPinyin, ...searchHits.byAlias]
+              .filter((p, i, a) => a.findIndex((x) => x.code === p.code) === i)
+              .slice(0, 8)
+              .map((p) => (
+                <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={{ ...rowStyle(false), marginBottom: 2 }} data-browse-point={p.code}>
+                  <span>{p.name}</span><span style={{ fontSize: 11, color: "#7c869b" }}>{p.code}</span>
+                </button>
+              ))}
+          </div>
+        )}
+        {query.trim() && lens !== "symptom" && symptomHits.length > 0 && (
+          <div style={{ marginTop: 6, color: "#8a93a8", fontSize: 11 }} data-search-cross-symptom="">
+            症状命中 {symptomHits.length}：
+            {symptomHits.slice(0, 5).map((s) => (
+              <button key={s} onClick={() => onLens("symptom")} style={{ ...chip(false), padding: "0 8px", marginLeft: 4, fontSize: 10.5 }}>{s}</button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div style={{ overflowY: "auto", flex: 1, padding: "0 12px 16px" }}>
@@ -354,10 +390,22 @@ export function BrowsePanel(props: BrowsePanelProps) {
                 ))}
               </div>
             )}
+            {regions && scopeRegion && (
+              <div style={{ marginTop: 10 }} data-region-points="">
+                <div style={{ color: "#8a93a8", fontSize: 11.5, marginBottom: 4 }}>
+                  {regions.regions.find((r) => r.id === scopeRegion)?.name ?? scopeRegion} · {regionPoints.length} 穴
+                </div>
+                {regionPoints.length === 0 && <div style={emptyText}>该区暂无归经穴位</div>}
+                {regionPoints.map((p) => (
+                  <button key={p.code} onClick={() => !locked && onSelectPoint(p.code)} style={{ ...rowStyle(false), marginBottom: 2 }} data-browse-point={p.code}>
+                    <span>{p.name}</span>
+                    <span style={{ fontSize: 11, color: "#7c869b" }}>{p.code}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </>
         )}
-
-        {/* ---- 经络：分「十二正经 / 任督二脉 / 奇经八脉 / 十五络脉」四类 ---- */}
         {lens === "meridian" && (
           <>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 8 }}>

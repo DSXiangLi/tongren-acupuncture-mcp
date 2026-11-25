@@ -39,6 +39,12 @@ export interface CalloutLayerProps {
   canvasHeight: number;
   /** 左侧被抽屉占用时，左停靠要避开，否则卡片会被压在面板底下 */
   leftInset?: number;
+  /** 右侧被书架占用时，右停靠要避开（书架宽度可拖，必须由外部算好传进来） */
+  rightInset?: number;
+  /** code → 本经第 N 穴 / 共 M 穴（由 meridian-info 注入，卡片据此显示序位与导航） */
+  pointSeq?: Map<string, { index: number; total: number }>;
+  /** 本经上一穴 / 下一穴 */
+  onNav?: (code: string, dir: -1 | 1) => void;
   /** 顶部被视图控件占用（卡片头部/× 会被压住） */
   topInset?: number;
   /** 底部被工具栏占用 */
@@ -48,14 +54,17 @@ export interface CalloutLayerProps {
   onClose: (code: string) => void;
   onClassic: (code: string, book?: string) => void;
   onTabChange: (code: string, tab: "basic" | "indications" | "classics" | "relations") => void;
-  onRelationPoint?: (code: string) => void;
+  onRelationPoint?: (code: string, keepHighlight?: boolean) => void;
   onRelationSymptom?: (symptom: string) => void;
   onRelationMeridian?: (id: string) => void;
   onRelationPrinciple?: (principle: string) => void;
+  onRelationCombo?: (codes: string[]) => void;
+  /** 就这个穴问 AI */
+  onAsk?: (code: string) => void;
 }
 
 export function CalloutLayer(props: CalloutLayerProps) {
-  const { callouts, camera, canvasWidth, canvasHeight, pointNames, leftInset = 0, topInset = 12, bottomInset = 12 } = props;
+  const { callouts, camera, canvasWidth, canvasHeight, pointNames, leftInset = 0, rightInset = 0, topInset = 12, bottomInset = 12 } = props;
   const [, forceUpdate] = useState(0);
   const frameRef = useRef(0);
   const positionsRef = useRef<Map<string, Placed>>(new Map());
@@ -81,7 +90,7 @@ export function CalloutLayer(props: CalloutLayerProps) {
         // 停靠到锚点的对侧：锚点在右半边 → 卡片停左边，保证卡片不压住穴位
         const dock: -1 | 1 = ax > canvasWidth * 0.55 ? -1 : 1;
         const { w: cardW, h: cardH } = cardSize(c.mode, compactW);
-        const x = dock === -1 ? leftInset + DOCK_MARGIN : canvasWidth - cardW - DOCK_MARGIN;
+        const x = dock === -1 ? leftInset + DOCK_MARGIN : canvasWidth - rightInset - cardW - DOCK_MARGIN;
         let y = Math.max(topInset, Math.min(canvasHeight - cardH - bottomInset, ay - cardH / 2));
 
         // 窄视口里边距可能让卡片横跨屏幕中线，锚点就被压在卡片下面了：
@@ -118,7 +127,7 @@ export function CalloutLayer(props: CalloutLayerProps) {
     update();
 
     return () => { active = false; cancelAnimationFrame(frameRef.current); };
-  }, [camera, callouts, canvasWidth, canvasHeight, leftInset, topInset, bottomInset]);
+  }, [camera, callouts, canvasWidth, canvasHeight, leftInset, rightInset, topInset, bottomInset]);
 
   const calloutsWithPos = callouts.map((c) => {
     const pos = positionsRef.current.get(c.code);
@@ -162,20 +171,28 @@ export function CalloutLayer(props: CalloutLayerProps) {
           );
         })}
       </svg>
-      {calloutsWithPos.map((c) => (
-        <PointCallout key={c.code} data={c} viewportWidth={canvasWidth}
-          cardWidth={c.mode === "compact" ? compactW : 340}
-          pointNames={pointNames}
-          onDetail={() => props.onDetail(c.code)}
-          onClose={() => props.onClose(c.code)}
-          onClassic={(book) => props.onClassic(c.code, book)}
-          onTabChange={(tab) => props.onTabChange(c.code, tab)}
-          onRelationPoint={(code) => props.onRelationPoint?.(code)}
-          onRelationSymptom={(s) => props.onRelationSymptom?.(s)}
-          onRelationMeridian={(id) => props.onRelationMeridian?.(id)}
-          onRelationPrinciple={(p) => props.onRelationPrinciple?.(p)}
-        />
-      ))}
+      {calloutsWithPos.map((c) => {
+        const seq = props.pointSeq?.get(c.code);
+        return (
+          <PointCallout key={c.code}
+            data={seq ? { ...c, pointIndex: seq.index, pointTotal: seq.total } : { ...c, pointIndex: null }}
+            viewportWidth={canvasWidth}
+            cardWidth={c.mode === "compact" ? compactW : 340}
+            pointNames={pointNames}
+            onDetail={() => props.onDetail(c.code)}
+            onClose={() => props.onClose(c.code)}
+            onNav={(dir) => props.onNav?.(c.code, dir)}
+            onClassic={(book) => props.onClassic(c.code, book)}
+            onTabChange={(tab) => props.onTabChange(c.code, tab)}
+            onRelationPoint={(code, keep) => props.onRelationPoint?.(code, keep)}
+            onRelationSymptom={(s) => props.onRelationSymptom?.(s)}
+            onRelationMeridian={(id) => props.onRelationMeridian?.(id)}
+            onRelationPrinciple={(p) => props.onRelationPrinciple?.(p)}
+            onRelationCombo={(codes) => props.onRelationCombo?.(codes)}
+            onAsk={() => props.onAsk?.(c.code)}
+          />
+        );
+      })}
     </div>
   );
 }

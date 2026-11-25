@@ -77,6 +77,8 @@ function TcmApp() {
   const setBrowseOpen = (v: boolean) => setPanel(v ? "browse" : null);
   const setBookOpen = (v: boolean) => setPanel(v ? "book" : null);
   const setDialogVisible = (v: boolean) => setPanel(v ? "ask" : null);
+  /** 「就这个问」预填：点卡片上的「问 AI」后，浮层带着一个具体问题打开 */
+  const [dialogSeed, setDialogSeed] = useState<{ q: string; nonce: number } | null>(null);
   const [quiz, setQuiz] = useState<QuizState | null>(null);
   const [classicId, setClassicId] = useState("zhenjiu_dajeng");
   const [classicName, setClassicName] = useState("针灸大成");
@@ -92,6 +94,8 @@ function TcmApp() {
   const [bookVolume, setBookVolume] = useState<VolumeData | null>(null);
   const [bookSel, setBookSel] = useState<{ bookId: string; vol: number }>({ bookId: "zhenjiu_dajeng", vol: 1 });
   const [bookAnchor, setBookAnchor] = useState<string | null>(null);
+  /** 书架实际宽度比例（可拖拽）：卡片停靠用它避让，不能用固定 35% */
+  const [bookWidth, setBookWidth] = useState(0.35);
   const [bookAnnotation, setBookAnnotation] = useState<string | null>(null);
   const [pointNames, setPointNames] = useState<[string, string][]>([]);
   const [pointDetails, setPointDetails] = useState<Map<string, PointDetail>>(new Map());
@@ -109,8 +113,8 @@ function TcmApp() {
   } | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   /** 循行模式：按穴序逐个点亮。order 来自库里的 points.point_index / vessel_members.ordinal */
-  const [trace, setTrace] = useState<{ id: string; order: string[]; step: number } | null>(null);
-  const traceRef = useRef<{ id: string; order: string[]; step: number } | null>(null);
+  const [trace, setTrace] = useState<{ id: string; order: string[]; step: number; paused: boolean } | null>(null);
+  const traceRef = useRef<{ id: string; order: string[]; step: number; paused: boolean } | null>(null);
   const traceTimerRef = useRef<number | null>(null);
   // 区域过滤（P1）：null = 显示全部
   const [scopeRegion, setScopeRegion] = useState<string | null>(null);
@@ -140,6 +144,17 @@ function TcmApp() {
       code: d.code, name: d.name, pinyin: (d as any).pinyin, meridianId: d.meridianId,
       aliases: d.aliases, catalog: (d as any).catalog,
     })), [pointDetails]);
+
+  // 本经序位（第 N 穴 / 共 M 穴）：来自 meridian-info 的 points[].index，
+  // 卡片与导航都用它——不再依赖 data://points 是否下发 point_index。
+  const pointSeq = useMemo(() => {
+    const m = new Map<string, { index: number; total: number }>();
+    for (const mer of meridianInfo?.meridians ?? []) {
+      const total = mer.points.length;
+      for (const p of mer.points) if (p.index) m.set(p.code, { index: p.index, total });
+    }
+    return m;
+  }, [meridianInfo]);
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -267,14 +282,76 @@ function TcmApp() {
     return v ? v.members.map((m) => m.code) : [];
   }, [meridianInfo]);
 
-  const stopTrace = useCallback(() => {
+  const clearTraceTimer = useCallback(() => {
     if (traceTimerRef.current) {
       window.clearInterval(traceTimerRef.current);
       traceTimerRef.current = null;
     }
+  }, []);
+
+  /**
+   * 自动推进（620ms/穴）。暂停/单步与自动播放共用同一份 traceRef，
+   * 所以「暂停 → 继续」从当前 step 接着走，而不是重头。
+   */
+  const runTraceTimer = useCallback(() => {
+    clearTraceTimer();
+    traceTimerRef.current = window.setInterval(() => {
+      const cur = traceRef.current;
+      if (!cur || cur.paused) return;
+      const next = cur.step + 1;
+      if (next >= cur.order.length) {
+        clearTraceTimer();
+        // 走完停在最后一穴：保留全亮，给学习者一个「这条经走完了」的状态
+        const done = { ...cur, step: cur.order.length - 1, paused: true };
+        traceRef.current = done;
+        setTrace(done);
+        return;
+      }
+      const ns = { ...cur, step: next };
+      traceRef.current = ns;
+      setTrace(ns);
+      // 累积点亮：走过的穴位保持亮，形成「一条被走完的经」
+      setHighlightedPoints(cur.order.slice(0, next + 1));
+    }, 620);
+  }, [clearTraceTimer]);
+
+  /** 真正退出：Esc / 点穴 / 换经 / 关经卷 —— 必须把 trace 清掉，否则粗线与幽灵高亮会留着 */
+  const stopTrace = useCallback(() => {
+    clearTraceTimer();
     traceRef.current = null;
     setTrace(null);
-  }, []);
+  }, [clearTraceTimer]);
+
+  /** 暂停：只停定时器，保留进度（再点播放从当前穴继续） */
+  const pauseTrace = useCallback(() => {
+    const cur = traceRef.current;
+    if (!cur) return;
+    clearTraceTimer();
+    const ns = { ...cur, paused: true };
+    traceRef.current = ns;
+    setTrace(ns);
+  }, [clearTraceTimer]);
+
+  const resumeTrace = useCallback(() => {
+    const cur = traceRef.current;
+    if (!cur) return;
+    const ns = { ...cur, paused: false };
+    traceRef.current = ns;
+    setTrace(ns);
+    runTraceTimer();
+  }, [runTraceTimer]);
+
+  /** 单步：手动时自动暂停（学习者要停在某一穴想一想） */
+  const stepTrace = useCallback((dir: -1 | 1) => {
+    const cur = traceRef.current;
+    if (!cur) return;
+    clearTraceTimer();
+    const step = Math.max(0, Math.min(cur.order.length - 1, cur.step + dir));
+    const ns = { ...cur, step, paused: true };
+    traceRef.current = ns;
+    setTrace(ns);
+    setHighlightedPoints(cur.order.slice(0, step + 1));
+  }, [clearTraceTimer]);
 
   /** 有循行在跑才停（避免每次点穴都触发一次 setState） */
   const stopTraceIfAny = useCallback(() => {
@@ -288,7 +365,7 @@ function TcmApp() {
       return;
     }
     stopTrace();
-    const st = { id, order, step: 0 };
+    const st = { id, order, step: 0, paused: false };
     traceRef.current = st;
     setTrace(st);
     setHighlightedMeridian(id);
@@ -298,22 +375,8 @@ function TcmApp() {
     setScopeSymptom(null);
     setScopeDisease(null);
     showToast(`循行 ${MERIDIAN_NAMES[id] ?? id} · 1/${order.length}`);
-    traceTimerRef.current = window.setInterval(() => {
-      const cur = traceRef.current;
-      if (!cur) return;
-      const next = cur.step + 1;
-      if (next >= cur.order.length) {
-        if (traceTimerRef.current) window.clearInterval(traceTimerRef.current);
-        traceTimerRef.current = null;
-        return;
-      }
-      const ns = { ...cur, step: next };
-      traceRef.current = ns;
-      setTrace(ns);
-      // 累积点亮：走过的穴位保持亮，形成「一条被走完的经」
-      setHighlightedPoints(cur.order.slice(0, next + 1));
-    }, 620);
-  }, [traceOrder, stopTrace, showToast]);
+    runTraceTimer();
+  }, [traceOrder, stopTrace, runTraceTimer, showToast]);
 
   // 卸载时清定时器（否则离开面板后还在 setState）
   useEffect(() => () => {
@@ -339,12 +402,13 @@ function TcmApp() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // 由浅入深：AI 结果 → 面板 → 范围 → 选中
+      // 由浅入深：自测 → 面板 → AI 结果 → 循行 → 范围 → 选中
+      // 面板要在 AI 结果之前：用户按 Esc 的意图是「关掉我正在看的这个窗口」，
+      // 而不是先清掉 3D 上那层结果、把窗口留着。
       if (quiz) { setQuiz(null); return; }
+      if (panel) { setPanel(null); return; }
       if (aiResult) { setAiResult(null); setPointColors(null); return; }
-      if (panel) { setPanel(null); return; }
       if (traceRef.current) { stopTrace(); showToast("已停止循行"); return; }
-      if (panel) { setPanel(null); return; }
       if (scopeRegion || scopeSymptom || scopeDisease) {
         setScopeRegion(null); setScopeSymptom(null); setScopeDisease(null); sendControl("reset");
         setHighlightedPoints([]);
@@ -379,15 +443,41 @@ function TcmApp() {
     [],
   );
 
+  /**
+   * 自测池：跟着「刚才在学什么」走，而不是固定 30 穴。
+   * 优先级：当前经络（含奇经成员）> 当前批量高亮（症状/病名/指南/AI 结果）> 部位过滤 > 全库兜底。
+   * 必须在进入自测时**快照**到 quizPoolRef：nextQuizTarget 会清 highlightedMeridian，
+   * 若每次实时算，第 2 题就退回全库了。
+   */
+  const buildQuizPool = useCallback((): string[] => {
+    let pool: string[] = [];
+    if (highlightedMeridian) {
+      const mer = meridianInfo?.meridians.find((m) => m.id === highlightedMeridian);
+      if (mer) pool = mer.points.map((p) => p.code);
+      else {
+        const v = meridianInfo?.vessels.find((x) => x.id === highlightedMeridian);
+        if (v) pool = v.members.map((m) => m.code);
+      }
+    }
+    if (!pool.length && highlightedPoints.length) pool = [...highlightedPoints];
+    if (!pool.length && scopeRegion && regions) {
+      pool = Object.keys(regions.byPoint).filter((c) => regions.byPoint[c] === scopeRegion);
+    }
+    if (!pool.length) pool = QUIZ_POOL;
+    return pool.filter((c) => pointDetails.has(c));
+  }, [highlightedMeridian, meridianInfo, highlightedPoints, scopeRegion, regions, pointDetails, QUIZ_POOL]);
+  const quizPoolRef = useRef<string[] | null>(null);
+
   const nextQuizTarget = useCallback((prevCode?: string) => {
     // 只出「屏幕内、看得见、点得到」的穴：否则用户得先转模型/缩放才能作答
     const pickable = new Set(pickableCodesRef.current?.() ?? []);
     const visible = new Set(visibleCodesRef.current?.() ?? []);
-    const base = QUIZ_POOL.filter((c) => pointDetails.has(c) && c !== prevCode);
+    const pool0 = quizPoolRef.current?.length ? quizPoolRef.current : QUIZ_POOL;
+    const base = pool0.filter((c) => pointDetails.has(c) && c !== prevCode);
     const inView = base.filter((c) => pickable.has(c));
     const pool = inView.length > 0 ? inView
       : base.filter((c) => visible.has(c)).length > 0 ? base.filter((c) => visible.has(c))
-      : base;
+      : (base.length ? base : QUIZ_POOL.filter((c) => pointDetails.has(c) && c !== prevCode));
     // 洗牌后逐个做真实射线校验：少数穴位标记略在皮肤内侧，可见却点不中
     const shuffled = [...pool].sort(() => Math.random() - 0.5);
     const verified = shuffled.filter((c) => pickableCodeRef.current?.(c) ?? true).slice(0, 12);
@@ -410,10 +500,15 @@ function TcmApp() {
   // code 为空串 = 点到空白处（quiz 里也要给反馈，否则像卡住了）
   const answerQuiz = useCallback((code: string) => {
     setQuiz((old) => {
-      if (!old) return old;
+      if (!old || old.reveal) return old;
+      // 点在空白处不算一次作答：手滑不该被记成错，也不该占掉这题的第一次机会
+      if (!code) {
+        return { ...old, last: { code: "", name: "空白处", ok: false, dist: 0 } };
+      }
       const d = pointDetails.get(code);
       const target = pointDetails.get(old.targetCode);
-      const ok = code === old.targetCode;
+      // 选择题（归经/穴类）的正确答案不是目标穴位本身
+      const ok = old.options?.length ? code === old.answerCode : code === old.targetCode;
       let dist = 0;
       if (!ok && d?.position && target?.position) {
         const dx = d.position[0] - target.position[0];
@@ -422,13 +517,25 @@ function TcmApp() {
         dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       }
       const firstAnswer = old.last === null;
+      const pickedName = old.options?.find((o) => o.code === code)?.name ?? d?.name ?? code;
       return {
         ...old,
         asked: old.asked + (firstAnswer ? 1 : 0),
         correct: old.correct + (firstAnswer && ok ? 1 : 0),
-        last: { code, name: d?.name ?? (code ? code : "空白处"), ok, dist },
+        picked: old.options?.length ? code : old.picked,
+        last: { code, name: pickedName, ok, dist },
       };
     });
+  }, [pointDetails]);
+
+  /** 答错后「看这个穴」：给出正确位置（聚焦 + 开卡），3D 点击暂不作答 */
+  const revealQuiz = useCallback(() => {
+    const cur = quizRef.current;
+    if (!cur) return;
+    const d = pointDetails.get(cur.targetCode);
+    if (d?.position) sendControl("focus", d.position);
+    setQuiz((old) => (old ? { ...old, reveal: true } : old));
+    linkageRef.current?.dispatch({ type: "point_selected", code: cur.targetCode, source: "card", mode: "expanded" });
   }, [pointDetails]);
 
   // 供稳定回调读取最新 quiz / 判分函数
@@ -444,14 +551,23 @@ function TcmApp() {
   // 稳定引用，避免教学覆盖层在每次渲染时被销毁重建
   const onPointClick = useCallback((code: string) => {
     // 自测中点击 = 作答，不弹卡片（否则卡片上有穴名，等于给答案）
-    if (quizRef.current) { answerQuizRef.current(code); return; }
+    if (quizRef.current) {
+      // 揭晓态：已经在看答案了，再点穴位不该继续判分
+      if (quizRef.current.reveal) return;
+      answerQuizRef.current(code);
+      return;
+    }
     // 用户主动点穴 = 打断循行：否则 620ms 后定时器会把高亮改回去，看起来像「点了没用」
     stopTraceIfAny();
     linkageRef.current?.dispatch({ type: "point_selected", code, source: "3d" });
   }, [stopTraceIfAny]);
 
   const onEmptyClick = useCallback(() => {
-    if (quizRef.current) { answerQuizRef.current(""); return; }
+    if (quizRef.current) {
+      if (quizRef.current.reveal) return;
+      answerQuizRef.current("");
+      return;
+    }
     stopTraceIfAny();
     setCallouts([]);
     setHighlightedPoints([]);
@@ -528,6 +644,41 @@ function TcmApp() {
     },
   };
 
+  /**
+   * 本经上一穴 / 下一穴 —— 学习主循环里最高频的动作。
+   * 序位来自 meridian-info 的 points[].index（与「第 N 穴 / 共 M 穴」同源）；
+   * 保持当前卡片形态（展开卡里翻页不退回紧凑卡）。
+   */
+  const gotoAdjacentPoint = useCallback((code: string, dir: -1 | 1) => {
+    const d = pointDetails.get(code);
+    if (!d) return;
+    const mer = meridianInfo?.meridians.find((m) => m.id === d.meridianId);
+    if (!mer) { showToast("经外奇穴不在本经穴序里"); return; }
+    const list = mer.points;
+    const i = list.findIndex((p) => p.code === code);
+    if (i < 0) return;
+    const target = list[i + dir];
+    if (!target) { showToast(dir < 0 ? "已是本经第一穴" : "已是本经最后一穴"); return; }
+    const mode = callouts[0]?.mode === "expanded" ? "expanded" : "compact";
+    stopTraceIfAny();
+    linkageRef.current?.dispatch({ type: "point_selected", code: target.code, source: "card", mode });
+  }, [pointDetails, meridianInfo, callouts, stopTraceIfAny, showToast]);
+
+  // 键盘 ←/→ 翻本经穴位（输入框里打字时不劫持）
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable)) return;
+      const c = callouts[0];
+      if (!c || quizRef.current) return;
+      e.preventDefault();
+      gotoAdjacentPoint(c.code, e.key === "ArrowLeft" ? -1 : 1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [callouts, gotoAdjacentPoint]);
+
   const { app, error } = useApp({
     appInfo: { name: "TCM Acupuncture App", version: "2.0.0" },
     capabilities: {},
@@ -545,10 +696,24 @@ function TcmApp() {
             linkage.dispatch({ type: "points_selected", codes: args.codes || [], source: "ai" });
             // colors 是 AI 用来分组的（如主穴红、配穴青）；之前整包丢弃，等于该参数无效
             setPointColors(args.colors && Object.keys(args.colors).length ? args.colors : null);
+            // 与 answer_question 同一套结果条：亮完要能看见亮了哪些、能清、能逐个看
+            if (Array.isArray(args.codes) && args.codes.length) {
+              setAiResult({ question: "", codes: args.codes });
+            }
             break;
           case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
-          case "query_point": linkage.dispatch({ type: "point_selected", code: args.code, source: "ai" }); break;
-          case "query_by_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
+          case "query_point":
+            // 查询 ≠ 展示：AI 为了回答内部查 5 个穴时，界面不该闪 5 次。
+            // 只有显式 present=true（用户要求「打开看看」）才改 UI。
+            if (args.present === true) {
+              linkage.dispatch({ type: "point_selected", code: args.code, source: "ai" });
+            }
+            break;
+          case "query_by_meridian":
+            if (args.present === true) {
+              linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" });
+            }
+            break;
           case "open_acupuncture_app": {
             if (args.initial_points) linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" });
             // initial_view 之前被忽略：AI 说「看背面」而画面停在正面，等于工具参数无效
@@ -584,7 +749,32 @@ function TcmApp() {
           }
         }
       };
-      app.ontoolresult = async () => {};
+      // AI 出的题在 tool-result 里（tool-input 只有 topic/difficulty），必须在这里接。
+      // 之前 ontoolinput 没有 case、ontoolresult 是空实现 → AI 说「做个小测验」，界面不动。
+      app.ontoolresult = async (result: any) => {
+        const name = app.getHostContext()?.toolInfo?.tool?.name ?? result?.toolCall?.name;
+        if (name !== "start_quiz") return;
+        const q = result?.structuredContent?.quiz;
+        if (!q) return;
+        // 选项形状归一化：meridian 是 [{code,name}]，category 是 string[]
+        const options: Array<{ code: string; name: string }> = (Array.isArray(q.options) ? q.options : []).map((o: any) =>
+          typeof o === "string" ? { code: o, name: o } : { code: o.code, name: o.name ?? o.code });
+        setPanel(null);
+        sendControl("reset");
+        quizPoolRef.current = q.point_code ? [q.point_code] : null;
+        setQuiz({
+          targetCode: q.point_code ?? "",
+          targetName: q.point_name ?? q.question ?? "",
+          asked: 0, correct: 0, last: null,
+          kind: q.type === "meridian" || q.type === "category" ? q.type : "location",
+          question: q.question,
+          options: options.length ? options : undefined,
+          answerCode: q.correct_answer,
+        });
+        setCallouts([]);
+        setHighlightedPoints([]);
+        setHighlightedMeridian(null);
+      };
       app.onerror = console.error;
       // 宿主切换布局 / displayMode 变化时同步（如全屏、pip、用户手动切换）
       app.onhostcontextchanged = (ctx: any) => {
@@ -705,13 +895,44 @@ function TcmApp() {
     console.warn("[fullscreen] fallback immersive", { hostMode, fsError, enabled: document.fullscreenEnabled });
   };
 
-  // 当前选中上下文（仅在用户提问时随 sendMessage 一并提交给模型）
+  // 当前上下文（用户提问时随消息提交；浮层打开期间状态变化也会增量推送）
+  // 只拼「界面已知」的事实，不推断、不总结——模型据此知道用户在看什么。
   const selectionContext = useMemo(() => {
+    const bits: string[] = [];
     const c = callouts[0];
-    if (c) return `当前选中穴位：${c.name}（${c.code}，${c.meridianName}）。`;
-    if (highlightedMeridian) return `当前选中经络：${MERIDIAN_NAMES[highlightedMeridian] ?? highlightedMeridian}。`;
-    return "";
-  }, [callouts, highlightedMeridian]);
+    if (c) {
+      const tabName = c.activeTab === "indications" ? "主治" : c.activeTab === "classics" ? "古籍" : c.activeTab === "relations" ? "关系" : "详情";
+      bits.push(`当前选中穴位：${c.name}（${c.code}，${c.meridianName}）${c.pointIndex ? `，本经第 ${c.pointIndex} 穴` : ""}${c.activeTab !== "basic" ? `，正在看「${tabName}」页` : ""}。`);
+    }
+    if (highlightedMeridian) bits.push(`当前经络：${MERIDIAN_NAMES[highlightedMeridian] ?? highlightedMeridian}。`);
+    if (scopeRegion) bits.push(`范围：只看${regions?.regions.find((r) => r.id === scopeRegion)?.name ?? scopeRegion}。`);
+    if (scopeSymptom) bits.push(`范围：症状「${scopeSymptom}」相关穴位。`);
+    if (scopeDisease) {
+      const d = relations?.diseases?.find((x) => x.id === scopeDisease);
+      bits.push(`范围：古籍病名「${d?.nameSimp ?? scopeDisease}」的配穴${d?.sourceName ? `（${d.sourceName}）` : ""}。`);
+    }
+    if (selectedGuideline) {
+      const g = guidelines?.guides.find((x) => x.id === selectedGuideline);
+      bits.push(`范围：循证指南「${g?.diseaseModern ?? ""}${g?.intervention ? ` · ${g.intervention}` : ""}」。`);
+    }
+    if (bookOpen) {
+      const b = books.find((x) => x.id === bookSel.bookId);
+      bits.push(`正在读《${b?.name ?? bookSel.bookId}》第 ${bookSel.vol} 卷${bookAnchor ? `，定位在 ${bookAnchor}` : ""}。`);
+    }
+    if (quiz) bits.push(`自测中：已答 ${quiz.asked} 题，答对 ${quiz.correct}。`);
+    return bits.join("");
+  }, [callouts, highlightedMeridian, scopeRegion, scopeSymptom, scopeDisease, selectedGuideline, bookOpen, bookSel, bookAnchor, quiz, regions, relations, guidelines, books]);
+
+  // 状态即上下文：浮层开着时，选中/范围/古卷变化后增量推给模型（只保留最后一次，不打扰用户）。
+  // 之前只在按下发送那一刻推一次，用户换了穴，模型还以为在看上一个。
+  useEffect(() => {
+    if (!app || !dialogVisible || !selectionContext) return;
+    const t = window.setTimeout(() => {
+      app.updateModelContext({ content: [{ type: "text", text: selectionContext }] })
+        .catch(() => { /* 宿主不支持或超时：静默，不影响交互 */ });
+    }, 250);
+    return () => window.clearTimeout(t);
+  }, [app, dialogVisible, selectionContext]);
 
   // Load data via readServerResource（免授权；callServerTool 会触发 WorkBuddy 授权弹窗）
   // body 分块串行加载（服务端已 512KB 分块 + base64 预编码缓存，块数由 31 降至 16）
@@ -962,6 +1183,9 @@ function TcmApp() {
         canvasWidth={viewport.width}
         canvasHeight={viewport.height}
         leftInset={browseOpen ? 272 : 0}
+        rightInset={bookOpen ? Math.round(viewport.width * bookWidth) : 0}
+        pointSeq={pointSeq}
+        onNav={gotoAdjacentPoint}
         topInset={quiz ? 96 : (scopeRegion || aiResult ? 84 : 50)}
         bottomInset={scrollBottom + scrollHeight}
         pointNames={pointNameMap}
@@ -969,7 +1193,16 @@ function TcmApp() {
         onClose={(code) => callbacks.closeCallout(code)}
         onClassic={(code, book) => linkageRef.current?.dispatch({ type: "book_requested", pointCode: code, book })}
         onTabChange={(code, tab) => callbacks.setCalloutTab(code, tab)}
-        onRelationPoint={(code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" })}
+        onRelationPoint={(code, keep) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "card", keepHighlight: keep })}
+        onRelationCombo={(codes) => linkageRef.current?.dispatch({ type: "points_selected", codes, source: "ai" })}
+        onAsk={(code) => {
+          const d = pointDetails.get(code);
+          setDialogSeed({
+            q: `请讲讲${d?.name ?? code}（${code}）：它在哪、治什么、古籍里怎么说？`,
+            nonce: Date.now(),
+          });
+          setDialogVisible(true);
+        }}
         onRelationSymptom={(symptom) => {
           const pts = relations?.symptoms?.[symptom]?.points ?? [];
           if (pts.length) linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
@@ -1006,12 +1239,18 @@ function TcmApp() {
         leftInset={browseOpen ? 284 : 56}
         bottomInset={scrollBottom}
         tracing={!!trace}
+        paused={!!trace?.paused}
         traceStep={trace?.step ?? 0}
         traceTotal={trace?.order.length ?? 0}
         onToggleTrace={() => {
-          if (trace) { stopTrace(); showToast("已停止循行"); return; }
-          if (highlightedMeridian) startTrace(highlightedMeridian);
+          if (!trace) {
+            if (highlightedMeridian) startTrace(highlightedMeridian);
+            return;
+          }
+          if (trace.paused) resumeTrace(); else pauseTrace();
         }}
+        onStep={stepTrace}
+        onStop={() => { stopTrace(); showToast("已停止循行"); }}
         onClose={() => { stopTrace(); setHighlightedMeridian(null); sendControl("reset"); }}
         onSelectPoint={(code) => {
           stopTraceIfAny();
@@ -1070,7 +1309,15 @@ function TcmApp() {
         </div>
       )}
 
-      {quiz && <QuizBar quiz={quiz} onNext={() => nextQuizTarget(quiz.targetCode)} onExit={() => setQuiz(null)} />}
+      {quiz && (
+        <QuizBar
+          quiz={quiz}
+          onNext={() => nextQuizTarget(quiz.targetCode)}
+          onExit={() => { setQuiz(null); quizPoolRef.current = null; }}
+          onAnswerOption={(code) => answerQuiz(code)}
+          onReveal={revealQuiz}
+        />
+      )}
 
       {/* 批量点亮提示 toast */}
       {toast && (
@@ -1091,8 +1338,10 @@ function TcmApp() {
         meridianFocused={!!highlightedMeridian}
         onDetail={() => callouts[0] && callbacks.setCalloutMode(callouts[0].code, "expanded")}
         onQuiz={() => {
-          if (quiz) { setQuiz(null); return; }
-          // 先复位到整体正视，再出题：否则相机还贴着上一个穴位，题目可能落在屏幕外
+          if (quiz) { setQuiz(null); quizPoolRef.current = null; return; }
+          // 先按「当前在学什么」快照出题池，再复位相机：
+          // nextQuizTarget 会清掉 highlightedMeridian，实时算池会让第 2 题退回全库
+          quizPoolRef.current = buildQuizPool();
           setPanel(null);
           sendControl("reset");
           window.setTimeout(() => nextQuizTarget(), 420);
@@ -1206,13 +1455,26 @@ function TcmApp() {
         )}
         {aiResult && (
           <div style={statusChip("ai")} data-ai-bar="">
-            <span>
-              AI 结果 ·{" "}
-              {aiKnownCodes.length
-                ? aiKnownCodes.map((c) => pointNameMap.get(c) ?? c).join(" ")
-                : (aiResult.codes.length ? `未识别穴位（原样 ${aiResult.codes.length} 个编码）` : "无穴位")}
-            </span>
+            <span>AI 结果</span>
+            {/* × 必须排在第一个：既有测试与用户习惯都是「点条上的第一个 × 清除」 */}
             <button onClick={() => { setAiResult(null); setPointColors(null); }} style={statusClose} aria-label="清除 AI 结果">×</button>
+            {aiKnownCodes.length > 0 ? (
+              aiKnownCodes.map((c) => (
+                <button
+                  key={c}
+                  data-ai-point={c}
+                  title={`查看 ${c}`}
+                  onClick={() => linkageRef.current?.dispatch({ type: "point_selected", code: c, source: "ai" })}
+                  style={aiPointBtn}
+                >
+                  {pointNameMap.get(c) ?? c}
+                </button>
+              ))
+            ) : (
+              <span style={{ opacity: 0.85 }}>
+                {aiResult.codes.length ? `未识别穴位（原样 ${aiResult.codes.length} 个编码）` : "无穴位"}
+              </span>
+            )}
           </div>
         )}
       </div>
@@ -1242,6 +1504,7 @@ function TcmApp() {
         relations={relations} aiAnswer={aiAnswer}
         pointNames={pointNameMap}
         selectionContext={selectionContext}
+        seed={dialogSeed}
         onSymptomSelect={(symptom) => {
           // 点症状 chip → 批量点亮该症状的全部穴位
           const pts = relations?.symptoms?.[symptom]?.points ?? [];
@@ -1261,6 +1524,7 @@ function TcmApp() {
         books={books}
         volume={bookVolume}
         onPickVolume={(bookId, vol) => setBookSel({ bookId, vol })}
+        onWidthChange={setBookWidth}
         meridianNames={MERIDIAN_DATA.map((m) => [m.id, m.name])}
         annotation={bookAnnotation}
         onRequestAnnotation={(text) => {
@@ -1310,6 +1574,12 @@ const statusChip = (kind: "range" | "ai"): React.CSSProperties => ({
 const statusClose: React.CSSProperties = {
   border: "none", background: "transparent", color: "inherit", cursor: "pointer",
   fontSize: 15, lineHeight: 1, padding: "0 2px", opacity: 0.75,
+};
+/** 结果条上的穴位：点一下就到那个穴（说了 4 个穴，得能一个个看） */
+const aiPointBtn: React.CSSProperties = {
+  border: "1px solid rgba(255,215,230,0.45)", background: "rgba(255,255,255,0.12)",
+  color: "#fff0f6", cursor: "pointer", borderRadius: 10, padding: "1px 8px",
+  fontSize: 12, fontFamily: "system-ui", lineHeight: 1.6,
 };
 
 const chipBtn = (active: boolean): React.CSSProperties => ({

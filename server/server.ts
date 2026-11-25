@@ -245,10 +245,11 @@ export function createServer(): McpServer {
   registerAppTool(server, "query_point", {
     title: "查询穴位",
     description:
-      "一次拿全一个穴位：别名/国标条款/定位与骨度/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。",
+      "一次拿全一个穴位：别名/国标条款/定位与骨度/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。默认只读取数据、不改变界面；只有当用户明确要求「看看/打开这个穴」时才传 present=true。",
     inputSchema: z.object({
       code: z.string().describe("穴位代码，如 LI4、ST36"),
       classic_limit: z.number().int().min(1).max(30).optional().describe("古籍条文最多返回几条，默认 12"),
+      present: z.boolean().default(false).describe("是否在界面上打开该穴的卡片。默认 false（只读查询，不打扰用户）"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
@@ -372,9 +373,10 @@ export function createServer(): McpServer {
   // === query_by_meridian ===
   registerAppTool(server, "query_by_meridian", {
     title: "按经络查询",
-    description: "查询某经的全部穴位 + 经络信息 + 循行原文（《灵枢·经脉》）+ 病候（是动/所生病）。",
+    description: "查询某经的全部穴位 + 经络信息 + 循行原文（《灵枢·经脉》）+ 病候（是动/所生病）。默认只读、不改变界面；用户要求「打开这条经」时才传 present=true。",
     inputSchema: z.object({
       meridian_id: z.string().describe("经络代码，如 LU、LI、ST"),
+      present: z.boolean().default(false).describe("是否在界面上打开该经络卡。默认 false（只读查询）"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {

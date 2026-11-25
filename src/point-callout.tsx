@@ -41,6 +41,9 @@ export interface PointCalloutData {
   duplicateOf?: { canonical: string; reason: string } | null;
   /** 该穴的知识关系（配伍/主治/归经/原理），来自 relations.json */
   relations?: PointRelations | null;
+  /** 本经第 N 穴 / 共 M 穴（来自 data://meridian-info，注入时计算） */
+  pointIndex?: number | null;
+  pointTotal?: number;
   screenX: number;
   screenY: number;
   anchorX: number;
@@ -85,11 +88,17 @@ export interface PointCalloutProps {
   pointNames?: Map<string, string>;
   onDetail: () => void;
   onClose: () => void;
+  /** 本经上一穴 / 下一穴（学习主循环：看完一个接着看下一个） */
+  onNav?: (dir: -1 | 1) => void;
+  /** 就这个穴问 AI（不用手打「合谷是哪个穴」） */
+  onAsk?: () => void;
   /** 传书名：卡片里可能有多部书的条文，跳转要跳到用户正看的那部 */
   onClassic: (book?: string) => void;
   onTabChange: (tab: "basic" | "indications" | "classics" | "relations") => void;
   /** 关系门回调：点配伍/主治/归经/原理中的穴位或经络 */
-  onRelationPoint?: (code: string) => void;
+  onRelationPoint?: (code: string, keepHighlight?: boolean) => void;
+  /** 整方点亮：一方里的穴位要在 3D 上同时出现，而不是只能一个个点 */
+  onRelationCombo?: (codes: string[]) => void;
   onRelationSymptom?: (symptom: string) => void;
   onRelationMeridian?: (id: string) => void;
   onRelationPrinciple?: (principle: string) => void;
@@ -101,7 +110,7 @@ function renderMarkdown(text: string): string {
   return marked.parse(text, { async: false }) as string;
 }
 
-export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDetail, onClose, onClassic, onTabChange, onRelationPoint, onRelationSymptom, onRelationMeridian, onRelationPrinciple }: PointCalloutProps) {
+export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDetail, onClose, onNav, onClassic, onTabChange, onRelationPoint, onRelationSymptom, onRelationMeridian, onRelationPrinciple, onRelationCombo, onAsk }: PointCalloutProps) {
   const baseX = data.manualOffset ? data.anchorX + data.manualOffset.x : data.screenX;
   const baseY = data.manualOffset ? data.anchorY + data.manualOffset.y : data.screenY;
 
@@ -139,14 +148,16 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
         <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 2, color: ink }}>
           {data.name}<span style={{ fontSize: 11, color: goldText, marginLeft: 4 }}>{data.code}</span>
         </div>
-        <div style={{ fontSize: 11, color: "#7a6a50", marginBottom: 4, borderBottom: `1px solid ${gold}22`, paddingBottom: 3 }}>
-          {data.meridianName}{data.categories.length > 0 ? ` · ${data.categories.join("")}` : ""}
+        <div style={{ fontSize: 11, color: "#7a6a50", marginBottom: 4, borderBottom: `1px solid ${gold}22`, paddingBottom: 3, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          {data.meridianName}{seqLabel(data)}{data.categories.length > 0 ? ` · ${data.categories.join("")}` : ""}
         </div>
         <div className="md" style={{ fontSize: 11, color: "#5a4a30", marginBottom: 6, maxHeight: 90, overflowY: "auto", paddingRight: 2 }}
           dangerouslySetInnerHTML={{ __html: compactHtml }} />
-        <div style={{ display: "flex", gap: 6 }}>
-          {/* 古籍按钮已删：展开卡的「详情」里就有完整古籍，底部再放一个只是重复占宽 */}
-          <button style={gBtn} onClick={onDetail}>详情</button>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          {/* 上一穴/下一穴：卡片从「死胡同」变成学习主循环里的一个节点 */}
+          <button style={{ ...gBtn, padding: "3px 8px" }} onClick={() => onNav?.(-1)} data-nav-prev title="本经上一穴（←）" aria-label="上一穴">‹</button>
+          <button style={{ ...gBtn, flex: 1, textAlign: "center" }} onClick={onDetail}>详情</button>
+          <button style={{ ...gBtn, padding: "3px 8px" }} onClick={() => onNav?.(1)} data-nav-next title="本经下一穴（→）" aria-label="下一穴">›</button>
         </div>
       </div>
     );
@@ -173,12 +184,22 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
           <span style={{ fontWeight: 700, fontSize: 18, color: ink }}>{data.name}</span>
           <span style={{ fontSize: 11, color: goldText, marginLeft: 6 }}>{data.code}</span>
         </div>
-        <button style={{ ...gBtn, padding: "2px 8px", fontSize: 14 }} onClick={onClose}>×</button>
+        <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+          {onAsk && (
+            <button
+              data-ask=""
+              title="就这个穴问 AI"
+              onClick={onAsk}
+              style={{ ...gBtn, padding: "2px 8px", fontSize: 11 }}
+            >问 AI</button>
+          )}
+          <button style={{ ...gBtn, padding: "2px 8px", fontSize: 14 }} onClick={onClose}>×</button>
+        </div>
       </div>
 
       {/* 副标题 */}
       <div style={{ padding: "4px 16px 8px", fontSize: 12, color: "#7a6a50", flexShrink: 0 }}>
-        {data.meridianName}{data.categories.length > 0 ? ` · ${data.categories.join("")}穴` : ""}
+        {data.meridianName}{seqLabel(data)}{data.categories.length > 0 ? ` · ${data.categories.join("")}穴` : ""}
       </div>
 
       {/* Tab */}
@@ -268,15 +289,33 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
             onRelationSymptom={onRelationSymptom}
             onRelationMeridian={onRelationMeridian}
             onRelationPrinciple={onRelationPrinciple}
+            onRelationCombo={onRelationCombo}
           />
         )}
       </div>
 
+      {/* 学习主循环：看完一个，接着看下一个，不离开卡片 */}
+      <div style={{ display: "flex", borderTop: `1px solid ${gold}22`, flexShrink: 0 }} data-card-nav="">
+        <button onClick={() => onNav?.(-1)} data-nav-prev style={navBtn} title="本经上一穴（←）">‹ 上一穴</button>
+        <button onClick={() => onNav?.(1)} data-nav-next style={{ ...navBtn, borderLeft: `1px solid ${gold}22` }} title="本经下一穴（→）">下一穴 ›</button>
+      </div>
     </div>
   );
 }
 
 const srcHint: React.CSSProperties = { marginTop: 4, fontSize: 10.5, color: "#6b5c44" };
+
+/** 「第 4 穴 / 共 20 穴」——学徒需要知道自己在一条经的哪个位置 */
+function seqLabel(d: PointCalloutData): string {
+  if (!d.pointIndex) return "";
+  return ` · 第 ${d.pointIndex} 穴${d.pointTotal ? ` / 共 ${d.pointTotal} 穴` : ""}`;
+}
+
+const navBtn: React.CSSProperties = {
+  flex: 1, padding: "7px 0", border: "none", background: "transparent",
+  color: "#8b6a20", cursor: "pointer", fontSize: 12,
+  fontFamily: "'Noto Serif SC', 'Songti SC', serif",
+};
 const ROLE_LABEL: Record<string, string> = { main: "主穴", core: "主穴", repeat: "复刺", addition: "配穴", classical: "古籍" };
 const emptyHint: React.CSSProperties = { fontSize: 12, color: "#6b5c44", marginBottom: 8 };
 
@@ -331,21 +370,28 @@ function ClassicsPanel({ data, onClassic }: { data: PointCalloutData; onClassic:
           </div>
           {groups.get(book)!.map((r, i) => (
             <div key={i} style={{ marginBottom: 6, paddingLeft: 8, borderLeft: "2px solid rgba(184,134,11,0.25)" }}>
-              {(r.volume || r.chapter) && (
-                <div style={{ fontSize: 10.5, color: "#8b6a20" }}>
-                  {/* 卷六 + 卷六·十四 会拼成「卷六·卷六·十四」，这里去重 */}
-                  {r.chapter?.startsWith(r.volume ?? "") ? r.chapter : [r.volume, r.chapter].filter(Boolean).join("·")}
-                </div>
-              )}
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                {(r.volume || r.chapter) && (
+                  <div style={{ fontSize: 10.5, color: "#8b6a20", flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    {/* 卷六 + 卷六·十四 会拼成「卷六·卷六·十四」，这里去重 */}
+                    {r.chapter?.startsWith(r.volume ?? "") ? r.chapter : [r.volume, r.chapter].filter(Boolean).join("·")}
+                  </div>
+                )}
+                {/* 每条一个入口：看的是《甲乙经》就该打开《甲乙经》，不能永远取第一本 */}
+                <button
+                  data-open-book={r.book}
+                  title={`打开《${r.book}》原文`}
+                  onClick={() => onClassic(r.book)}
+                  style={{ ...gBtnSmall, marginTop: 0, padding: "1px 7px", fontSize: 10, flex: "0 0 auto" }}
+                >
+                  打开《{r.book}》原文
+                </button>
+              </div>
               <div style={{ fontSize: 12.5, lineHeight: 1.65 }}>{r.excerpt}</div>
             </div>
           ))}
         </div>
       ))}
-      {/* 按钮跟着当前条文里真实存在的书走：甲乙经/资生经/聚英目前没有可读全文，只在有该书时给入口 */}
-      {books.length > 0 && (
-        <button style={gBtnSmall} onClick={() => onClassic(books[0])}>打开《{books[0]}》原文</button>
-      )}
     </div>
   );
 }
@@ -364,13 +410,14 @@ const gBtn: React.CSSProperties = {
 };
 
 // 关系门：每条关系是一个可点击的"门"，点击跳转到关联穴位/症状/经络/原理
-function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, onRelationMeridian, onRelationPrinciple }: {
+function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, onRelationMeridian, onRelationPrinciple, onRelationCombo }: {
   data: PointCalloutData;
   pointNames?: Map<string, string>;
-  onRelationPoint?: (code: string) => void;
+  onRelationPoint?: (code: string, keepHighlight?: boolean) => void;
   onRelationSymptom?: (symptom: string) => void;
   onRelationMeridian?: (id: string) => void;
   onRelationPrinciple?: (principle: string) => void;
+  onRelationCombo?: (codes: string[]) => void;
 }) {
   const rel = data.relations;
   const [expandedCombos, setExpandedCombos] = useState(false);
@@ -416,7 +463,17 @@ function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, o
             const order = ["main", "core", "repeat", "addition", "classical"];
             return (
               <div key={c.id} style={{ marginBottom: 8 }}>
-                <div style={{ fontSize: 11.5, color: "#8b2500" }}>{c.name}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <div style={{ fontSize: 11.5, color: "#8b2500", flex: 1 }}>{c.name}</div>
+                  {(c.points?.length ?? 0) > 1 && (
+                    <button
+                      data-highlight-combo={c.id}
+                      title="在 3D 上同时点亮这一方的全部穴位"
+                      onClick={() => onRelationCombo?.((c.points ?? []).map((p) => p.code))}
+                      style={{ ...chip, fontSize: 10, padding: "0 7px" }}
+                    >点亮此方</button>
+                  )}
+                </div>
                 {(c.pattern || c.sourceName) && (
                   <div style={{ fontSize: 10, color: "#6b5c44", marginBottom: 2 }}>
                     {[c.pattern, c.sourceName].filter(Boolean).join(" · ")}
@@ -431,7 +488,7 @@ function RelationPanel({ data, pointNames, onRelationPoint, onRelationSymptom, o
                       <button
                         key={p.code}
                         title={p.code}
-                        onClick={() => onRelationPoint?.(p.code)}
+                        onClick={() => onRelationPoint?.(p.code, true)}
                         style={p.code === data.code ? { ...chip, color: "#8b2500", borderColor: "#8b250055" } : chip}
                       >
                         {renderPointChip(p.code)}{p.code === data.code ? "（本穴）" : ""}

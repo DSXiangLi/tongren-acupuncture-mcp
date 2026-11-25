@@ -18,7 +18,7 @@ const MERIDIAN_NAMES: Record<string, string> = {
 };
 
 export type LinkageEvent =
-  | { type: "point_selected"; code: string; source: "3d" | "card" | "book" | "ai" }
+  | { type: "point_selected"; code: string; source: "3d" | "card" | "book" | "ai"; mode?: "compact" | "expanded"; keepHighlight?: boolean }
   | { type: "meridian_selected"; id: string; source: "3d" | "card" | "book" | "ai" }
   | { type: "points_selected"; codes: string[]; source: "3d" | "ai" }
   | { type: "book_requested"; pointCode?: string; meridianId?: string; book?: string }
@@ -59,7 +59,7 @@ export class LinkageEngine {
     try {
       switch (event.type) {
         case "point_selected":
-          await this.handlePointSelected(event.code, event.source);
+          await this.handlePointSelected(event.code, event.source, event.mode, event.keepHighlight);
           break;
         case "meridian_selected":
           await this.handleMeridianSelected(event.id, event.source);
@@ -78,9 +78,14 @@ export class LinkageEngine {
     }
   }
 
-  private async handlePointSelected(code: string, source: string): Promise<void> {
+  /**
+   * @param keepHighlight 保留批量高亮（如整方点亮后点单个穴看详情，不要清掉那一方）
+   */
+  private async handlePointSelected(
+    code: string, source: string, mode?: "compact" | "expanded", keepHighlight?: boolean,
+  ): Promise<void> {
     // 1. 3D highlight（3D 自身触发的点击不再重复高亮）
-    if (source !== "3d") {
+    if (source !== "3d" && !keepHighlight) {
       this.callbacks.highlightPoint(code);
       this.callbacks.focusCamera(code);
     }
@@ -110,7 +115,7 @@ export class LinkageEngine {
         keyIndications: d.keyIndications || "",
         location: d.location || d.region || "",
         position: d.position,
-        mode: "compact",
+        mode: mode ?? "compact",
         activeTab: "basic",
       });
     }

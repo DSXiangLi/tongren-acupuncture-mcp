@@ -42,6 +42,8 @@ export interface BookDrawerProps {
   onMeridianLink: (id: string) => void;
   annotation?: string | null;
   onRequestAnnotation?: (text: string) => void;
+  /** 书架实际宽度（占视口比例，可拖拽 0.2–0.9）：卡片停靠要避开它 */
+  onWidthChange?: (fraction: number) => void;
 }
 
 const selectStyle: React.CSSProperties = {
@@ -65,6 +67,11 @@ export function BookDrawer(props: BookDrawerProps) {
     setPointNames(pointNames);
     setMeridianNames(meridianNames);
   }, [pointNames, meridianNames]);
+
+  // 宽度变化上报：卡片据此避让（硬编码 35% 在拖动后就会失效）
+  useEffect(() => {
+    props.onWidthChange?.(width);
+  }, [width]);
 
   // Scroll to anchor when it changes
   useEffect(() => {
@@ -157,7 +164,7 @@ export function BookDrawer(props: BookDrawerProps) {
       transition: "transform 0.3s ease", zIndex: 10,
       display: "flex", flexDirection: "column",
       backdropFilter: "blur(16px)",
-    }}>
+    }} data-book-drawer="">
       {/* Resize handle */}
       <div onMouseDown={onResizeStart} style={{
         position: "absolute", left: 0, top: 0, width: 4, height: "100%",
