@@ -20,7 +20,8 @@
     "test:e2e": "tsx tests/e2e-mcp.ts",
     "test:ui": "tsx tests/e2e-ui.ts",
     "audit:layout": "tsx scripts/audit-layout.ts",
-    "wiki": "tsx scripts/render-wiki-from-db.ts && tsx scripts/lint-wiki.ts"
+    "wiki": "tsx scripts/render-wiki-from-db.ts && tsx scripts/lint-wiki.ts",
+    "migrate:sections": "tsx scripts/migrate-meridian-sections.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "^2.0.0",
