@@ -256,6 +256,7 @@ async function main() {
     const mPoints = queryAll(db,
       "SELECT code, name FROM points WHERE meridian_id = ? AND catalog != 'extra' ORDER BY point_index", [m.id]) as any[];
     const channel = queryOne(db, "SELECT * FROM meridian_channel WHERE meridian_id = ?", [m.id]) as any;
+    const course = queryOne(db, "SELECT * FROM meridian_sections WHERE meridian_id = ? AND section_type = 'course' ORDER BY ordinal LIMIT 1", [m.id]) as any;
     const luo = queryOne(db, "SELECT * FROM luo_vessels WHERE parent_meridian = ?", [m.id]) as any;
     const confluents = queryAll(db,
       "SELECT vc.point_code, vc.vessel_id, p.name FROM vessel_confluent vc JOIN points p ON p.code = vc.point_code WHERE p.meridian_id = ?", [m.id]) as any[];
@@ -275,6 +276,7 @@ async function main() {
     if (channel) derived.push("meridian_channel");
     if (luo) derived.push("luo_vessels");
     if (confluents.length) derived.push("vessel_confluent");
+    if (course) derived.push("meridian_sections");
     out.push(`derived_from: [${derived.join(", ")}]`);
     out.push("---");
     out.push("");
@@ -285,9 +287,13 @@ async function main() {
     out.push("");
     if (m.origin) out.push(`- 起于${m.origin}，属${m.belonging ?? "—"}，络${m.connection ?? "—"}。`);
     if (m.junction) out.push(`- 交接：${m.junction}`);
+    if (course) {
+      out.push(`- 循行原文：《黄帝内经·灵枢》${course.chapter ?? ""}（段 ${course.para_start}–${course.para_end}，${String(course.text ?? "").length} 字）`);
+      out.push(`  取全文：\`query_by_meridian(meridian_id="${m.id}")\` 的 \`course\`，或 \`data://book/lingshu/1\`。`);
+    }
     if (channel) {
-      out.push(`- 原文定位：《${channel.book}》${channel.chapter ?? ""}（「是动则病 / 所生病」两段）`);
-      out.push(`  取全文：\`data://book/lingshu_jizhu/2\` 或工具 \`get_classic_text\`。`);
+      out.push(`- 病候定位：《${channel.book}》${channel.chapter ?? ""}（「是动则病 / 所生病」两段）`);
+      out.push(`  取全文：工具 \`query_by_meridian\` 的 \`channel\`，或 \`data://book/lingshu_jizhu/2\`。`);
     }
     if (m.note) out.push(`- 备注：${m.note}`);
     out.push("");

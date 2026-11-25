@@ -8,7 +8,7 @@ branch: 巳
 paired: ST
 next: HT
 point_count: 21
-derived_from: [meridians, points, location_facts, meridian_channel, luo_vessels, vessel_confluent]
+derived_from: [meridians, points, location_facts, meridian_channel, luo_vessels, vessel_confluent, meridian_sections]
 ---
 
 # 足太阴脾经
@@ -17,8 +17,10 @@ derived_from: [meridians, points, location_facts, meridian_channel, luo_vessels,
 
 - 起于足大趾端，属脾，络心。
 - 交接：心中
-- 原文定位：《黄帝内经灵枢集注》卷二·经脉第十（「是动则病 / 所生病」两段）
-  取全文：`data://book/lingshu_jizhu/2` 或工具 `get_classic_text`。
+- 循行原文：《黄帝内经·灵枢》經脈第十（段 38–40，97 字）
+  取全文：`query_by_meridian(meridian_id="SP")` 的 `course`，或 `data://book/lingshu/1`。
+- 病候定位：《黄帝内经灵枢集注》卷二·经脉第十（「是动则病 / 所生病」两段）
+  取全文：工具 `query_by_meridian` 的 `channel`，或 `data://book/lingshu_jizhu/2`。
 - 备注：体表经穴顺序示意；未显示完整体内分支，三维位置待专业校准。
 
 ## 属络关系

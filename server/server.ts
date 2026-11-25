@@ -358,7 +358,7 @@ export function createServer(): McpServer {
   // === query_by_meridian ===
   registerAppTool(server, "query_by_meridian", {
     title: "按经络查询",
-    description: "查询某经的全部穴位 + 经络信息。",
+    description: "查询某经的全部穴位 + 经络信息 + 循行原文（《灵枢·经脉》）+ 病候（是动/所生病）。",
     inputSchema: z.object({
       meridian_id: z.string().describe("经络代码，如 LU、LI、ST"),
     }),
@@ -369,10 +369,24 @@ export function createServer(): McpServer {
     const points = queryAll(db,
       "SELECT code, name, pos_x, pos_y, pos_z, region FROM points WHERE meridian_id = ? AND catalog = 'standard' ORDER BY point_index",
       [args.meridian_id]);
+    // 循行（L2 meridian_sections，来源《灵枢·经脉第十》，带段落定位可回溯）
+    const course = queryOne(db,
+      "SELECT * FROM meridian_sections WHERE meridian_id = ? AND section_type = 'course' ORDER BY ordinal LIMIT 1",
+      [args.meridian_id]);
+    const channel = queryOne(db, "SELECT * FROM meridian_channel WHERE meridian_id = ?", [args.meridian_id]);
 
     return {
-      content: [{ type: "text", text: `${meridian?.name ?? args.meridian_id}：${points.length}穴` }],
-      structuredContent: { meridian, points },
+      content: [{
+        type: "text",
+        text: `${meridian?.name ?? args.meridian_id}：${points.length}穴${course ? ` · 循行 ${String(course.text ?? "").length} 字` : " · 无循行原文"}`,
+      }],
+      structuredContent: {
+        meridian, points,
+        course: course
+          ? { text: course.text, book: `${course.book_id === "lingshu" ? "黄帝内经·灵枢" : course.book_id}`, volume: course.volume, chapter: course.chapter, paraStart: course.para_start, paraEnd: course.para_end }
+          : null,
+        channel: channel ? { text: channel.text, book: channel.book, chapter: channel.chapter } : null,
+      },
     };
   });
 
@@ -908,7 +922,7 @@ export function createServer(): McpServer {
   // 经络信息（14 正经 + 6 奇经）：辰时/表里/属络/病候/本经穴序/络脉/奇经成员
   server.registerResource(
     "data-meridian-info", "data://meridian-info",
-    { mimeType: "application/json", description: "经络属性、病候原文、本经穴位序列、络脉、奇经成员" },
+    { mimeType: "application/json", description: "经络属性、循行原文、病候原文、本经穴位序列、络脉、奇经成员" },
     async () => {
       const db = await getDB();
       const ms = queryAll(db, "SELECT * FROM meridians ORDER BY id");
@@ -917,12 +931,28 @@ export function createServer(): McpServer {
       for (const c of channels) {
         channelMap.set(c.meridian_id, { text: c.text ?? "", book: c.book ?? "", chapter: c.chapter ?? "" });
       }
-      const luo = queryAll(db, "SELECT * FROM luo_vessels");
+      // 循行（《灵枢·经脉第十》按经切分，带段落定位）
+      const sections = queryAll(db, "SELECT * FROM meridian_sections WHERE section_type = 'course' ORDER BY meridian_id, ordinal");
+      const courseMap = new Map<string, { text: string; book: string; chapter: string; paraStart: number | null; paraEnd: number | null }>();
+      for (const s of sections) {
+        if (courseMap.has(s.meridian_id)) continue;
+        courseMap.set(s.meridian_id, {
+          text: s.text ?? "",
+          book: s.book_id === "lingshu" ? "黄帝内经·灵枢" : s.book_id ?? "",
+          chapter: s.chapter ?? "",
+          paraStart: s.para_start ?? null,
+          paraEnd: s.para_end ?? null,
+        });
+      }
+      const luo = queryAll(db, "SELECT * FROM luo_vessels ORDER BY id");
       const luoMap = new Map<string, { name: string; pointCode: string; connection: string; excerpt: string }>();
       for (const l of luo) {
-        luoMap.set(l.parent_meridian, {
-          name: l.name ?? "", pointCode: l.point_code ?? "", connection: l.connection ?? "", excerpt: l.excerpt ?? "",
-        });
+        const entry = { name: l.name ?? "", pointCode: l.point_code ?? "", connection: l.connection ?? "", excerpt: l.excerpt ?? "" };
+        const prev = luoMap.get(l.parent_meridian);
+        // SP 有两条：足太阴络脉（公孙 SP4）与脾之大络（大包 SP21）。
+        // 原来后者覆盖前者 → 经络卡上足太阴的络穴显示成大包。这里让「本经络脉」优先。
+        if (prev && String(l.id).includes("-MAJOR")) continue;
+        luoMap.set(l.parent_meridian, entry);
       }
       const pts = queryAll(db, "SELECT code, name, meridian_id, point_index FROM points ORDER BY meridian_id, point_index");
       const byMeridian = new Map<string, Array<{ code: string; name: string; index: number | null }>>();
@@ -947,6 +977,18 @@ export function createServer(): McpServer {
       }
       const vessels = queryAll(db, "SELECT id, name, chapter FROM vessels ORDER BY id");
 
+      // 十五络脉全量（浏览「十五络脉」分类用）：15 条，含 SP4 公孙与 SP21 大包两条独立条目
+      const pointNameById = new Map<string, string>();
+      for (const p of pts) pointNameById.set(p.code, p.name);
+      const luoVessels = luo.map((l: any) => ({
+        id: l.id,
+        name: l.name ?? "",
+        parentMeridian: l.parent_meridian ?? "",
+        pointCode: l.point_code ?? "",
+        pointName: pointNameById.get(l.point_code) ?? "",
+        connection: l.connection ?? "",
+      }));
+
       const nameById = new Map<string, string>(ms.map((m: any) => [m.id, m.name]));
       return {
         contents: [{
@@ -959,6 +1001,7 @@ export function createServer(): McpServer {
               origin: m.origin ?? "", belonging: m.belonging ?? "",
               connection: m.connection ?? "", junction: m.junction ?? "",
               points: byMeridian.get(m.id) ?? [],
+              course: courseMap.get(m.id) ?? null,
               channel: channelMap.get(m.id) ?? null,
               luo: luoMap.get(m.id) ?? null,
             })),
@@ -966,6 +1009,7 @@ export function createServer(): McpServer {
               id: v.id, name: v.name, chapter: v.chapter ?? "",
               members: vesselMembers.get(v.id) ?? [],
             })),
+            luoVessels,
           }),
         }],
       };

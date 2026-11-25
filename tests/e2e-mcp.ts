@@ -80,6 +80,13 @@ async function main(): Promise<void> {
   const qm = await client.callTool({ name: "query_by_meridian", arguments: { meridian_id: "LU" } });
   const qmSc = qm.structuredContent as any;
   check("query_by_meridian LU → 11 穴", (qmSc?.points?.length ?? 0) >= 11, `${qmSc?.points?.length ?? 0} 穴`);
+  // 循行原文：L2 meridian_sections（《灵枢·经脉第十》），必须带段落定位可回溯
+  const course = qmSc?.course;
+  check("query_by_meridian LU → 循行原文（灵枢）",
+    !!course?.text?.includes("起於中焦") && course?.book?.includes("灵枢") && course?.paraStart != null,
+    course ? `${String(course.text).length} 字 · 段 ${course.paraStart}-${course.paraEnd}` : "missing");
+  check("query_by_meridian LU → 病候原文（是动/所生病）",
+    !!qmSc?.channel?.text?.includes("是動則病"), qmSc?.channel ? "ok" : "missing");
 
   // 5. get_classic_text（古籍内容）
   const gc = await client.callTool({ name: "get_classic_text", arguments: { point_code: "ST36" } });

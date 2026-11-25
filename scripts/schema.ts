@@ -102,14 +102,22 @@ const SCHEMA_SQL = `
       note            TEXT
   );
 
+  -- 经脉循行分节（《灵枢·经脉第十》，按经切分，带段落定位）
   CREATE TABLE IF NOT EXISTS meridian_sections (
       id          INTEGER PRIMARY KEY,
       meridian_id TEXT NOT NULL,
       ordinal     INTEGER NOT NULL,
       label       TEXT,
       summary     TEXT,
-      section_type TEXT
+      section_type TEXT,
+      book_id     TEXT,
+      volume      TEXT,
+      chapter     TEXT,
+      para_start  INTEGER,
+      para_end    INTEGER,
+      text        TEXT
   );
+  CREATE INDEX IF NOT EXISTS idx_meridian_sections_meridian ON meridian_sections(meridian_id);
 
   CREATE TABLE IF NOT EXISTS section_points (
       section_id  INTEGER NOT NULL,

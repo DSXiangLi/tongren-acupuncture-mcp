@@ -87,7 +87,7 @@ add("古籍", "多书条文条目", q1("SELECT COUNT(*) FROM point_classics"), 2
 add("古籍", "每穴 ≥3 部书", q1(`SELECT COUNT(*) FROM (SELECT point_code FROM point_classics GROUP BY point_code HAVING COUNT(DISTINCT book_id)>=3)`), nPoints, "", "≥70%");
 add("刺灸", "古籍刺灸（甲乙经）", q1("SELECT COUNT(DISTINCT point_code) FROM point_technique"), nPoints, "手经部分穴条不在该卷，覆盖有限", "≥50%");
 
-add("经络", "循行分节（sections）", q1("SELECT COUNT(*) FROM meridian_sections"), 14, `DB 表仍为 0；循行原文在 lib/*-course.json（19 条 passage）`, "14 经 × 3-8 节");
+add("经络", "循行原文（灵枢·经脉）", q1("SELECT COUNT(DISTINCT meridian_id) FROM meridian_sections WHERE section_type='course'"), 14, "12 经已入库（任督不载于《经脉》篇）；带段落定位 para_start/para_end", "12/14");
 add("经络", "十二经病候（是动/所生病）", q1("SELECT COUNT(*) FROM meridian_channel"), 12, "灵枢集注·经脉第十", "12");
 add("经络", "八脉交会穴", q1("SELECT COUNT(*) FROM vessel_confluent"), 8, "", "8");
 add("经络", "络脉条目", q1("SELECT COUNT(*) FROM luo_vessels"), 15, "", "15+");
