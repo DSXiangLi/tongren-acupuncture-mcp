@@ -52,7 +52,7 @@ async function main() {
   const booksMeta: Array<{ id: string; name: string; volumes: Array<{ vol: number; title: string }> }> =
     Array.isArray(manifest) ? manifest : manifest.books ?? [];
 
-  const sql = await initSqlJs({ locateFile: (f: string) => join(process.cwd(), "node_modules/sql.js/dist", f) });
+  const sql = await initSqlJs({ locateFile: (f: string) => join(process.cwd(), "node_modules/sql.js/dist", f), useOldExtensionFunctions: false });
   const db = new sql.Database(readFileSync(DB_PATH));
   const st = db.prepare("SELECT id, point_code, book_id, volume, chapter, excerpt FROM point_classics");
   const rows: any[] = [];

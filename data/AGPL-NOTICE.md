@@ -6,9 +6,9 @@
 
 ## 当前登记
 
-| 数据文件 | 来源 | 许可 | 状态 |
+| 数据文件 / 表 | 来源 | 许可 | 状态 |
 |---|---|---|---|
-| （暂无） | — | — | Acu-EBG 数据集已取到 `ref/Acu-EBG-dataset/`，但**尚未****生成**派生数据文件 |
+| `data/tcm.db` → `clinical_guidelines`（258 行）、`guideline_points`（1323 行） | Acu-EBG dataset，整理自《循证针灸临床实践指南》（中国针灸学会） | **AGPL-3.0** | ✅ 已入库（2026-11-25，`scripts/migrate-clinical-guidelines.ts`） |
 
 ## 使用规则
 

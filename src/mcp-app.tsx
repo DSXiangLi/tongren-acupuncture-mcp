@@ -21,6 +21,7 @@ import { DialogFloat } from "./dialog-float.tsx";
 import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
 import { BookDrawer, type BookMeta, type VolumeData } from "./book-drawer.tsx";
 import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx";
+import { GuidelineCard, type GuidelineItem } from "./guideline-card.tsx";
 import { MeridianScroll, type MeridianInfoData } from "./meridian-scroll.tsx";
 import { QuizBar, type QuizState } from "./quiz-bar.tsx";
 import type { RelationsData } from "./relations.ts";
@@ -98,6 +99,9 @@ function TcmApp() {
   const [meridianInfo, setMeridianInfo] = useState<MeridianInfoData | null>(null);
   /** 按穴古籍条文（data://point-classics，一次下发） */
   const [pointClassics, setPointClassics] = useState<Map<string, Array<{ book: string; bookId?: string; vol?: number | null; volume: string; chapter: string; excerpt: string }>>>(new Map());
+  /** 现代循证指南（data://clinical-guidelines，28 部 / 258 条） */
+  const [guidelines, setGuidelines] = useState<{ count: number; diseases: string[]; guides: GuidelineItem[] } | null>(null);
+  const [selectedGuideline, setSelectedGuideline] = useState<string | null>(null);
   const [displayMode, setDisplayMode] = useState<string>("inline");
   const [controlCmd, setControlCmd] = useState<{
     action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view" | "frame";
@@ -212,7 +216,7 @@ function TcmApp() {
     showToast(`只看 ${meta?.name ?? id} · ${meta?.count ?? 0} 穴`);
   };
 
-  const LENS_NAME: Record<BrowseLens, string> = { symptom: "症状", region: "部位", meridian: "经络", point: "穴位" };
+  const LENS_NAME: Record<BrowseLens, string> = { symptom: "症状", guideline: "指南", region: "部位", meridian: "经络", point: "穴位" };
 
   /** 切换浏览视角：跨视角互斥，并把被解除的那一侧说清楚（不静默改状态） */
   const changeLens = (lens: BrowseLens) => {
@@ -842,6 +846,13 @@ function TcmApp() {
           const data = JSON.parse(clsRes?.contents?.[0]?.text ?? '{"byPoint":{}}');
           setPointClassics(new Map(Object.entries(data.byPoint ?? {})));
         }
+
+        // 现代循证指南（病名/取穴/操作/疗程/GRADE）
+        const glRes: any = await app.readServerResource({ uri: "data://clinical-guidelines" });
+        if (!cancelled) {
+          const data = JSON.parse(glRes?.contents?.[0]?.text ?? "null");
+          setGuidelines(data?.guides ? { count: data.count, diseases: data.diseases ?? [], guides: data.guides } : null);
+        }
       } catch (e) {
         console.error("load data via resource failed:", e);
         setLoadError(e instanceof Error ? `${e.message}` : String(e));
@@ -981,6 +992,14 @@ function TcmApp() {
         </div>
       )}
 
+      <GuidelineCard
+        data={guidelines?.guides.find((g) => g.id === selectedGuideline) ?? null}
+        pointNames={pointNameMap}
+        leftInset={browseOpen ? 284 : 56}
+        onClose={() => { setSelectedGuideline(null); setHighlightedPoints([]); }}
+        onSelectPoint={(code) => linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" })}
+      />
+
       <MeridianScroll
         selectedId={highlightedMeridian}
         data={meridianInfo}
@@ -1100,6 +1119,17 @@ function TcmApp() {
         scopeSymptom={scopeSymptom}
         onSelectDisease={selectDisease}
         scopeDisease={scopeDisease}
+        guidelines={guidelines?.guides ?? null}
+        guidelineDiseases={guidelines?.diseases ?? []}
+        scopeGuideline={selectedGuideline}
+        onSelectGuideline={(id) => {
+          const g = guidelines?.guides.find((x) => x.id === id);
+          setSelectedGuideline(id);
+          // 联动 3D：点亮该指南推荐的穴位（走「选中」通道，snapshot.selected 可断言）
+          const codes = (g?.points ?? []).map((p) => p.code);
+          setHighlightedPoints(codes);
+          if (codes.length) showToast(`指南推荐 ${codes.length} 穴已点亮`);
+        }}
         regions={regions}
         scopeRegion={scopeRegion}
         onSelectRegion={(id) => applyRegion(id)}

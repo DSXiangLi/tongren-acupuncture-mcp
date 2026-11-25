@@ -66,6 +66,7 @@ ref/           外部数据源本地副本（**不入库**，见下）
 | 八脉交会 | 8 穴「穴 → 奇经」（**配对穴暂空**） | `meridian-atlas/lib/vessel-points.ts`；配对穴原为迁移脚本手写且与经典相反，已置空，待《大成》八脉交会八穴歌入库 | 事实引用 |
 | 十五络脉 | 15 条（本穴/别走/原文） | `meridian-atlas/lib/luo-data.ts` + 《灵枢·经脉》原文 | 事实引用 / CC0 |
 | 治症配穴 | 143 条（带卷/篇/条目号） | 《针灸大成》卷九「治症總要」 | CC0 |
+| 现代临床指南 | 258 条 / 28 部 / 27 病种（取穴·操作·疗程·GRADE·证据） | Acu-EBG dataset（整理自中国针灸学会《循证针灸临床实践指南》） | **AGPL-3.0** → 派生表单独声明，见 `data/AGPL-NOTICE.md` |
 | 检索键（派生） | name_simp / aliases_simp / pinyin_key / disease_simp；char_simp 311 字 | 由上述数据经 opencc 生成，落库供服务端查询；服务端**不引** opencc | 派生数据 |
 | 经络循行 passage | 19 条简体循行 + 3D 节点 | meridian-atlas `lib/*-course.json`（事实数据） | 只引用事实，不复制其 AGPL 代码 |
 | 穴位主治/定位事实 | 主治扫描、骨度关系 | meridian-atlas `primary-indication-scan` / `location-facts` | 同上（事实数据） |

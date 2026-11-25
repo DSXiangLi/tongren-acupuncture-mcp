@@ -1,8 +1,8 @@
 /**
  * browse-panel.tsx — 左侧「浏览」抽屉（B1）
  *
- * 一个入口、四个视角，互斥切换：
- *   症状 / 部位 / 经络 / 穴位
+ * 一个入口、五个视角，互斥切换：
+ *   症状 / 指南 / 部位 / 经络 / 穴位
  *
  * 设计依据：docs/progress/2026-11-24-穴位卡与导航重构-设计与数据确认.md §Q6
  * 数据门：四段只用「当前已有数据」——
@@ -15,9 +15,10 @@
 import { useEffect, useMemo, useState } from "react";
 import type { RelationsData, DiseaseRef } from "./relations.ts";
 import type { MeridianData } from "./teaching-overlay.tsx";
+import type { GuidelineItem } from "./guideline-card.tsx";
 
 
-export type BrowseLens = "symptom" | "region" | "meridian" | "point";
+export type BrowseLens = "symptom" | "guideline" | "region" | "meridian" | "point";
 
 /** 浏览列表用的最小穴位视图（编码/名/拼音/归经/穴序） */
 export interface NavPoint {
@@ -48,6 +49,12 @@ export interface BrowsePanelProps {
   onSelectDisease: (id: string) => void;
   scopeDisease: string | null;
 
+  /** 现代循证指南（data://clinical-guidelines） */
+  guidelines?: GuidelineItem[] | null;
+  guidelineDiseases?: string[];
+  onSelectGuideline?: (id: string) => void;
+  scopeGuideline?: string | null;
+
   regions: { regions: RegionRow[]; byPoint: Record<string, string> } | null;
   scopeRegion: string | null;
   onSelectRegion: (id: string | null) => void;
@@ -69,7 +76,7 @@ export interface BrowsePanelProps {
 }
 
 const LENS_LABEL: Record<BrowseLens, string> = {
-  symptom: "症状", region: "部位", meridian: "经络", point: "穴位",
+  symptom: "症状", guideline: "指南", region: "部位", meridian: "经络", point: "穴位",
 };
 
 function norm(s: string): string {
@@ -85,11 +92,14 @@ export function BrowsePanel(props: BrowsePanelProps) {
     visible, lens, onLens, onClose, relations, pointNames, onSelectSymptom, scopeSymptom,
     onSelectDisease, scopeDisease,
     regions, scopeRegion, onSelectRegion, meridians, vessels = [], luoVessels = [],
+    guidelines = null, guidelineDiseases = [], onSelectGuideline, scopeGuideline = null,
     highlightedMeridian, onSelectMeridian, soloMeridian, onToggleSolo, points, onSelectPoint, locked,
   } = props;
 
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string | null>(highlightedMeridian);
+  /** 指南视角：当前展开的病种 */
+  const [expandedDisease, setExpandedDisease] = useState<string | null>(null);
   /** 经络视角的分类：十二正经 / 任督二脉 / 奇经八脉 / 十五络脉 */
   const [cat, setCat] = useState<"jing" | "rendu" | "vessel" | "luo">("jing");
   // 从别处选中的是奇经时，列表自动切到对应分类（否则「选中的东西不在列表里」像坏了）
@@ -280,6 +290,52 @@ export function BrowsePanel(props: BrowsePanelProps) {
                 ))}
               </div>
             )}
+          </>
+        )}
+
+        {/* ---- 指南（现代循证，按病种分组） ---- */}
+        {lens === "guideline" && (
+          <>
+            <div style={groupLabel}>
+              循证指南 · {guidelines?.length ?? 0} 条
+              <span style={{ color: "#6f7a8c", fontWeight: 400 }}>　{guidelineDiseases.length} 个病种 · Acu-EBG</span>
+            </div>
+            {!guidelines?.length && <div style={emptyText}>指南数据未加载</div>}
+            {guidelineDiseases.map((d) => {
+              const list = (guidelines ?? []).filter((g) => g.diseaseModern === d);
+              const open = expandedDisease === d;
+              const active = list.some((g) => g.id === scopeGuideline);
+              return (
+                <div key={d} style={{ marginBottom: 4 }}>
+                  <button
+                    onClick={() => setExpandedDisease(open ? null : d)}
+                    style={{ ...rowStyle(active), width: "100%" }}
+                    data-guideline-disease={d}
+                  >
+                    <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      {open ? "▾ " : "▸ "}{d}
+                    </span>
+                    <span style={{ color: "#7c869b", fontSize: 10.5, flex: "0 0 auto" }}>{list.length} 条</span>
+                  </button>
+                  {open && list.map((g) => (
+                    <button
+                      key={g.id}
+                      onClick={() => onSelectGuideline?.(g.id)}
+                      style={{ ...rowStyle(scopeGuideline === g.id), marginLeft: 10, marginTop: 2, width: "calc(100% - 10px)" }}
+                      data-guideline={g.id}
+                      data-has-points={g.points.length > 0 ? "1" : "0"}
+                    >
+                      <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {g.intervention || "针灸"}{g.points.length ? ` · ${g.points.length} 穴` : " · 总论"}
+                      </span>
+                      {g.grade && (
+                        <span style={{ color: "#8b6a20", fontSize: 10, flex: "0 0 auto" }}>{g.grade}</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              );
+            })}
           </>
         )}
 

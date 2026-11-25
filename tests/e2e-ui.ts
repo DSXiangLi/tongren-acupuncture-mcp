@@ -353,7 +353,35 @@ async function main(): Promise<void> {
     await frame.locator('[data-lens="region"]').click();
     await page.waitForTimeout(300);
     check("部位视角列出 9 个部位", (await bodyText(frame)).includes("头面") && (await bodyText(frame)).includes("足"));
-    check("浏览抽屉四视角齐全", (await frame.locator("[data-lens]").count()) === 4);
+    check("浏览抽屉五视角齐全（症状/指南/部位/经络/穴位）", (await frame.locator("[data-lens]").count()) === 5);
+
+    // ---- 指南视角：病种 → 条目 → 指南卡 → 点穴位联动 ----
+    await frame.locator('[data-lens="guideline"]').click();
+    await page.waitForTimeout(400);
+    check("指南视角列出病种（≥20）", (await frame.locator("[data-guideline-disease]").count()) >= 20,
+      `${await frame.locator("[data-guideline-disease]").count()} 个病种`);
+    await frame.locator('[data-guideline-disease="腰痛"]').first().click();
+    await page.waitForTimeout(300);
+    check("展开病种后列出指南条目", (await frame.locator("[data-guideline]").count()) >= 5,
+      `${await frame.locator("[data-guideline]").count()} 条`);
+    // 第一条可能是「总论」（无取穴），挑带穴位的那条
+    await frame.locator('[data-guideline][data-has-points="1"]').first().click();
+    await page.waitForTimeout(500);
+    check("打开指南卡", (await frame.locator("[data-guideline-card]").count()) === 1);
+    const gCard = await frame.locator("[data-guideline-card]").innerText().catch(() => "");
+    check("指南卡显示取穴与疗程", /推荐取穴/.test(gCard) && /疗程/.test(gCard), gCard.slice(0, 60));
+    check("指南卡带 GRADE 徽章", (await frame.locator("[data-guideline-grade]").count()) === 1);
+    const gSnap = await snap(frame);
+    // 指南推荐穴走 highlightedPoints（选中通道），不是 AI 通道
+    check("选中指南后 3D 点亮其穴位", (gSnap?.selected.length ?? 0) >= 1, `lit=${gSnap?.selected.length ?? 0}`);
+    await frame.locator("[data-guideline-point]").first().click();
+    await page.waitForTimeout(600);
+    check("点指南里的穴位 → 打开穴位卡", (await frame.locator("[data-callout]").count()) >= 1);
+    await clickByBox('[data-close="guideline"]');
+    await page.waitForTimeout(300);
+    check("指南卡可关闭", (await frame.locator("[data-guideline-card]").count()) === 0);
+    await frame.locator('[data-lens="region"]').click();
+    await page.waitForTimeout(300);
     await frame.locator("button", { hasText: "头面" }).first().click();
     await page.waitForTimeout(600);
     const head = (await snap(frame))!;

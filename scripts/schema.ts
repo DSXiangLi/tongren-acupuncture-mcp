@@ -233,6 +233,39 @@ const SCHEMA_SQL = `
   CREATE INDEX IF NOT EXISTS idx_point_classics_point ON point_classics(point_code);
   CREATE INDEX IF NOT EXISTS idx_point_classics_book ON point_classics(book_id);
 
+  -- 现代循证临床指南（Acu-EBG 数据集整理；原始指南《循证针灸临床实践指南》，AGPL-3.0 见 data/AGPL-NOTICE.md）
+  CREATE TABLE IF NOT EXISTS clinical_guidelines (
+      id              TEXT PRIMARY KEY,
+      guideline_name  TEXT NOT NULL,
+      disease_modern  TEXT NOT NULL,
+      disease_tcm     TEXT,
+      pattern         TEXT,
+      population      TEXT,
+      intervention    TEXT,
+      points_raw      TEXT,
+      points_json     TEXT,
+      points_unmapped TEXT,
+      manipulation    TEXT,
+      course          TEXT,
+      precautions     TEXT,
+      outcome_measures TEXT,
+      recommendation  TEXT,
+      grade           TEXT,
+      evidence_note   TEXT,
+      source_name     TEXT NOT NULL,
+      source_license  TEXT NOT NULL,
+      source_row      INTEGER
+  );
+  CREATE INDEX IF NOT EXISTS idx_cg_disease ON clinical_guidelines(disease_modern);
+
+  CREATE TABLE IF NOT EXISTS guideline_points (
+      guideline_id TEXT NOT NULL,
+      point_code   TEXT NOT NULL,
+      role         TEXT,
+      PRIMARY KEY (guideline_id, point_code)
+  );
+  CREATE INDEX IF NOT EXISTS idx_gp_point ON guideline_points(point_code);
+
   -- 经脉病候（灵枢·经脉：是动则病 / 所生病）
   CREATE TABLE IF NOT EXISTS meridian_channel (
       meridian_id TEXT PRIMARY KEY,

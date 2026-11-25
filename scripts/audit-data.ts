@@ -169,6 +169,19 @@ for (const rel of allPages) {
 add("一致性", "wikilink 总数", links, links, "", "—");
 add("一致性", "死链", broken, links, brokenSamples.join("；"), "0");
 
+// ---------------- 现代临床指南（Acu-EBG → clinical_guidelines） ----------------
+const cgRows = q1("SELECT COUNT(*) FROM clinical_guidelines");
+const cgGuides = q1("SELECT COUNT(DISTINCT guideline_name) FROM clinical_guidelines");
+const cgDiseases = q1("SELECT COUNT(DISTINCT disease_modern) FROM clinical_guidelines");
+const cgWithPoints = q1("SELECT COUNT(*) FROM clinical_guidelines WHERE points_json NOT IN ('[]','')");
+const cgGrades = q1("SELECT COUNT(*) FROM clinical_guidelines WHERE grade IS NOT NULL AND grade <> ''");
+const cgLinks = q1("SELECT COUNT(*) FROM guideline_points");
+const cgPoints = q1("SELECT COUNT(DISTINCT point_code) FROM guideline_points");
+add("临床指南", "指南条目 / 指南数", cgRows, 250, `${cgGuides} 部指南 · ${cgDiseases} 个病种 · 来源 Acu-EBG（AGPL-3.0）`, "≥250 行");
+add("临床指南", "带取穴的条目", cgWithPoints, cgRows, "取穴列经解析器归一后才写入 guideline_points", "≥70%");
+add("临床指南", "带证据等级（GRADE）", cgGrades, cgRows, "1A–2D / 强推荐 / 弱推荐", "≥90%");
+add("临床指南", "穴位关联数 / 覆盖穴位", cgLinks, cgLinks, `覆盖 ${cgPoints}/420 穴`, "—");
+
 // ---------------- L4 规范层（规范见 docs/design/22-数据分层与清理规范.md） ----------------
 const contentPages = allPages
   .map((p) => p.replace(/\\/g, "/"))

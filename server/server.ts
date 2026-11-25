@@ -609,6 +609,72 @@ export function createServer(): McpServer {
   });
 
   // === get_combination ===
+  // === query_guideline：现代循证指南（Acu-EBG → clinical_guidelines） ===
+  registerAppTool(server, "query_guideline", {
+    title: "查询临床指南",
+    description:
+      "按病名或穴位查现代循证针灸临床指南（28 部 / 258 条）：推荐取穴、操作方法（含灸法/针法细节）、疗程、注意事项、GRADE 推荐等级与证据说明。与古籍配穴（get_combination）互补：那个是古代病名，这个是现代病名 + 证据分级。",
+    inputSchema: z.object({
+      disease: z.string().optional().describe("病名关键词，如 腰痛、膝骨关节炎、过敏性鼻炎"),
+      point_code: z.string().optional().describe("穴位代码，如 ST36（查该穴出现在哪些指南）"),
+      limit: z.number().int().min(1).max(40).optional().describe("最多返回几条，默认 12"),
+    }),
+    _meta: {},
+  }, async (args: any): Promise<CallToolResult> => {
+    const db = await getDB();
+    const limit = args.limit ?? 12;
+    let rows: any[] = [];
+    if (args.point_code) {
+      rows = queryAll(db,
+        `SELECT g.* FROM clinical_guidelines g
+         JOIN guideline_points gp ON gp.guideline_id = g.id
+         WHERE gp.point_code = ? ORDER BY g.disease_modern, g.id LIMIT ?`,
+        [args.point_code, limit]);
+    } else if (args.disease) {
+      const kw = `%${args.disease}%`;
+      rows = queryAll(db,
+        `SELECT * FROM clinical_guidelines
+         WHERE disease_modern LIKE ? OR disease_tcm LIKE ?
+         ORDER BY disease_modern, id LIMIT ?`, [kw, kw, limit]);
+    } else {
+      rows = queryAll(db, "SELECT * FROM clinical_guidelines ORDER BY disease_modern, id LIMIT ?", [limit]);
+    }
+
+    const links = queryAll(db, "SELECT guideline_id, point_code, role FROM guideline_points");
+    const byGuide = new Map<string, Array<{ code: string; role: string }>>();
+    for (const l of links) {
+      const g = byGuide.get(l.guideline_id) ?? [];
+      g.push({ code: l.point_code, role: l.role ?? "main" });
+      byGuide.set(l.guideline_id, g);
+    }
+    const nameOf = new Map<string, string>();
+    for (const r of queryAll(db, "SELECT code, name FROM points")) nameOf.set(String(r[0]), String(r[1]));
+
+    const guides = rows.map((r: any) => ({
+      id: r.id, guidelineName: r.guideline_name,
+      diseaseModern: r.disease_modern, diseaseTcm: r.disease_tcm ?? "", pattern: r.pattern ?? "",
+      intervention: r.intervention ?? "",
+      points: (byGuide.get(r.id) ?? []).map((p) => ({ ...p, name: nameOf.get(p.code) ?? p.code })),
+      manipulation: r.manipulation ?? "", course: r.course ?? "", precautions: r.precautions ?? "",
+      recommendation: r.recommendation ?? "", grade: r.grade ?? "", evidence: r.evidence_note ?? "",
+      source: r.source_name ?? "",
+    }));
+
+    if (!guides.length) {
+      return {
+        content: [{ type: "text", text: "未找到匹配的临床指南；可用病名关键词（如 腰痛）或穴位代码（如 ST36）查询" }],
+        structuredContent: { count: 0, guides: [] },
+      };
+    }
+    const brief = guides.slice(0, 5).map((g) =>
+      `${g.diseaseModern} · ${g.intervention || "—"} · ${g.points.slice(0, 6).map((p) => p.name).join("、") || "无取穴"}${g.grade ? ` [${g.grade}]` : ""}`,
+    );
+    return {
+      content: [{ type: "text", text: `找到 ${guides.length} 条指南：\n` + brief.join("\n") }],
+      structuredContent: { count: guides.length, guides },
+    };
+  });
+
   registerAppTool(server, "get_combination", {
     title: "查询配穴方案",
     description:
@@ -1125,6 +1191,55 @@ export function createServer(): McpServer {
       }
       return {
         contents: [{ uri: "data://point-classics", mimeType: "application/json", text: JSON.stringify({ count: rows.length, byPoint }) }],
+      };
+    },
+  );
+
+  // 现代循证临床指南（Acu-EBG → clinical_guidelines）：病名 / 取穴 / 操作 / 疗程 / GRADE
+  server.registerResource(
+    "data-clinical-guidelines", "data://clinical-guidelines",
+    { mimeType: "application/json", description: "现代循证针灸临床指南（28 部 / 258 条）：病名、证型、取穴、操作方法、疗程、注意事项、推荐等级与证据说明" },
+    async () => {
+      const db = await getDB();
+      const rows = queryAll(db, `SELECT * FROM clinical_guidelines ORDER BY disease_modern, id`);
+      const links = queryAll(db, "SELECT guideline_id, point_code, role FROM guideline_points");
+      const pointsByGuide = new Map<string, Array<{ code: string; role: string }>>();
+      const byPoint = new Map<string, string[]>();
+      for (const l of links) {
+        const g = pointsByGuide.get(l.guideline_id) ?? [];
+        g.push({ code: l.point_code, role: l.role ?? "main" });
+        pointsByGuide.set(l.guideline_id, g);
+        const p = byPoint.get(l.point_code) ?? [];
+        p.push(l.guideline_id);
+        byPoint.set(l.point_code, p);
+      }
+      const guides = rows.map((r: any) => ({
+        id: r.id,
+        guidelineName: r.guideline_name,
+        diseaseModern: r.disease_modern,
+        diseaseTcm: r.disease_tcm ?? "",
+        pattern: r.pattern ?? "",
+        population: r.population ?? "",
+        intervention: r.intervention ?? "",
+        pointsRaw: r.points_raw ?? "",
+        points: pointsByGuide.get(r.id) ?? [],
+        unmapped: r.points_unmapped ? JSON.parse(r.points_unmapped) : [],
+        manipulation: r.manipulation ?? "",
+        course: r.course ?? "",
+        precautions: r.precautions ?? "",
+        outcome: r.outcome_measures ?? "",
+        recommendation: r.recommendation ?? "",
+        grade: r.grade ?? "",
+        evidence: r.evidence_note ?? "",
+        source: r.source_name ?? "",
+        license: r.source_license ?? "",
+      }));
+      const diseases = [...new Set(guides.map((g) => g.diseaseModern))].sort();
+      return {
+        contents: [{
+          uri: "data://clinical-guidelines", mimeType: "application/json",
+          text: JSON.stringify({ count: guides.length, diseases, guides, byPoint: Object.fromEntries(byPoint) }),
+        }],
       };
     },
   );
