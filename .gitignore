@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Build output
+server/dist/
+dist/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Cloned reference projects (can be re-cloned)
+docs/source/
+ref/*
+!ref/MANIFEST.md
+
+# Logs
+*.log
+npm-debug.log*
+
+# TypeScript build info
+*.tsbuildinfo
+
+# Screenshots / debug captures at project root
+/*.png
+
+# Local agent workspace data
+.workbuddy/
+
+# 临时探针脚本（用完即删，不进版本库）
+.tmp-*
