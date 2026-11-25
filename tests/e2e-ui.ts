@@ -202,6 +202,9 @@ async function main(): Promise<void> {
     // 经络卷内元素在 Playwright 的 actionability 检查里会卡在「stable」（实测 20 帧位置完全不变却仍超时），
     // 但真实鼠标点击是有效的；这里统一用坐标点击，既真实又稳定。
     const clickByBox = async (sel: string) => {
+      // 先滚进视野：坐标点击不会像 locator.click 那样自动滚动，
+      // 卡片与经卷内部都是 overflow:auto 的滚动容器
+      await frame.locator(sel).first().scrollIntoViewIfNeeded().catch(() => {});
       const box = await frame.locator(sel).first().boundingBox();
       if (!box) throw new Error(`元素不可见：${sel}`);
       await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);

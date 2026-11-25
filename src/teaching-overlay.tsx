@@ -928,12 +928,20 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         invalidate();
       }
 
-      // 选中光环呼吸 + 循行彗星：都是「看得出的动」，每帧推进
+      // 选中光环：只在循行时呼吸。常态保持静止——每帧重绘会让 Chromium 的输入管线一直忙，
+      // Playwright 的 locator.click 会卡在 actionability 上（实测：有环时点任何按钮 30s 超时，
+      // 关掉「穴标」后立刻正常）。光环本身已经足够说明「点中的是哪个」。
       const t = stateRef.current.trace;
       if (ringMapRef.current.size > 0) {
-        const pulse = 1 + 0.12 * Math.sin(ts * 0.0035);
-        for (const sp of ringMapRef.current.values()) sp.scale.set(RING_SIZE * pulse, RING_SIZE * pulse, 1);
-        invalidate();
+        if (t) {
+          const pulse = 1 + 0.12 * Math.sin(ts * 0.0035);
+          for (const sp of ringMapRef.current.values()) sp.scale.set(RING_SIZE * pulse, RING_SIZE * pulse, 1);
+          invalidate();
+        } else {
+          for (const sp of ringMapRef.current.values()) {
+            if (sp.scale.x !== RING_SIZE) sp.scale.set(RING_SIZE, RING_SIZE, 1);
+          }
+        }
       }
       const comet = traceCometRef.current;
       if (comet) {
