@@ -8,14 +8,11 @@
  * - 回答里的穴位 chips 保留，可点了看 3D。
  */
 import { useState, useEffect, useRef } from "react";
-import { marked } from "marked";
 import type { App } from "@modelcontextprotocol/ext-apps";
 import type { RelationsData } from "./relations.ts";
-
-function renderMarkdown(text: string): string {
-  if (!text) return "";
-  return marked.parse(text, { async: false }) as string;
-}
+// 与古籍抽屉共用同一个渲染器：只有它会做穴位/经络 linkify，
+// 否则 AI 回答正文里的穴名是死文本，点了没反应（2026-11-26 联动审计发现）。
+import { renderMarkdown } from "./markdown-renderer.ts";
 
 export interface DialogFloatProps {
   app: App | null;
@@ -173,7 +170,19 @@ export function DialogFloat({ app, visible, onClose, relations, aiAnswer, pointN
             alignSelf: m.role === "user" ? "flex-end" : "flex-start",
           }}>
             {m.role === "assistant" && !m.hint
-              ? <div className="md-dark" dangerouslySetInnerHTML={{ __html: renderMarkdown(m.text) }} />
+              ? <div
+                className="md-dark"
+                // 正文里的穴名是 <a class="point-link" data-code>（markdown-renderer 生成）。
+                // 没有委托时这些链接点了没反应——与古籍抽屉的行为不一致。
+                onClick={(e) => {
+                  const t = e.target as HTMLElement;
+                  if (t?.classList?.contains("point-link")) {
+                    const code = t.getAttribute("data-code");
+                    if (code) onAnswerPointClick?.(code);
+                  }
+                }}
+                dangerouslySetInnerHTML={{ __html: renderMarkdown(m.text) }}
+              />
               : m.text}
             {!!m.points?.length && (
               <div style={{ marginTop: 8, display: "flex", gap: 6, flexWrap: "wrap" }}>

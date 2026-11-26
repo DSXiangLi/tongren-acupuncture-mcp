@@ -25,7 +25,9 @@ const TEXT_HINT = /(患者|取位|体位|之间|位置|为主|酌情|参照|配�
 
 export type Kind = "ashi" | "ear" | "organ" | "meridian" | "symptom" | "pattern" | "text" | "unknown";
 /** 症状/病名混进取穴栏（"耳鸣""慢性胃炎"），不是穴 */
-const SYMPTOM = /(耳鸣|耳聋|失眠|头痛|头晕|眩晕|呕吐|恶心|便秘|腹泻|食欲|疼痛|肿胀|麻木|发热|咳嗽|气喘|心悸|焦虑|抑郁|胃炎|鼻炎|咽炎|关节炎|乏力|多汗|口干|目赤|流泪|糖尿病|鼻塞|纳呆|腹胀)/;
+const SYMPTOM = /(耳鸣|耳聋|失眠|头痛|头晕|眩晕|呕吐|恶心|便秘|腹泻|食欲|疼痛|肿胀|麻木|发热|咳嗽|气喘|心悸|焦虑|抑郁|胃炎|鼻炎|咽炎|关节炎|乏力|多汗|口干|目赤|流泪|糖尿病|鼻塞|纳呆|腹胀|多涕|眼痒|喘憋|喷嚏|流涕|鼻塞重|视物模糊)/;
+/** 治疗作用/操作目的（"利咽""吞咽""供血"），是干预描述不是穴 */
+const PURPOSE = /^(利咽|利胆|利尿|治呛|治反流|吞咽|发音|供血|消炎|止痛|止呕|通便)$/;
 /** 经名（"手太阴肺经"）不是穴 */
 const MERIDIAN = /^(手|足)?(太阴|阳明|少阴|太阳|厥阴|少阳)?(肺|大肠|胃|脾|心|小肠|膀胱|肾|心包|三焦|胆|肝)?(经|脉)$|^(任脉|督脉|冲脉|带脉)$|^(手|足)(太阴|阳明|少阴|太阳|厥阴|少阳)$/;
 /** 叙述性前缀（"当曲池穴""位于躯干部"） */
@@ -33,15 +35,15 @@ const NARRATIVE = /^(当|于|在|其|此|上述|相应|位于|局部|两侧|交�
 /** 脏腑名常被写成耳穴（"肾""肝"），也可能只是辨证用词 —— 都不是经穴代码，单列 */
 const ORGAN = new Set(["心", "肝", "脾", "肺", "肾", "胃", "胆", "大肠", "小肠", "膀胱", "三焦", "心包", "胞宫", "脑", "膈"]);
 export type Unmapped = { text: string; kind: Kind };
-export type PointHit = { code: string; name: string; how: string; role: string };
+export type PointHit = { code: string; name: string; how: string; role: string; src: string };
 
 /** 取穴列 → 可映射的 code + 未映射词（带归类） */
 export function parsePoints(raw: string, names: Map<string, string>, idx: PointIndex) {
   const points: PointHit[] = [];
   const unmapped: Unmapped[] = [];
-  const add = (code: string, how: string, role: string) => {
+  const add = (code: string, how: string, role: string, src: string) => {
     if (!points.some((p) => p.code === code && p.role === role)) {
-      points.push({ code, name: names.get(code) ?? code, how, role });
+      points.push({ code, name: names.get(code) ?? code, how, role, src });
     }
   };
   const pushUn = (text: string, kind: Kind) => {
@@ -91,14 +93,18 @@ export function parsePoints(raw: string, names: Map<string, string>, idx: PointI
           for (const c of tries) {
             const r = resolvePoint(c, idx);
             if (r.code) {
-              add(r.code, c !== t ? (c === cand ? "typo" : "loc") : r.how, role);
+              add(r.code, c !== t ? (c === cand ? "typo" : "loc") : r.how, role, t);
               done = true;
               break;
             }
           }
           if (done) continue;
+          // 关键：症状/目的词必须在「等长差一字」之前拦下。
+          // 否则「头痛」会被模糊匹配成「头维」(ST8)、把症状写成穴位（2026-11-26 核验发现）。
+          if (SYMPTOM.test(t)) { pushUn(t, "symptom"); continue; }
+          if (PURPOSE.test(t)) { pushUn(t, "text"); continue; }
           const near = oneCharOff(cand, idx);
-          if (near) { add(near, "variant", role); continue; }
+          if (near) { add(near, "variant", role, t); continue; }
 
           // 3) 解析失败才归噪声（顺序很关键：先解析，避免「不容」被当成"含不"的证型）
           if (MERIDIAN.test(t)) { pushUn(t, "meridian"); continue; }
@@ -107,7 +113,7 @@ export function parsePoints(raw: string, names: Map<string, string>, idx: PointI
           if (PATTERN_HINT.test(t)) { pushUn(t, "pattern"); continue; }
           if (NARRATIVE.test(t)) { pushUn(t, "text"); continue; }
           if (t.length === 1) { pushUn(t, "text"); continue; }
-          if (t.length > 6 || TEXT_HINT.test(t) || /(时|处|者|局部|肿胀|皱|甚或|壁|突|结|缘|旁|方法|选穴|出血|不能|不全|不适|胸闷|心慌|妄想|沟|闭合|可$|差$|体针|中线|顶旁|颞|枕|穴位|辨病|病灶|四周)/.test(t)) { pushUn(t, "text"); continue; }
+          if (t.length > 5 || TEXT_HINT.test(t) || /(时|处|者|局部|肿胀|皱|甚或|壁|突|结|缘|旁|方法|选穴|出血|不能|不全|不适|胸闷|心慌|妄想|沟|闭合|可$|差$|体针|中线|顶旁|颞|枕|穴位|辨病|病灶|四周)/.test(t)) { pushUn(t, "text"); continue; }
           pushUn(t, "unknown");
         }
       }
@@ -116,15 +122,22 @@ export function parsePoints(raw: string, names: Map<string, string>, idx: PointI
   return { points, unmapped };
 }
 
-/** 与库内穴名等长、只差一个字（"瞳子醪" vs "瞳子髎"），且候选唯一 → 认作异体/错字 */
+/**
+ * 与库内穴名等长、只差一个字（"瞳子醪" vs "瞳子髎"），且候选唯一 → 认作异体/错字。
+ *
+ * 收紧条件（2026-11-26 核验："小节穴"曾被匹配成"小海"、"金津"成"金门"）：
+ *   1. 至少 3 字：2 字穴名一个字的差异就是另一个穴，不允许模糊；
+ *   2. 首字与末字必须相同：异体/错字通常落在中间，首尾都变的多半是另一个词。
+ */
 function oneCharOff(t: string, idx: PointIndex): string | null {
   const k = pointNameKey(t);
-  if (k.length < 2 || k.length > 4) return null;
+  if (k.length < 3 || k.length > 4) return null;
   const hits = new Set<string>();
   for (const n of idx.names) {
     if (n.key.length !== k.length) continue;
+    if (n.key[0] !== k[0] || n.key[n.key.length - 1] !== k[k.length - 1]) continue;
     let diff = 0;
-    for (let i = 0; i < k.length; i++) if (k[i] !== n.key[i]) diff++;
+    for (let i = 1; i < k.length - 1; i++) if (k[i] !== n.key[i]) diff++;
     if (diff === 1) hits.add(n.code);
   }
   return hits.size === 1 ? [...hits][0] : null;

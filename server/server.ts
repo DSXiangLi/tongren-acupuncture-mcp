@@ -325,7 +325,7 @@ export function createServer(): McpServer {
         })).filter((r: any) => r.text),
       },
       indicationsModern: modern
-        ? { text: modern.indications, page: modern.page ?? null, source: "WHO 2008（经 TARA 整理）" }
+        ? { text: modern.indications, page: modern.page ?? null, source: modern.reference ?? "WHO 2008" }
         : null,
       technique: technique
         ? {
@@ -654,7 +654,7 @@ export function createServer(): McpServer {
 
     const guides = rows.map((r: any) => ({
       id: r.id, guidelineName: r.guideline_name,
-      diseaseModern: r.disease_modern, diseaseTcm: r.disease_tcm ?? "", pattern: r.pattern ?? "",
+      diseaseModern: r.disease_modern, diseaseTcm: r.disease_tcm ?? "", symptomsSigns: r.symptoms_signs ?? "",
       intervention: r.intervention ?? "",
       points: (byGuide.get(r.id) ?? []).map((p) => ({ ...p, name: nameOf.get(p.code) ?? p.code })),
       manipulation: r.manipulation ?? "", course: r.course ?? "", precautions: r.precautions ?? "",
@@ -917,9 +917,9 @@ export function createServer(): McpServer {
       }
 
       // 现代主治（WHO 2008，带页码）
-      const modernRows = queryAll(db, "SELECT point_code, indications, page FROM point_indications_modern");
-      const modernMap = new Map<string, { text: string; page: number | null }>();
-      for (const m of modernRows) modernMap.set(m.point_code, { text: m.indications, page: m.page });
+      const modernRows = queryAll(db, "SELECT point_code, indications, page, reference FROM point_indications_modern");
+      const modernMap = new Map<string, { text: string; page: number | null; source: string }>();
+      for (const m of modernRows) modernMap.set(m.point_code, { text: m.indications, page: m.page, source: m.reference ?? "" });
 
       // 八脉交会（8 组，双向登记：每穴既记所属奇经，也记配对穴）
       const confRows = queryAll(
@@ -988,6 +988,7 @@ export function createServer(): McpServer {
           locationRelations: relMap.get(p.code) ?? [],
           indicationsModern: modernMap.get(p.code)?.text ?? "",
           indicationsModernPage: modernMap.get(p.code)?.page ?? null,
+          indicationsModernSource: modernMap.get(p.code)?.source ?? "",
           technique: techMap.get(p.code) ?? null,
           confluent: confMap.get(p.code) ?? null,
           luo: luoMap.get(p.code) ?? null,
@@ -1145,7 +1146,7 @@ export function createServer(): McpServer {
 - 工具：\`get_combination\`（按病名繁简皆可，或按 point_code 反查该穴出现在哪些方）
 
 ## 4. 主治
-- 现代主治：${modern} 条（WHO 2008，带页码）
+- 现代主治：${modern} 条（关键词级摘录；来源以 reference 列为准，WHO 2008 只提供定位，页码为 source_id 对应页）
 - 古籍刺灸：${technique} 条（刺入/灸壮/禁忌，来源《针灸甲乙经》卷三）
 - 阅读：\`query_point\` 已包含；无需单独资源
 
@@ -1220,7 +1221,7 @@ export function createServer(): McpServer {
         guidelineName: r.guideline_name,
         diseaseModern: r.disease_modern,
         diseaseTcm: r.disease_tcm ?? "",
-        pattern: r.pattern ?? "",
+        symptomsSigns: r.symptoms_signs ?? "",
         population: r.population ?? "",
         intervention: r.intervention ?? "",
         pointsRaw: r.points_raw ?? "",
@@ -1353,8 +1354,13 @@ export function createServer(): McpServer {
             type: "category",
             question: `穴位「${points[0].name}（${points[0].code}）」属于哪个穴类？`,
             point_code: points[0].code,
+            point_name: points[0].name,
             correct_answer: cat,
-            options: ["井", "荥", "输", "经", "合", "原", "络"].sort(() => Math.random() - 0.5),
+            correct_name: cat,
+            // 选项必须来自库内实际存在过的类（不能写死，否则新增「郄/募/俞」时答案不在选项里）
+            options: (queryAll(db, "SELECT DISTINCT category FROM point_categories").map((r: any) => String(r.category)) as string[])
+              .sort(() => Math.random() - 0.5)
+              .map((c) => ({ code: c, name: c })),
           };
         }
       }

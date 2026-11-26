@@ -39,7 +39,7 @@ export function buildPointIndex(db: SqlJsDatabase): PointIndex {
 }
 
 export type Resolved =
-  | { code: string; how: "exact" | "alias" | "suffix" }
+  | { code: string; how: "exact" | "alias" | "suffix" | "prefix" }
   | { code: null; how: "ambiguous"; candidates: string[] }
   | { code: null; how: "none" };
 
@@ -50,12 +50,17 @@ export function resolvePoint(host: string, idx: PointIndex): Resolved {
   if (exact) return { code: exact, how: "exact" };
   const alias = idx.aliases.get(key);
   if (alias) return { code: alias, how: "alias" };
-  // 省称：只在「唯一后缀」时成立（三裡 → 足三里；臨泣 会同时命中头/足临泣 → 歧义）
+  // 省称：只在「唯一」时成立（三裡 → 足三里；臨泣 会同时命中头/足临泣 → 歧义）
+  // 后缀（穴名结尾）与前缀（穴名开头，如「金津」→ 金津玉液）对称处理
   if (key.length >= 2) {
-    const cands = idx.names.filter((n) => n.key.length > key.length && n.key.endsWith(key));
-    const uniq = [...new Set(cands.map((c) => c.code))];
-    if (uniq.length === 1) return { code: uniq[0], how: "suffix" };
-    if (uniq.length > 1) return { code: null, how: "ambiguous", candidates: uniq };
+    const suffix = idx.names.filter((n) => n.key.length > key.length && n.key.endsWith(key));
+    const uniqS = [...new Set(suffix.map((c) => c.code))];
+    if (uniqS.length === 1) return { code: uniqS[0], how: "suffix" };
+    const prefix = idx.names.filter((n) => n.key.length > key.length && n.key.startsWith(key));
+    const uniqP = [...new Set(prefix.map((c) => c.code))];
+    if (uniqP.length === 1) return { code: uniqP[0], how: "prefix" };
+    const both = [...new Set([...uniqS, ...uniqP])];
+    if (both.length > 1) return { code: null, how: "ambiguous", candidates: both };
   }
   return { code: null, how: "none" };
 }

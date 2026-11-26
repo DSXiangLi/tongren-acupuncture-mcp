@@ -18,7 +18,8 @@ export interface GuidelineItem {
   guidelineName: string;
   diseaseModern: string;
   diseaseTcm: string;
-  pattern: string;
+  /** 源表「症状及体征」列（不是证型；证型未单列，见 population 中的「证见…」） */
+  symptomsSigns: string;
   intervention: string;
   pointsRaw: string;
   points: GuidelinePointRef[];
@@ -113,8 +114,11 @@ export function GuidelineCard({ data, pointNames, onClose, onSelectPoint, leftIn
 
       {/* 正文 */}
       <div style={{ padding: "8px 14px 12px", overflowY: "auto", fontSize: 12.5, lineHeight: 1.72 }}>
-        {(data.diseaseTcm || data.pattern) && (
-          <Row label="中医病名">{data.diseaseTcm}{data.pattern ? `　证型：${data.pattern}` : ""}</Row>
+        {data.diseaseTcm && <Row label="中医病名">{data.diseaseTcm}</Row>}
+        {data.symptomsSigns && (
+          <Row label="症状及体征">
+            <span style={{ fontSize: 12, lineHeight: 1.75, color: "#5b4a33" }}>{data.symptomsSigns}</span>
+          </Row>
         )}
 
         <Section label={`推荐取穴（${data.points.length}）`}>

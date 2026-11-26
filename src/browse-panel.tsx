@@ -56,6 +56,8 @@ export interface BrowsePanelProps {
   scopeGuideline?: string | null;
 
   regions: { regions: RegionRow[]; byPoint: Record<string, string> } | null;
+  /** 每区可见穴数（排除重复登记项），与 3D 标记数一致；缺省退回 regions.count */
+  regionCounts?: Map<string, number>;
   scopeRegion: string | null;
   onSelectRegion: (id: string | null) => void;
 
@@ -66,8 +68,6 @@ export interface BrowsePanelProps {
   luoVessels?: Array<{ id: string; name: string; parentMeridian: string; pointCode: string; pointName: string; connection: string }>;
   highlightedMeridian: string | null;
   onSelectMeridian: (id: string) => void;
-  soloMeridian: boolean;
-  onToggleSolo: () => void;
 
   points: NavPoint[];
   onSelectPoint: (code: string) => void;
@@ -78,6 +78,13 @@ export interface BrowsePanelProps {
 const LENS_LABEL: Record<BrowseLens, string> = {
   symptom: "症状", guideline: "指南", region: "部位", meridian: "经络", point: "穴位",
 };
+
+/**
+ * 顶栏只陈列「底栏没有的视角」。
+ * 穴位 / 经络 在底栏已有直达入口（`bottom-bar.tsx`），顶栏再列一次等于同一目的地两条路径，
+ * 用户还要先开抽屉再点一次 —— 这是 docs/design/26 §7 报的重复。
+ */
+const TOP_LENSES: BrowseLens[] = ["symptom", "guideline", "region"];
 
 function norm(s: string): string {
   return (s ?? "").toLowerCase().replace(/[\s\-_/]/g, "");
@@ -91,9 +98,9 @@ export function BrowsePanel(props: BrowsePanelProps) {
   const {
     visible, lens, onLens, onClose, relations, pointNames, onSelectSymptom, scopeSymptom,
     onSelectDisease, scopeDisease,
-    regions, scopeRegion, onSelectRegion, meridians, vessels = [], luoVessels = [],
+    regions, regionCounts, scopeRegion, onSelectRegion, meridians, vessels = [], luoVessels = [],
     guidelines = null, guidelineDiseases = [], onSelectGuideline, scopeGuideline = null,
-    highlightedMeridian, onSelectMeridian, soloMeridian, onToggleSolo, points, onSelectPoint, locked,
+    highlightedMeridian, onSelectMeridian, points, onSelectPoint, locked,
   } = props;
 
   const [query, setQuery] = useState("");
@@ -218,7 +225,7 @@ export function BrowsePanel(props: BrowsePanelProps) {
 
       {/* 四视角切换 */}
       <div style={{ display: "flex", gap: 4, padding: "10px 12px 6px", flexWrap: "wrap", flexShrink: 0 }}>
-        {(Object.keys(LENS_LABEL) as BrowseLens[]).map((l) => (
+        {TOP_LENSES.map((l) => (
           <button key={l} onClick={() => onLens(l)} style={chip(lens === l)} data-lens={l}>{LENS_LABEL[l]}</button>
         ))}
       </div>
@@ -385,7 +392,7 @@ export function BrowsePanel(props: BrowsePanelProps) {
                 {regions.regions.map((r) => (
                   <button key={r.id} onClick={() => !locked && onSelectRegion(scopeRegion === r.id ? null : r.id)} style={chip(scopeRegion === r.id)}>
                     {r.name}
-                    <span style={{ opacity: 0.5, marginLeft: 4, fontSize: 11 }}>{r.count}</span>
+                    <span style={{ opacity: 0.5, marginLeft: 4, fontSize: 11 }}>{regionCounts?.get(r.id) ?? r.count}</span>
                   </button>
                 ))}
               </div>
@@ -419,12 +426,6 @@ export function BrowsePanel(props: BrowsePanelProps) {
               ))}
             </div>
 
-            {highlightedMeridian && cat !== "luo" && (
-              <button onClick={() => !locked && onToggleSolo()} style={rowStyle(soloMeridian)}>
-                <span>只显示本经</span>
-                <span style={{ fontSize: 11, color: "#8a93a8" }}>{soloMeridian ? "开" : "关"}</span>
-              </button>
-            )}
 
             {cat !== "luo" && meridians
               .filter((m) => (cat === "rendu" ? m.id === "CV" || m.id === "GV" : cat === "jing" ? m.id !== "CV" && m.id !== "GV" : false))

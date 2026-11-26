@@ -35,9 +35,12 @@ const DRY = process.argv.includes("--dry");
 const SOURCE_NAME = "Acu-EBG dataset（整理自《循证针灸临床实践指南》，中国针灸学会）";
 const SOURCE_LICENSE = "AGPL-3.0";
 
-/** 列索引（表头顺序固定，已校验：0 指南名 1 西医病名 8 取穴 10 操作 11 疗程 12 注意 13 结局 14 推荐 15 证据） */
+/**
+ * 列索引（表头顺序固定，已校验：0 指南名 1 西医病名 8 取穴 10 操作 11 疗程 12 注意 13 结局 14 推荐 15 证据）
+ * 注意：第 3 列表头是「症状及体征」，不是证型 → 入库列名用 symptoms_signs（2026-11-26 核验修正）
+ */
 const COL = {
-  name: 0, diseaseModern: 1, diseaseTcm: 2, pattern: 3, population: 6, intervention: 7,
+  name: 0, diseaseModern: 1, diseaseTcm: 2, symptomsSigns: 3, population: 6, intervention: 7,
   points: 8, manipulation: 10, course: 11, precautions: 12, outcome: 13, recommendation: 14, evidence: 15,
 } as const;
 
@@ -50,7 +53,7 @@ async function main() {
   // 首行可能是表头（0 列写「指南名称」）；Excel 里指南名/病名多为纵向合并 → 后续行为空，需前向填充
   const rows = xlsx.rows[0]?.[COL.name] === "指南名称" ? xlsx.rows.slice(1) : xlsx.rows;
   if (rows.length < 250) throw new Error(`行数异常：${rows.length}（应 ≥250）`);
-  const FILL = [COL.name, COL.diseaseModern, COL.diseaseTcm, COL.pattern, COL.population, COL.intervention, COL.manipulation, COL.course];
+  const FILL = [COL.name, COL.diseaseModern, COL.diseaseTcm, COL.symptomsSigns, COL.population, COL.intervention, COL.manipulation, COL.course];
   for (let i = 1; i < rows.length; i++) {
     for (const c of FILL) {
       if (!(rows[i][c] ?? "").trim()) rows[i][c] = rows[i - 1][c] ?? "";
@@ -62,7 +65,7 @@ async function main() {
   // 老库补表
   db.run(`CREATE TABLE IF NOT EXISTS clinical_guidelines (
       id TEXT PRIMARY KEY, guideline_name TEXT NOT NULL, disease_modern TEXT NOT NULL,
-      disease_tcm TEXT, pattern TEXT, population TEXT, intervention TEXT,
+      disease_tcm TEXT, symptoms_signs TEXT, population TEXT, intervention TEXT,
       points_raw TEXT, points_json TEXT, points_unmapped TEXT,
       manipulation TEXT, course TEXT, precautions TEXT, outcome_measures TEXT,
       recommendation TEXT, grade TEXT, evidence_note TEXT,
@@ -87,7 +90,7 @@ async function main() {
       guidelineName: (r[COL.name] ?? "").trim(),
       diseaseModern: (r[COL.diseaseModern] ?? "").trim(),
       diseaseTcm: (r[COL.diseaseTcm] ?? "").trim(),
-      pattern: (r[COL.pattern] ?? "").trim(),
+      symptomsSigns: (r[COL.symptomsSigns] ?? "").trim(),
       population: (r[COL.population] ?? "").trim(),
       intervention: (r[COL.intervention] ?? "").trim(),
       pointsRaw: raw,
@@ -145,14 +148,14 @@ async function main() {
     db.run("DELETE FROM guideline_points");
     db.run("DELETE FROM clinical_guidelines");
     const ins = db.prepare(`INSERT INTO clinical_guidelines
-      (id, guideline_name, disease_modern, disease_tcm, pattern, population, intervention,
+      (id, guideline_name, disease_modern, disease_tcm, symptoms_signs, population, intervention,
        points_raw, points_json, points_unmapped, manipulation, course, precautions, outcome_measures,
        recommendation, grade, evidence_note, source_name, source_license, source_row)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     const insP = db.prepare("INSERT OR IGNORE INTO guideline_points (guideline_id, point_code, role) VALUES (?,?,?)");
     for (const x of records) {
       ins.run([
-        x.id, x.guidelineName, x.diseaseModern, x.diseaseTcm || null, x.pattern || null,
+        x.id, x.guidelineName, x.diseaseModern, x.diseaseTcm || null, x.symptomsSigns || null,
         x.population || null, x.intervention || null, x.pointsRaw || null,
         JSON.stringify(x.points), JSON.stringify(x.unmapped),
         x.manipulation || null, x.course || null, x.precautions || null, x.outcome || null,

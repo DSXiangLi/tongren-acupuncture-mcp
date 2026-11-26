@@ -29,6 +29,8 @@ export interface PointCalloutData {
   /** 现代主治（WHO 2008，带页码） */
   indicationsModern?: string;
   indicationsModernPage?: number | null;
+  /** 真实来源（库内 reference 列）；不要硬编码 WHO 2008 —— 该列是关键词级二手摘录 */
+  indicationsModernSource?: string;
   /** 多书古籍条文（书名/卷/篇/原文） */
   classics?: Array<{ book: string; bookId?: string; vol?: number | null; volume: string; chapter: string; excerpt: string }>;
   /** 古籍刺灸法（甲乙经卷三） */
@@ -50,7 +52,6 @@ export interface PointCalloutData {
   anchorY: number;
   visible: boolean;
   opacity: number;
-  manualOffset?: { x: number; y: number };
 }
 
 /** 穴位完整信息（来自 data://points resource，本地一次性加载） */
@@ -71,6 +72,8 @@ export interface PointDetail {
   locationRelations?: string[];
   indicationsModern?: string;
   indicationsModernPage?: number | null;
+  /** 真实来源（库内 reference 列）；不要硬编码 WHO 2008 —— 该列是关键词级二手摘录 */
+  indicationsModernSource?: string;
   classics?: Array<{ book: string; bookId?: string; vol?: number | null; volume: string; chapter: string; excerpt: string }>;
   technique?: { needle: string; moxa: string; source: string; forbidden: boolean } | null;
   catalog?: string;
@@ -111,9 +114,6 @@ function renderMarkdown(text: string): string {
 }
 
 export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDetail, onClose, onNav, onClassic, onTabChange, onRelationPoint, onRelationSymptom, onRelationMeridian, onRelationPrinciple, onRelationCombo, onAsk }: PointCalloutProps) {
-  const baseX = data.manualOffset ? data.anchorX + data.manualOffset.x : data.screenX;
-  const baseY = data.manualOffset ? data.anchorY + data.manualOffset.y : data.screenY;
-
   const indicationsHtml = useMemo(() => renderMarkdown(data.keyIndications), [data.keyIndications]);
   // 紧凑卡也过滤「待古籍编译填充」占位：没有正文时退回现代主治，二者都没有就不渲染这一段
   const compactHtml = useMemo(() => {
@@ -137,7 +137,7 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
   if (data.mode === "compact") {
     return (
       <div style={{
-        position: "absolute", left: baseX, top: baseY,
+        position: "absolute", left: data.screenX, top: data.screenY,
         background: parchment, border: `1px solid ${gold}55`,
         borderRadius: 2, padding: "10px 14px", color: ink,
         fontFamily: "'Noto Serif SC', 'Songti SC', serif", fontSize: 13,
@@ -166,7 +166,7 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
   // ---- expanded ----
   return (
     <div style={{
-      position: "absolute", left: baseX, top: baseY,
+      position: "absolute", left: data.screenX, top: data.screenY,
       background: parchment, border: `1px solid ${gold}55`,
       borderRadius: 2, padding: 0, color: ink,
       fontFamily: "'Noto Serif SC', 'Songti SC', serif",
@@ -269,7 +269,7 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
           <>
             <SectionTitle>现代主治</SectionTitle>
             {data.indicationsModern
-              ? <div className="md">{data.indicationsModern}<div style={srcHint}>WHO 2008{pnum(data.indicationsModernPage)}</div></div>
+              ? <div className="md">{data.indicationsModern}<div style={srcHint}>{data.indicationsModernSource || "WHO 2008"}{pnum(data.indicationsModernPage)}</div></div>
               : <div style={emptyHint}>无现代主治数据</div>}
             <SectionTitle>古籍主治</SectionTitle>
             {data.keyIndications && !data.keyIndications.includes("待古籍编译填充")

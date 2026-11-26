@@ -10,16 +10,12 @@
 import { useEffect, useRef, useState } from "react";
 import * as T from "three";
 import { PointCallout, type PointCalloutData } from "./point-callout.tsx";
+import { placeDocked } from "./dock.ts";
 
 /** 标注卡尺寸（必须与 point-callout.tsx 里的真实宽高一致） */
 function cardSize(mode: "compact" | "expanded", compactW = 220): { w: number; h: number } {
   return mode === "expanded" ? { w: 340, h: 480 } : { w: compactW, h: 190 };
 }
-
-/** 停靠边距 */
-const DOCK_MARGIN = 12;
-/** 卡片与锚点之间要留的空隙：小于这个距离就算「压住穴位了」 */
-const ANCHOR_GAP = 18;
 
 interface Placed {
   x: number;
@@ -88,20 +84,12 @@ export function CalloutLayer(props: CalloutLayerProps) {
         const ay = (-screenPos.y * 0.5 + 0.5) * canvasHeight;
 
         // 停靠到锚点的对侧：锚点在右半边 → 卡片停左边，保证卡片不压住穴位
-        const dock: -1 | 1 = ax > canvasWidth * 0.55 ? -1 : 1;
+        // （算法与名牌层共用 dock.ts，避免两处实现漂移）
         const { w: cardW, h: cardH } = cardSize(c.mode, compactW);
-        const x = dock === -1 ? leftInset + DOCK_MARGIN : canvasWidth - rightInset - cardW - DOCK_MARGIN;
-        let y = Math.max(topInset, Math.min(canvasHeight - cardH - bottomInset, ay - cardH / 2));
-
-        // 窄视口里边距可能让卡片横跨屏幕中线，锚点就被压在卡片下面了：
-        // 只要锚点落进卡片矩形（外扩 ANCHOR_GAP），就把卡片整体推到锚点的另一侧。
-        const spansX = ax > x - ANCHOR_GAP && ax < x + cardW + ANCHOR_GAP;
-        if (spansX && ay > y - ANCHOR_GAP && ay < y + cardH + ANCHOR_GAP) {
-          const below = ay + ANCHOR_GAP;
-          const above = ay - cardH - ANCHOR_GAP;
-          y = below + cardH <= canvasHeight - bottomInset ? below : above;
-          y = Math.max(topInset, Math.min(canvasHeight - cardH - bottomInset, y));
-        }
+        const { x, y, dock } = placeDocked({
+          ax, ay, w: cardW, h: cardH,
+          canvasWidth, canvasHeight, leftInset, rightInset, topInset, bottomInset,
+        });
 
         const visible = screenPos.z < 1
           && screenPos.x > -1.2 && screenPos.x < 1.2

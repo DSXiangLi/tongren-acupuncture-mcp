@@ -333,7 +333,10 @@ export function MeridianScroll(props: MeridianScrollProps) {
                   title={p.code}
                   style={lit ? pointChipLit : pointChip}
                 >
-                  <span style={{ color: lit ? "#f0c98a" : SEAL, fontSize: 10, marginRight: 4 }}>{p.index ?? i + 1}</span>
+                  <span style={{ color: lit ? "#f0c98a" : SEAL, fontSize: 10, marginRight: 4 }}>
+                    {/* 国标「GV24+ 印堂」与 GV24 神庭同序号；加 + 才能区分，否则列表里出现两个 24 */}
+                    {p.index != null ? (p.code.endsWith("+") ? `${p.index}+` : p.index) : i + 1}
+                  </span>
                   {p.name}
                 </button>
               );

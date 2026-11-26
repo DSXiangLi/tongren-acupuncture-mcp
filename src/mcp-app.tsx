@@ -9,6 +9,7 @@
  */
 import type { App } from "@modelcontextprotocol/ext-apps";
 import { useApp } from "@modelcontextprotocol/ext-apps/react";
+import { setPointNames as registerMarkdownNames, setMeridianNames as registerMarkdownMeridians } from "./markdown-renderer.ts";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import * as T from "three";
@@ -24,6 +25,8 @@ import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx"
 import { GuidelineCard, type GuidelineItem } from "./guideline-card.tsx";
 import { MeridianScroll, type MeridianInfoData } from "./meridian-scroll.tsx";
 import { QuizBar, type QuizState } from "./quiz-bar.tsx";
+import { NameTagLayer } from "./name-tag-layer.tsx";
+import type { NameTag } from "./teaching-overlay.tsx";
 import type { RelationsData } from "./relations.ts";
 
 // 构建标记：确认宿主加载的是否为最新前端代码（界面右下角小字显示）
@@ -46,6 +49,8 @@ const MERIDIAN_DATA: MeridianData[] = [  { id: "LU", name: "手太阴肺经", co
 ];
 
 const MERIDIAN_NAMES: Record<string, string> = Object.fromEntries(MERIDIAN_DATA.map((m) => [m.id, m.name]));
+// Markdown linkify 的经络表（模块级注册一次）
+registerMarkdownMeridians(MERIDIAN_DATA.map((m) => [m.id, m.name]));
 
 function TcmApp() {
   const [callouts, setCallouts] = useState<PointCalloutData[]>([]);
@@ -54,8 +59,10 @@ function TcmApp() {
   const [showPoints, setShowPoints] = useState(true);
   const [showMeridians, setShowMeridians] = useState(true);
   const [showSkeleton, setShowSkeleton] = useState(false);
-  // 视图状态：独显默认关（选中经络后 400 个穴瞬间消失，会被当成 bug；需要时手动打开）
+  // 视图状态：独显默认关（只有「从浏览列表选经」时自动开，见 highlightMeridian）
   const [soloMeridian, setSoloMeridian] = useState(false);
+  /** DOM 名牌（hover / 循行当前穴 / 起止），由 3D 层上报，见 name-tag-layer.tsx */
+  const [nameTags, setNameTags] = useState<NameTag[]>([]);
   // ---- B1 状态机 ----
   // panel 互斥：browse（左抽屉）/ book（右书架）/ ask（对话浮层）/ null
   // lens 互斥：symptom / region / meridian / point（浏览抽屉内的四个视角）
@@ -138,13 +145,6 @@ function TcmApp() {
     return map;
   }, [pointDetails, pointClassics]);
 
-  // 导航面板数据：编码/名称/拼音/归经（拼音字段来自 data://points）
-  const navPoints = useMemo<NavPoint[]>(() =>
-    Array.from(pointDetails.values()).filter((d) => !d.duplicateOf).map((d) => ({
-      code: d.code, name: d.name, pinyin: (d as any).pinyin, meridianId: d.meridianId,
-      aliases: d.aliases, catalog: (d as any).catalog,
-    })), [pointDetails]);
-
   // 本经序位（第 N 穴 / 共 M 穴）：来自 meridian-info 的 points[].index，
   // 卡片与导航都用它——不再依赖 data://points 是否下发 point_index。
   const pointSeq = useMemo(() => {
@@ -155,6 +155,14 @@ function TcmApp() {
     }
     return m;
   }, [meridianInfo]);
+
+  // 导航面板数据：编码/名称/拼音/归经/穴序（穴序来自 meridian-info，与卡片「第 N 穴」同源）
+  const navPoints = useMemo<NavPoint[]>(() =>
+    Array.from(pointDetails.values()).filter((d) => !d.duplicateOf).map((d) => ({
+      code: d.code, name: d.name, pinyin: d.pinyin, meridianId: d.meridianId,
+      aliases: d.aliases, catalog: d.catalog,
+      pointIndex: pointSeq.get(d.code)?.index,
+    })), [pointDetails, pointSeq]);
 
   const toastTimerRef = useRef<number | null>(null);
   const showToast = useCallback((msg: string) => {
@@ -168,14 +176,25 @@ function TcmApp() {
   };
 
   // 区域过滤：把「区域 id」翻译成「穴位 code 集合」交给覆盖层
+  // 必须与列表口径一致：重复登记项（EX-HN3 印堂）不在 3D 里，若算进来，chip/列表/3D 三处数字会不同
   const scopeCodes = useMemo<Set<string> | null>(() => {
     if (!scopeRegion || !regions) return null;
     const set = new Set<string>();
     for (const [code, id] of Object.entries(regions.byPoint)) {
-      if (id === scopeRegion) set.add(code);
+      if (id === scopeRegion && !pointDetails.get(code)?.duplicateOf) set.add(code);
     }
     return set;
-  }, [scopeRegion, regions]);
+  }, [scopeRegion, regions, pointDetails]);
+
+  /** 每区「可见穴数」：与 3D 实际渲染的标记数一致（排除重复登记项） */
+  const regionCounts = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const [code, id] of Object.entries(regions?.byPoint ?? {})) {
+      if (pointDetails.get(code)?.duplicateOf) continue;
+      m.set(String(id), (m.get(String(id)) ?? 0) + 1);
+    }
+    return m;
+  }, [regions, pointDetails]);
 
   // 区域取景：只把别的穴位藏起来是不够的——背面区域（肩背/腰骶）在正视机位下会被
   // 朝向剔除挡掉，屏幕上只剩两三个点，看起来就像「点了没反应」。所以选区域时同时给
@@ -228,7 +247,7 @@ function TcmApp() {
     setScopeRegion(id);
     const f = regionFrames?.[id];
     if (f) sendControl("frame", f.center, REGION_VIEW[id] ?? "front", f.distance);
-    showToast(`只看 ${meta?.name ?? id} · ${meta?.count ?? 0} 穴`);
+    showToast(`只看 ${meta?.name ?? id} · ${regionCounts.get(id) ?? meta?.count ?? 0} 穴`);
   };
 
   const LENS_NAME: Record<BrowseLens, string> = { symptom: "症状", guideline: "指南", region: "部位", meridian: "经络", point: "穴位" };
@@ -407,6 +426,8 @@ function TcmApp() {
       // 而不是先清掉 3D 上那层结果、把窗口留着。
       if (quiz) { setQuiz(null); return; }
       if (panel) { setPanel(null); return; }
+      // 指南卡是右侧文档式浮层，层级与面板相当；漏了这一层时 Esc 关不掉，会一直挡住对话/穴位卡
+      if (selectedGuideline) { setSelectedGuideline(null); setHighlightedPoints([]); return; }
       if (aiResult) { setAiResult(null); setPointColors(null); return; }
       if (traceRef.current) { stopTrace(); showToast("已停止循行"); return; }
       if (scopeRegion || scopeSymptom || scopeDisease) {
@@ -419,7 +440,7 @@ function TcmApp() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panel, scopeRegion, scopeSymptom, scopeDisease, aiResult, quiz, stopTrace, showToast]);
+  }, [panel, scopeRegion, scopeSymptom, scopeDisease, aiResult, quiz, selectedGuideline, stopTrace, showToast]);
 
   // GPU 上下文丢失已久仍未恢复 → 给用户一个明确出口，别让他对着空白发呆
   useEffect(() => {
@@ -559,6 +580,9 @@ function TcmApp() {
     }
     // 用户主动点穴 = 打断循行：否则 620ms 后定时器会把高亮改回去，看起来像「点了没用」
     stopTraceIfAny();
+    // 点中的穴要发光（docs/design/26 §2）：3D 自己触发的点击不再走 highlightPoint
+    // （那条路会顺带 focusCamera 把镜头拉过去，点一下就飞镜头很烦），所以这里只补高亮。
+    setHighlightedPoints([code]);
     linkageRef.current?.dispatch({ type: "point_selected", code, source: "3d" });
   }, [stopTraceIfAny]);
 
@@ -572,6 +596,7 @@ function TcmApp() {
     setCallouts([]);
     setHighlightedPoints([]);
     setHighlightedMeridian(null);
+    setSoloMeridian(false);
   }, [stopTraceIfAny]);
 
   const linkageRef = useRef<LinkageEngine | null>(null);
@@ -600,7 +625,29 @@ function TcmApp() {
       setHighlightedPoints(codes);
       if (codes.length > 1) showToast(`已点亮 ${codes.length} 个穴位`);
     },
-    highlightMeridian: (id) => { stopTraceIfAny(); setHighlightedMeridian(id); },
+    highlightMeridian: (id, source) => {
+      stopTraceIfAny();
+      // 选经即筛选（docs/design/26 §5）：
+      // 只有「从浏览列表选十二正经/任督」才自动只显示本经；关系跳转、古籍、AI 结果都不动范围，
+      // 否则一次 AI 回答会把画面清空得只剩一条经。
+      if (!id) {
+        setHighlightedMeridian(null);
+        setSoloMeridian(false);
+        return;
+      }
+      const isJing = MERIDIAN_DATA.some((m) => m.id === id);
+      if (source === "browse" && highlightedMeridian === id) {
+        // 再点同一行 = 取消筛选
+        setHighlightedMeridian(null);
+        setSoloMeridian(false);
+        return;
+      }
+      setHighlightedMeridian(id);
+      if (source === "browse") {
+        // 奇经没有 3D 经线，开独显会「全灭但底栏显示独显」，故只在 14 经上生效
+        setSoloMeridian(isJing);
+      }
+    },
     focusCamera: (code) => {
       const d = pointDetails.get(code);
       if (d?.position) sendControl("focus", d.position);
@@ -608,6 +655,9 @@ function TcmApp() {
     showCallout: (data) => {
       // 只保留一张卡片：点新穴位时，旧穴位卡片自动关闭
       const rel = relations?.pointRelations?.[data.code] ?? null;
+      // 本经序位必须在这里注入：PointCalloutData 声明了 pointIndex/pointTotal，
+      // 但 linkage-engine 没有这两个数据（它只持有 pointDetails），漏注入则「第 N 穴」永不显示。
+      const seq = pointSeq.get(data.code);
       // 注意：这里必须 ...data 展开——曾因逐字段重建把 classics/aliases/modern 丢掉，
       // 表现是「古籍 tab 空白、主治只剩古那段」。
       setCallouts([{
@@ -616,6 +666,7 @@ function TcmApp() {
         meridianName: MERIDIAN_NAMES[data.meridianId || ""] || data.meridianName || "",
         categories: data.categories || [], keyIndications: data.keyIndications || "",
         location: data.location || "", position: data.position || [0, 0, 0],
+        pointIndex: seq?.index ?? null, pointTotal: seq?.total,
         mode: data.mode || "compact", activeTab: data.activeTab || "basic",
         relations: rel,
         screenX: 0, screenY: 0, anchorX: 0, anchorY: 0, visible: true, opacity: 1,
@@ -1006,6 +1057,7 @@ function TcmApp() {
             // 重复登记项不进 3D：EX-HN3 印堂 与 GV24+ 相差 17cm，两个点同时出现在额头
             setPoints(ptsData.points.filter((p: any) => !p.duplicateOf));
             setPointNames(ptsData.points.map((p: any) => [p.code, p.name]));
+            registerMarkdownNames(ptsData.points.map((p: any) => [p.code, p.name]));
             const details = new Map<string, PointDetail>();
             for (const p of ptsData.points) {
               details.set(p.code, {
@@ -1025,6 +1077,7 @@ function TcmApp() {
                 locationRelations: p.locationRelations ?? [],
                 indicationsModern: p.indicationsModern ?? "",
                 indicationsModernPage: p.indicationsModernPage ?? null,
+                indicationsModernSource: p.indicationsModernSource ?? "",
                 technique: p.technique ?? null,
                 confluent: p.confluent ?? null,
                 luo: p.luo ?? null,
@@ -1114,7 +1167,12 @@ function TcmApp() {
   // Teaching overlay
   const traceProp = useMemo(
     () => (trace
-      ? { id: trace.id, progress: trace.order.length <= 1 ? 1 : (trace.step + 1) / trace.order.length }
+      ? {
+        id: trace.id,
+        progress: trace.order.length <= 1 ? 1 : (trace.step + 1) / trace.order.length,
+        // 循行到哪一穴：progress 不可逆，必须显式给，否则名牌不知道该显示谁
+        currentCode: trace.order[Math.min(trace.step, trace.order.length - 1)] ?? null,
+      }
       : null),
     [trace],
   );
@@ -1127,6 +1185,7 @@ function TcmApp() {
     trace: traceProp,
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
+    onTags: setNameTags,
   });
   visibleCodesRef.current = overlayApi.getVisibleCodes;
   pickableCodesRef.current = overlayApi.getPickableCodes;
@@ -1207,11 +1266,23 @@ function TcmApp() {
           const pts = relations?.symptoms?.[symptom]?.points ?? [];
           if (pts.length) linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
         }}
-        onRelationMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
+        onRelationMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "relations" })}
         onRelationPrinciple={(principle) => {
           const pts = relations?.principles?.[principle]?.points ?? [];
           if (pts.length) linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
         }}
+      />
+
+      {/* DOM 名牌层：hover 穴名 / 循行当前穴 / 起·止。永远停靠在屏幕边缘 + 引线，不压穴位 */}
+      <NameTagLayer
+        tags={nameTags}
+        camera={cameraRef.current}
+        canvasWidth={viewport.width}
+        canvasHeight={viewport.height}
+        leftInset={browseOpen ? 272 : 0}
+        rightInset={bookOpen ? Math.round(viewport.width * bookWidth) : 0}
+        topInset={quiz ? 96 : (scopeRegion || aiResult ? 84 : 50)}
+        bottomInset={scrollBottom + scrollHeight}
       />
 
       {meridianDataMissing && (
@@ -1251,13 +1322,13 @@ function TcmApp() {
         }}
         onStep={stepTrace}
         onStop={() => { stopTrace(); showToast("已停止循行"); }}
-        onClose={() => { stopTrace(); setHighlightedMeridian(null); sendControl("reset"); }}
+        onClose={() => { stopTrace(); setHighlightedMeridian(null); setSoloMeridian(false); sendControl("reset"); }}
         onSelectPoint={(code) => {
           stopTraceIfAny();
           setPanel(null);
           linkageRef.current?.dispatch({ type: "point_selected", code, source: "card" });
         }}
-        onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
+        onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "relations" })}
       />
 
       {loadingProgress >= 0 && loadingProgress < 100 && (
@@ -1352,8 +1423,6 @@ function TcmApp() {
         onBrowseLens={(lens) => { setBrowseLens(lens); setPanel("browse"); }}
         browseOpen={browseOpen}
         browseLens={browseLens}
-        soloMeridian={soloMeridian}
-        onToggleSolo={() => setSoloMeridian(!soloMeridian)}
       />}
 
       {/* 浏览抽屉：症状 / 部位 / 经络 / 穴位（四视角互斥，搜索跨视角） */}
@@ -1380,15 +1449,14 @@ function TcmApp() {
           if (codes.length) showToast(`指南推荐 ${codes.length} 穴已点亮`);
         }}
         regions={regions}
+        regionCounts={regionCounts}
         scopeRegion={scopeRegion}
         onSelectRegion={(id) => applyRegion(id)}
         meridians={MERIDIAN_DATA}
         vessels={meridianInfo?.vessels ?? []}
         luoVessels={meridianInfo?.luoVessels ?? []}
         highlightedMeridian={highlightedMeridian}
-        onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "card" })}
-        soloMeridian={soloMeridian}
-        onToggleSolo={() => setSoloMeridian(!soloMeridian)}
+        onSelectMeridian={(id) => linkageRef.current?.dispatch({ type: "meridian_selected", id, source: "browse" })}
         points={navPoints}
         onSelectPoint={(code) => {
           setPanel(null);

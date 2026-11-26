@@ -16,6 +16,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import initSqlJs from "sql.js";
+import { loadSkinSurface, closestOnSkin } from "./lib/skin-surface.ts";
 
 const ROOT = process.cwd();
 const rows: Array<[string, string, boolean, string]> = [];
@@ -98,6 +99,35 @@ void (async () => {
   const readme = readFileSync(join(ROOT, "README.md"), "utf-8");
   add("7. README 登记数据规范与清单", "data/books + ref/MANIFEST.md + 22-数据分层",
     readme.includes("data/books") && readme.includes("ref/MANIFEST.md") && readme.includes("22-数据分层"));
+
+  // ---------- 8. 经络路径贴肤（docs/design/26 §3） ----------
+  // 判据：数据顶点到皮肤的抽样中位数 ≤ 0.002（世界单位≈米）。
+  // 改前是恒定 0.0040（tcm-3d 烘死的 4mm 偏移），会让加粗后的经络管像浮在体外。
+  try {
+    const skin = loadSkinSurface(ROOT);
+    const ms = JSON.parse(readFileSync(join(ROOT, "data/models/meridian-surface.json"), "utf-8"));
+    const paths: Array<{ id: string; vertices: number[]; normals?: number[] }> = ms.paths ?? [];
+    const noNormals = paths.filter((p) => !p.normals || p.normals.length !== p.vertices.length).map((p) => p.id);
+    const ds: number[] = [];
+    // 抽样：每条路径最多取 12 个顶点（全量 1 万点 × 5368 面会把审计拖到十几秒）
+    for (const p of paths) {
+      const n = p.vertices.length / 3;
+      const step = Math.max(1, Math.floor(n / 12));
+      for (let i = 0; i < n; i += step) {
+        const h = closestOnSkin(skin, p.vertices[i * 3], p.vertices[i * 3 + 1], p.vertices[i * 3 + 2]);
+        ds.push(h.d);
+      }
+    }
+    ds.sort((a, b) => a - b);
+    const med = ds.length ? ds[ds.length >> 1] : 1;
+    add(
+      "8. 经络路径贴肤（顶点离皮肤 med ≤ 0.002）",
+      `med=${med.toFixed(4)} n=${ds.length}${noNormals.length ? ` · 缺 normals：${noNormals.slice(0, 3).join("、")}` : ""}`,
+      noNormals.length === 0 && med <= 0.002,
+    );
+  } catch (e) {
+    add("8. 经络路径贴肤（顶点离皮肤 med ≤ 0.002）", `无法测量：${String(e).slice(0, 80)}`, false);
+  }
 
   // ---------- 输出 ----------
   const width = Math.max(...rows.map((r) => r[0].length));

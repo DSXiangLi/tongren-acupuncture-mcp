@@ -17,9 +17,11 @@ const MERIDIAN_NAMES: Record<string, string> = {
   CV: "任脉", GV: "督脉",
 };
 
+export type MeridianSource = "3d" | "card" | "browse" | "relations" | "book" | "ai";
+
 export type LinkageEvent =
-  | { type: "point_selected"; code: string; source: "3d" | "card" | "book" | "ai"; mode?: "compact" | "expanded"; keepHighlight?: boolean }
-  | { type: "meridian_selected"; id: string; source: "3d" | "card" | "book" | "ai" }
+  | { type: "point_selected"; code: string; source: "3d" | "card" | "book" | "ai" | "browse"; mode?: "compact" | "expanded"; keepHighlight?: boolean }
+  | { type: "meridian_selected"; id: string | null; source: MeridianSource }
   | { type: "points_selected"; codes: string[]; source: "3d" | "ai" }
   | { type: "book_requested"; pointCode?: string; meridianId?: string; book?: string }
   | { type: "tool_applied"; tool: ToolId; pointCode: string };
@@ -27,7 +29,8 @@ export type LinkageEvent =
 export interface LinkageCallbacks {
   highlightPoint: (code: string) => void;
   highlightPoints: (codes: string[]) => void;
-  highlightMeridian: (id: string) => void;
+  /** source 必须传下去：界面要按「从哪来」决定是否自动独显（docs/design/26 §5） */
+  highlightMeridian: (id: string | null, source: MeridianSource) => void;
   focusCamera: (code: string) => void;
   showCallout: (data: Partial<PointCalloutData> & { code: string }) => void;
   closeCallout: (code: string) => void;
@@ -107,6 +110,8 @@ export class LinkageEngine {
         locationRelations: d.locationRelations || [],
         indicationsModern: d.indicationsModern,
         indicationsModernPage: d.indicationsModernPage,
+        // 少了这一行，卡片会退回写死的「WHO 2008」，把二手关键词摘录说成 WHO 定位标准（2026-11-26 审计发现）
+        indicationsModernSource: d.indicationsModernSource,
         classics: d.classics || [],
         technique: d.technique ?? null,
         confluent: d.confluent ?? null,
@@ -126,11 +131,11 @@ export class LinkageEngine {
     }
   }
 
-  private async handleMeridianSelected(id: string, source: string): Promise<void> {
+  private async handleMeridianSelected(id: string | null, source: MeridianSource): Promise<void> {
     if (source !== "3d") {
-      this.callbacks.highlightMeridian(id);
+      this.callbacks.highlightMeridian(id, source);
     }
-    if (this.callbacks.isBookOpen()) {
+    if (id && this.callbacks.isBookOpen()) {
       this.callbacks.scrollBookToMeridian(id);
     }
   }

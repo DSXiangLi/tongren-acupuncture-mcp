@@ -57,7 +57,10 @@ tcm-acupuncture-app/
 │   ├── book-drawer.tsx            # 古籍抽屉
 │   ├── markdown-renderer.ts       # Markdown 渲染
 │   ├── linkage-engine.ts          # 联动引擎
-│   ├── bottom-bar.tsx             # 底部入口（穴位 / 经络 / 浏览 / 自测 / 典籍 / 提问）
+│   ├── bottom-bar.tsx             # 底部入口（穴位 / 经络 / 浏览 / 自测 / 典籍 / 提问，带图标）
+│   ├── icons.tsx                  # 底栏图标（内联 SVG，不引图标库）
+│   ├── dock.ts                    # 浮层停靠算法（详情卡与名牌共用，保证不压穴位）
+│   ├── name-tag-layer.tsx         # DOM 名牌层（hover / 循行当前穴 / 起止，停靠 + 引线）
 │   ├── browse-panel.tsx           # 浏览抽屉（症状 / 部位 / 经络 / 穴位 四视角）
 │   ├── meridian-scroll.tsx        # 经络卡（横版经卷：时辰/表里/病候/穴序）
 │   ├── relations.ts               # 关系图类型（由 scripts/compile-relations.ts 生成）
@@ -90,7 +93,13 @@ tcm-acupuncture-app/
 │   ├── migrate-search-index.ts    # 检索列 + char_simp 单字繁简表
 │   ├── migrate-duplicates.ts      # 重复穴位登记（不删行）
 │   ├── compile-relations.ts       # 关系图编译
+│   ├── snap-meridian-surface.ts  # 经络路径贴肤（重投影到皮肤 + 写 normals）
+│   ├── measure-skin-distance.ts  # 经络离肤距离复测（只读）
+│   ├── lib/skin-surface.ts       # 点到皮肤最近点/法线查询（上面两个脚本共用）
 │   └── audit-data.ts              # 数据覆盖审计（38 项）
+│   ├── audit-facts.ts             # 数据事实核验（48 条断言：回源/交叉/一致/语义）
+│   ├── repair-facts.ts            # 按核验结论幂等修数据（--dry 预演）
+│   └── audit-ui-binding.ts        # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
 ├── mcp-app.html                   # 构建产物（vite-plugin-singlefile）
 ├── vite.config.ts
 ├── package.json
@@ -108,7 +117,8 @@ tcm-acupuncture-app/
 | L4 叙述 | `wiki/` | 人读长文 + `INDEX.md` 目录 | 离线阅读 |
 
 完整规范与判据：**`docs/design/22-数据分层与清理规范.md`**
-落位校验：`npm run audit:layout`（9 条断言：书目/卷、wiki 无摘录、ref 登记、脚本有效、书 id 一致、运行时不引 AGPL、README 登记）
+落位校验：`npm run audit:layout`（10 条断言：书目/卷、wiki 无摘录、ref 登记、脚本有效、书 id 一致、运行时不引 AGPL、README 登记、经络路径贴肤）
+经络几何：`data/models/meridian-surface.json` 顶点已贴皮肤并带 `normals`；改动后跑 `npm run measure:skin` 复核（med 应 ≈0）
 
 ## 关键设计决策
 
@@ -154,6 +164,13 @@ tcm-acupuncture-app/
 - `wiki/` 是派生物：`points/`/`meridians/`/`categories/`/`INDEX.md` 由 `npm run wiki` 生成，禁止手改；只有 `principles/`、`symptoms/` 可手写
 - 不引入向量数据库、不引入 ORM、不引入 Redux
 - **每轮改动必须跑 `npm run test:ui`**（真实 MCP 协议 + 真鼠标 + 3D 内部快照断言），失败先修实现
+- **改 UI 数据通路必须跑 `npm run audit:ui`**（10 条静态断言：资源↔类型↔赋值闭合、硬编码副本、计数一致）
+- **改数据必须跑 `npm run audit:facts`**（48 条事实断言，must 失败即非零退出）；
+  它查的是「值对不对」，与 `npm run audit`（覆盖率够不够）分工不同
+- `clinical_guidelines` 没有「证型」列：`symptoms_signs` 是源表「症状及体征」，
+  证型线索只在 `population`（「证见实证(胃火亢盛)」）。**不要把 symptoms_signs 当证型展示**
+- 指南取穴解析（`scripts/lib/guideline-parse.ts`）的模糊匹配有硬约束：≥3 字、首尾字相同、
+  候选唯一；症状/目的词在匹配前拦截。匹配原词存 `points_json[].src`，审计脚本据此复核
 - **改完前端要验证「宿主拿到的是新包」**：App HTML 的 URI 带构建指纹
   （`ui://.../mcp-app.html?v=<mtime>`，见 `server/server.ts` 的 `APP_BUILD_ID`），
   指纹变了宿主才会重新拉取。但**会话内**的 MCP App 走的是会话启动时那个 stdio 进程，
@@ -167,6 +184,7 @@ tcm-acupuncture-app/
 - MCP Apps SDK: `@modelcontextprotocol/ext-apps` 2.x（已 clone 到 /tmp/mcp-ext-apps）
 - tcm-3d 源码: `docs/source/tcm-3d/`
 - meridian-atlas 源码: `docs/source/meridian-atlas/`
-- 设计文档: `docs/design/00-总览.md` … `21-数据底图与AI访问分层.md`（21 份）
+- 设计文档: `docs/design/00-总览.md` … `28-UI与数据联动核验方案.md`（29 份）；
+  数据核验的维度定义与逐项判据在 27 号；UI↔数据联动的 55 项交互清单在 28 号
 - 进度与实施记录: `docs/progress/`（含每轮真实数据与取舍）
 - 全屏与排查: `docs/MCP-App全屏展示与排查指南.md`（displayMode 协议、四级降级、宿主权限链、排查四步）

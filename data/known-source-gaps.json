@@ -44,6 +44,13 @@
       "reason": "原文标题整段缺失（仅剩 ____）"
     },
     {
+      "pointCode": "BL59",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷六",
+      "sourceTitle": "付陽",
+      "reason": "原文作「付陽／跗陽」，非库内「跗阳」，卷内检索不到正名"
+    },
+    {
       "pointCode": "GB1",
       "bookId": "zhenjiu_dajeng",
       "volume": "卷七",
@@ -58,11 +65,25 @@
       "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
     },
     {
+      "pointCode": "GB33",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "陽關",
+      "reason": "原文作「陽關」，与督脉腰阳关同名，卷内检索不到「膝阳关」"
+    },
+    {
       "pointCode": "GV25",
       "bookId": "zhenjiu_dajeng",
       "volume": "卷七",
       "sourceTitle": "素",
       "reason": "原文标题缺字或异体，卷内检索不到完整穴名"
+    },
+    {
+      "pointCode": "GV3",
+      "bookId": "zhenjiu_dajeng",
+      "volume": "卷七",
+      "sourceTitle": "陽關",
+      "reason": "原文作「陽關」，与胆经膝阳关同名，卷内检索不到「腰阳关」"
     },
     {
       "pointCode": "HT6",
