@@ -95,10 +95,13 @@ void (async () => {
   add("6. 运行时不含 docs/source 路径", runtimeHits.length ? runtimeHits.join("、") : "server/ 与 src/ 均无",
     runtimeHits.length === 0);
 
-  // ---------- 7. README 提到规范入口 ----------
-  const readme = readFileSync(join(ROOT, "README.md"), "utf-8");
-  add("7. README 登记数据规范与清单", "data/books + ref/MANIFEST.md + 22-数据分层",
-    readme.includes("data/books") && readme.includes("ref/MANIFEST.md") && readme.includes("22-数据分层"));
+  // ---------- 7. 开发者文档提到规范入口 ----------
+  // 2026-11-26 起判据从 README.md 改为 AGENTS.md：README 面向使用者（功能、用法、数据表），
+  // 设计文档/目录结构/脚本命令属于开发者内容，统一收在 AGENTS.md。
+  // 校验的实质没变——书目清单、外部参考登记、数据分层规范仍必须在公开文档里可查。
+  const devDoc = readFileSync(join(ROOT, "AGENTS.md"), "utf-8");
+  add("7. AGENTS.md 登记数据规范与清单", "data/books + ref/MANIFEST.md + 22-数据分层",
+    devDoc.includes("data/books") && devDoc.includes("ref/MANIFEST.md") && devDoc.includes("22-数据分层"));
 
   // ---------- 8. 经络路径贴肤（docs/design/26 §3） ----------
   // 判据：数据顶点到皮肤的抽样中位数 ≤ 0.002（世界单位≈米）。

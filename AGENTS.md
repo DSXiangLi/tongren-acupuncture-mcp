@@ -106,6 +106,21 @@ tcm-acupuncture-app/
 └── tsconfig.json
 ```
 
+## 常用命令
+
+```bash
+npm run dev          # MCP 服务端（热重载）+ 前端增量构建
+npm run build        # 前端单文件 + 服务端类型检查
+npm run test:ui      # 端到端：真实 MCP 协议 + 真实鼠标点击（Playwright）
+npm run test:e2e     # 协议层端到端（工具/资源返回）
+npm run audit        # 数据完备度审计（覆盖率够不够）
+npm run audit:facts  # 数据事实核验（值对不对，must 失败即退出 1）
+npm run audit:ui     # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
+npm run audit:layout # 数据落位合规校验
+npm run migrate      # 从源数据迁移到 data/tcm.db
+npm run wiki         # 从数据库生成 wiki 页面 + lint
+```
+
 ## 数据分层（改数据前必读）
 
 | 层 | 位置 | 放什么 | 谁读 |
