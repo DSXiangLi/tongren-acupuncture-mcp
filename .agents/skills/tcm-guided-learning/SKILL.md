@@ -35,6 +35,11 @@ description: >-
 落地时把 `references/teaching-prompt.md` 的"提示词正文"部分写入 `server/teaching-instructions.txt`，
 在 `createServer()` 里通过 `McpServer` 的 `instructions` 字段注入。具体注入方式见该文件。
 
+> **现状（2026-11-27）**：`server/teaching-instructions.txt` 与 `instructions` 注入**尚未实现**——
+> `server/server.ts` 里没有 `instructions` 字段，`server/` 下也没有这个 txt。
+> 上面写的是「落地方式」，不是既有实现。要做这件事：先建文件、再在 `createServer()` 注入、
+> 最后开一次新会话确认 AI 真的收到了（旧会话不会重读 instructions）。
+
 ## 四个学习场景
 
 ### 场景 A：认穴

@@ -8,13 +8,15 @@
 
 | 分支 | 面向 | 内容 |
 |---|---|---|
-| `main` | 使用者 | README、`media/`、`server/`、`src/`、`data/`、`wiki/`、`host/`（预览宿主）、`mcp-app.html`（模板）、`start-demo.sh`、构建配置、`package.json`（仅 dev/build） |
-| `dev` | 开发者 | main 的全部 + `docs/design`、`docs/progress`、`docs/research`、`scripts/`、`tests/`、`ref/`、`.agents/`、本文件 |
+| `main` | 使用者 | README、`media/`、`server/`、`src/`、`data/`、`wiki/`、`host/`（预览宿主）、`.agents/skills/`（两个 agent 技能）、`mcp-app.html`（模板）、`start-demo.sh`、构建配置、`package.json`（仅 dev/build） |
+| `dev` | 开发者 | main 的全部 + `docs/design`、`docs/progress`、`docs/research`、`scripts/`、`tests/`、`ref/`、本文件 |
 
 - 开发一律在 `dev`。main 是给「clone 下来就能跑」的人看的，不带设计与调研。
 - **不要用 `git merge dev` 更新 main**：那会把文档带回 main。同步方式是
   `git checkout main && git checkout dev -- <运行必需的文件> && git commit`。
 - `AGENTS.md`、`scripts/`、`tests/` 在 main 上不存在是**预期状态**，不是丢失。
+- `.agents/skills/` **必须在 main 上**：那是给用户装到 AI 里的技能，不是开发者文档。
+  曾因按「开发者材料」处理把它移到 dev，导致 main 上技能消失（2026-11-27 修回）。
 - main 上 `npm run dev` / `npm run build` 可用；`test:*`、`audit:*`、`migrate`、`wiki`
   等脚本的入口在 main 已被移除，这些只能在 dev 跑。
 - **主要形态是 MCP App**：装进支持 MCP App 的客户端，界面出现在对话里。
