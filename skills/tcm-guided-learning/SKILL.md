@@ -2,10 +2,10 @@
 name: tcm-guided-learning
 description: >-
   中医针灸穴位 MCP App 的引导式学习技能。当用户要设计或修改教学交互逻辑、创建学习场景、
-  修复学习流程问题、改进 AI 教学行为、编写或更新系统提示词时，必须使用本技能。本技能把"3D 字典"
+  修复学习流程问题、改进 AI 教学行为、调整教学提示词或工具描述时，必须使用本技能。本技能把"3D 字典"
   变成"学习工具"——让 AI 主动引导学生走完认穴→学经→从病找穴→复习的完整闭环。触发词：
   引导式学习、教学行为、学习场景、认穴、学经、从病找穴、复习测验、学习流程、交互审计、
-  教学技能、学习闭环、针灸学习、系统提示词、工具描述。
+  教学技能、学习闭环、针灸学习、教学提示词、工具描述。
 ---
 
 # TCM 引导式学习技能
@@ -21,24 +21,21 @@ description: >-
 问题在 AI 不知道怎么把数据组织成教学行为：学生选中合谷后该引导看什么、学完一条经怎么收束、
 答错了怎么解释。
 
-## 教学行为怎么注入：系统提示词
+## 教学行为从哪来（不做提示词注入）
 
-教学行为通过 MCP Server 的 `instructions` 字段注入（宿主连接时自动收到）。
-完整的系统提示词存放在 `references/teaching-prompt.md`，包含五段：
+**本项目没有服务端提示词注入**：`createServer()` 只传 `name` / `version`，没有 `instructions`
+字段，`server/` 下也没有 `teaching-instructions.txt`。不存在「往服务端写提示词」这一步。
 
-1. **角色设定**：你是针灸老师，不是搜索引擎
-2. **场景路由**：四场景的工具调用序列
-3. **行为约束**：读展示分离、按步骤来、白话解释古文
-4. **数据边界**：无数据的内容不要编造
-5. **数据导航**：引导 AI 先读 `data://index`
+教学行为实际由三处决定：
 
-落地时把 `references/teaching-prompt.md` 的"提示词正文"部分写入 `server/teaching-instructions.txt`，
-在 `createServer()` 里通过 `McpServer` 的 `instructions` 字段注入。具体注入方式见该文件。
+| 通道 | 位置 | 管什么 |
+|---|---|---|
+| 工具描述 | `server/server.ts` 里每个 `registerAppTool` 的 `description` | AI 什么时候该调哪个工具（最直接的杠杆） |
+| 上下文推送 | `src/mcp-app.tsx` 的 `selectionContext` / `updateModelContext` | AI 知道学生正在看哪个穴、哪条经、答了几题 |
+| 本技能 | 本文件 + `references/` | AI 怎么把数据组织成「认穴→学经→从病找穴→复习」 |
 
-> **现状（2026-11-27）**：`server/teaching-instructions.txt` 与 `instructions` 注入**尚未实现**——
-> `server/server.ts` 里没有 `instructions` 字段，`server/` 下也没有这个 txt。
-> 上面写的是「落地方式」，不是既有实现。要做这件事：先建文件、再在 `createServer()` 注入、
-> 最后开一次新会话确认 AI 真的收到了（旧会话不会重读 instructions）。
+`references/teaching-prompt.md` 是一份**可选的客户端侧文案**：客户端支持「自定义指令 / 项目指令」时，
+用户可以自己把正文贴进去加强约束。那是用户在自己客户端里的设置，不改本项目代码，也不是必需步骤。
 
 ## 四个学习场景
 
@@ -78,7 +75,7 @@ description: >-
 
 ## 上下文协议
 
-App 前端通过 `app.updateModelContext` 向 AI 推送当前状态。系统提示词里告诉 AI 怎么解读上下文：
+App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此判断学生在学什么：
 
 | 上下文字段 | 来源 | AI 怎么用 |
 |---|---|---|
@@ -115,16 +112,15 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态。系统提�
 
 ## 怎么改教学行为
 
-1. 改系统提示词：编辑 `references/teaching-prompt.md` 的提示词正文
-2. 落地：把提示词正文写入 `server/teaching-instructions.txt`，在 `createServer()` 注入
-3. 改工具描述：编辑 `server/server.ts` 里对应工具的 `description` 字段
-4. 改上下文推送：编辑 `src/mcp-app.tsx` 的 `selectionContext` / `updateModelContext` 逻辑
-5. 验收：`npm run test:ui`（真实 MCP 协议 + 3D 快照断言）
+1. 改工具描述：编辑 `server/server.ts` 里对应工具的 `description` 字段（最有效）
+2. 改上下文推送：编辑 `src/mcp-app.tsx` 的 `selectionContext` / `updateModelContext` 逻辑
+3. 改引导流程：编辑本文件的四个场景，或 `references/learning-scenarios.md`
+4. 验收：`npm run test:ui`（真实 MCP 协议 + 3D 快照断言）
 
 ## reference 文件
 
 | 文件 | 什么时候读 |
 |---|---|
-| `references/teaching-prompt.md` | 修改系统提示词时（含完整提示词正文 + 注入方式） |
+| `references/teaching-prompt.md` | 想给客户端贴自定义指令时（可选文案，非服务端注入） |
 | `references/learning-scenarios.md` | 设计新学习场景或改现有场景时 |
 | `references/p0-fixes.md` | 修复 P0 交互问题时 |

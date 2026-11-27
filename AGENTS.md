@@ -4,29 +4,22 @@
 
 一个 MCP App，用户在 3D 人体模型上点击穴位/经络学习针灸，支持自然语言提问和古籍阅读。核心是空间学习——3D 人体全屏为主体，信息以浮层依附于选中穴位。
 
-## 分支模型
+## 仓库结构与运行形态
 
-| 分支 | 面向 | 内容 |
-|---|---|---|
-| `main` | 使用者 | README、`media/`、`server/`、`src/`、`data/`、`wiki/`、`host/`（预览宿主）、`.agents/skills/`（两个 agent 技能）、`mcp-app.html`（模板）、`start-demo.sh`、构建配置、`package.json`（仅 dev/build） |
-| `dev` | 开发者 | main 的全部 + `docs/design`、`docs/progress`、`docs/research`、`scripts/`、`tests/`、`ref/`、本文件 |
+只有一个主干 `main`。曾经试过「main 只放用户内容、dev 放开发者内容」，2026-11-27 放弃：
+双分支同步成本高于收益，而且很容易把用户资产（`skills/`）误判成开发者材料移走。
 
-- 开发一律在 `dev`。main 是给「clone 下来就能跑」的人看的，不带设计与调研。
-- **不要用 `git merge dev` 更新 main**：那会把文档带回 main。同步方式是
-  `git checkout main && git checkout dev -- <运行必需的文件> && git commit`。
-- `AGENTS.md`、`scripts/`、`tests/` 在 main 上不存在是**预期状态**，不是丢失。
-- `.agents/skills/` **必须在 main 上**：那是给用户装到 AI 里的技能，不是开发者文档。
-  曾因按「开发者材料」处理把它移到 dev，导致 main 上技能消失（2026-11-27 修回）。
-- main 上 `npm run dev` / `npm run build` 可用；`test:*`、`audit:*`、`migrate`、`wiki`
-  等脚本的入口在 main 已被移除，这些只能在 dev 跑。
-- **主要形态是 MCP App**：装进支持 MCP App 的客户端，界面出现在对话里。
-- `host/` 是**降级通道**：客户端不支持 MCP App 时，本机起预览宿主用浏览器看同一份界面。
-  它不改变产品形态，也不该被当成主用法写进文档。
-- `./start-demo.sh` 就是起这个降级通道：按需 `build:app` + 构建 `host/dist`，再起
-  `server/main.ts`(3001) + `host/serve.ts`(8080/8081)。**不要**指向 `/tmp/mcp-ext-apps`
-  这类外部宿主路径。
-- `host/` 复用根目录依赖（express/cors/ext-apps/vite/tsx 都在），**不需要**在 `host/`
-  里单独 `npm install`；构建走 `node_modules/.bin/vite` + `INPUT=<html>`。
+- `README.md` 面向使用者（功能 / 安装 / 数据来源与许可）；`docs/`、`scripts/`、`tests/`、`ref/`、
+  本文件是开发者材料。两者靠**目录职责**区分，不再靠分支裁剪。
+- 用户侧资产必须留在根目录：`media/`（README 演示图）、`skills/`（装到用户 AI 的技能）、
+  `host/`（降级预览宿主）、`start-demo.sh`。
+- **主要形态是 MCP App**：装进支持 MCP App 的客户端，3D 界面出现在对话里。
+- `host/` 是**降级通道**：客户端不支持 MCP App 时，本机起预览宿主，用浏览器看同一份界面。
+  它不改变产品形态，也不该被写成主用法。
+- `./start-demo.sh` 起这个降级通道：按需 `build:app` + 构建 `host/dist`，再起
+  `server/main.ts`(3001) + `host/serve.ts`(8080/8081)。**不要**指向 `/tmp/mcp-ext-apps` 这类外部路径。
+- `host/` 复用根目录依赖（express/cors/ext-apps/vite/tsx 都在），**不需要**在 `host/` 里单独
+  `npm install`；构建走 `node_modules/.bin/vite` + `INPUT=<html>`。
 
 ## 技术选型
 
@@ -45,6 +38,12 @@
 ```
 tcm-acupuncture-app/
 ├── AGENTS.md                      ← 本文件
+├── README.md                      # 使用者视角：功能 / 安装 / 数据来源
+├── skills/                        # 两个 agent 技能（装到用户 AI 侧）
+│   ├── tcm-data-entry/            # 加数据：7 步入库流程 + schema/迁移模板
+│   └── tcm-guided-learning/       # 教学行为：四场景 + 可选客户端提示词
+├── host/                          # 本机预览宿主（客户端不支持 MCP App 时用）
+├── media/                         # README 演示 GIF
 ├── docs/
 │   ├── design/                    # 设计文档（9 份模块文档）
 │   │   ├── 00-总览.md             # 项目定位、模块关系、实施顺序

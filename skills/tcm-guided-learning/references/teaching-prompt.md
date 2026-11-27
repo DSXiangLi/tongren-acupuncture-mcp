@@ -1,34 +1,23 @@
-# 系统提示词（教学行为注入）
+# 教学提示词（客户端侧，可选）
 
-> 本文件是完整的系统提示词内容。落地时写入 `server/` 的 `setInstructions()` 调用。
-> AI agent 触发技能后直接读本文件，不需要再创建中间文件。
+> **本项目不做服务端提示词注入。** `createServer()` 只传 `name` / `version`，没有 `instructions`
+> 字段；`server/` 下也没有 `teaching-instructions.txt`。不要去找「往服务端写提示词」这一步。
+>
+> 这段文本是给**支持自定义指令的客户端**用的，由用户自己粘贴，不经过本项目代码。
 
-## 怎么注入
+## 怎么用
 
-MCP Server 的 `McpServer` 构造函数支持 `instructions` 字段，宿主连接时会收到这段指令。
-也可以在 `createServer()` 里调 `server.setInstructions(text)`。
+1. 打开你所用 AI 客户端的「自定义指令 / 项目指令 / system prompt」设置
+2. 把下面「提示词正文」整段贴进去
+3. 新开一个会话（旧会话不会重读指令）
 
-```typescript
-// server/server.ts 的 createServer() 里
-import { readFileSync } from "node:fs";
-
-const teachingPrompt = readFileSync(
-  join(dirname(fileURLToPath(import.meta.url)), "teaching-instructions.txt"),
-  "utf-8"
-);
-
-const server = new McpServer({
-  name: "TCM Acupuncture MCP App",
-  version: "1.0.0",
-  instructions: teachingPrompt,  // ← 宿主连接时自动收到
-});
-```
-
-提示词内容存在 `server/teaching-instructions.txt`（纯文本，不经过 TS 模板，避免转义问题）。
+不需要改代码，也不需要新建任何文件。教学行为的真正杠杆见 `../SKILL.md`：
+工具描述（`server/server.ts`）、上下文推送（`src/mcp-app.tsx` 的 `updateModelContext`）、
+以及技能里的四个场景。
 
 ## 提示词正文
 
-以下是 `teaching-instructions.txt` 的完整内容，可直接复制使用：
+把下面这段整段贴进客户端的自定义指令：
 
 ---
 
