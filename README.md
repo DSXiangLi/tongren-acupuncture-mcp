@@ -152,6 +152,29 @@ MCP App 是这个项目的主要形态：装进支持它的客户端，3D 界面
 
 首次运行会自动构建前端与宿主（约 10 秒），然后浏览器打开 `http://localhost:8080`，左侧选 `TCM Acupuncture MCP App`，调用 `open_acupuncture_app`。
 
+### 给 AI 装上技能（可选，但推荐）
+
+仓库里带两个 agent 技能。装在 AI 一侧，它就知道该怎么用这份数据和教学结构，而不是每次从零猜：
+
+| 技能 | 作用 | 什么时候装 |
+|---|---|---|
+| `tcm-guided-learning` | 教学行为：认穴 → 学经 → 从病找穴 → 复习的引导流程、系统提示词、工具描述怎么写 | 想调整 AI 怎么带你学 |
+| `tcm-data-entry` | 数据入库：新增一类数据（穴位 / 古籍 / 配穴 / 指南）的 7 步安全流程，附 schema 与迁移模板 | 想自己往库里加数据 |
+
+把 `.agents/skills/<技能名>` 整个目录复制到你所用 agent 的技能目录。WorkBuddy 的用户级目录是
+`~/.workbuddy/skills/`，项目级是仓库下的 `.workbuddy/skills/`：
+
+```bash
+mkdir -p ~/.workbuddy/skills
+cp -r .agents/skills/tcm-guided-learning ~/.workbuddy/skills/
+cp -r .agents/skills/tcm-data-entry   ~/.workbuddy/skills/
+```
+
+装好后直接说「按引导式学习的方式带我认穴」，它会按技能里的流程走。
+
+> 数据入库技能引用的 `scripts/`、`docs/design/` 只在 **dev 分支**存在。要在 main 上用它加数据，
+> 先 `git switch dev`；只学不建库的话不用装它。
+
 ---
 
 ## 许可证
