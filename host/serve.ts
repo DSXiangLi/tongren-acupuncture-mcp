@@ -45,7 +45,7 @@ hostApp.use((req, res, next) => {
 hostApp.get("/index.html", (_req, res) => {
   const file = join(DIRECTORY, "index.html");
   if (!existsSync(file)) {
-    res.status(404).send("index.html 未构建，请先在 tests/preview 下 npm run build");
+    res.status(404).send("index.html 未构建，请先在 host 下 npm run build");
     return;
   }
   const html = readFileSync(file, "utf-8").replace(

@@ -73,8 +73,16 @@ function build(): void {
   console.log("· 构建前端与预览宿主");
   const a = spawnSync("npm", ["run", "build:app"], { cwd: ROOT, shell: true, encoding: "utf-8" });
   if (a.status !== 0) throw new Error("build:app 失败\n" + (a.stdout ?? "") + (a.stderr ?? ""));
-  const b = spawnSync("npm", ["run", "build"], { cwd: join(ROOT, "tests", "preview"), shell: true, encoding: "utf-8" });
-  if (b.status !== 0) throw new Error("preview build 失败\n" + (b.stdout ?? "") + (b.stderr ?? ""));
+  const vite = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "vite.cmd" : "vite");
+  for (const input of ["index.html", "sandbox.html"]) {
+    const b = spawnSync(vite, ["build"], {
+      cwd: join(ROOT, "host"),
+      env: { ...process.env, INPUT: input },
+      shell: true,
+      encoding: "utf-8",
+    });
+    if (b.status !== 0) throw new Error(`host build (${input}) 失败\n` + (b.stdout ?? "") + (b.stderr ?? ""));
+  }
 }
 
 async function waitFor(url: string, timeoutMs = 40000): Promise<void> {
@@ -487,7 +495,7 @@ async function main(): Promise<void> {
       join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "tsx.cmd" : "tsx"),
       ["serve.ts"],
       {
-        cwd: join(ROOT, "tests", "preview"),
+        cwd: join(ROOT, "host"),
         env: {
           ...process.env,
           HOST_PORT: String(HOST_PORT),

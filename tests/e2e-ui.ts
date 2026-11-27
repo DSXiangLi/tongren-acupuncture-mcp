@@ -47,9 +47,19 @@ function build(): void {
   const a = spawnSync("npm", ["run", "build:app"], { cwd: ROOT, shell: true, encoding: "utf-8" });
   if (a.status !== 0) throw new Error("build:app 失败\n" + (a.stdout ?? "") + (a.stderr ?? ""));
 
-  console.log("· 构建预览宿主");
-  const b = spawnSync("npm", ["run", "build"], { cwd: join(ROOT, "tests", "preview"), shell: true, encoding: "utf-8" });
-  if (b.status !== 0) throw new Error("preview build 失败\n" + (b.stdout ?? "") + (b.stderr ?? ""));
+  console.log("· 构建预览宿主（host）");
+  // 用根目录的 vite，不依赖 host/node_modules：host 不是独立 workspace，
+  // 为了它再 npm install 一次（118MB）不值得。
+  const vite = join(ROOT, "node_modules", ".bin", process.platform === "win32" ? "vite.cmd" : "vite");
+  for (const input of ["index.html", "sandbox.html"]) {
+    const b = spawnSync(vite, ["build"], {
+      cwd: join(ROOT, "host"),
+      env: { ...process.env, INPUT: input },
+      shell: true,
+      encoding: "utf-8",
+    });
+    if (b.status !== 0) throw new Error(`host build (${input}) 失败\n` + (b.stdout ?? "") + (b.stderr ?? ""));
+  }
 }
 
 async function waitFor(url: string, timeoutMs = 30000): Promise<void> {
@@ -179,8 +189,8 @@ async function main(): Promise<void> {
     stdio: "ignore",
   });
   console.log("· 启动预览宿主");
-  const host = spawn(process.execPath, [TSX, join(ROOT, "tests", "preview", "serve.ts")], {
-    cwd: join(ROOT, "tests", "preview"),
+  const host = spawn(process.execPath, [TSX, join(ROOT, "host", "serve.ts")], {
+    cwd: join(ROOT, "host"),
     env: {
       ...process.env,
       HOST_PORT: String(HOST_PORT),

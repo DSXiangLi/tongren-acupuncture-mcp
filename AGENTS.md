@@ -8,8 +8,8 @@
 
 | 分支 | 面向 | 内容 |
 |---|---|---|
-| `main` | 使用者 | README、`media/`、`server/`、`src/`、`data/`、`wiki/`、`mcp-app.html`（模板）、构建配置、`package.json`（仅 dev/build） |
-| `dev` | 开发者 | main 的全部 + `docs/design`、`docs/progress`、`docs/research`、`scripts/`、`tests/`、`ref/`、`.agents/`、`start-demo.sh`、本文件 |
+| `main` | 使用者 | README、`media/`、`server/`、`src/`、`data/`、`wiki/`、`host/`（预览宿主）、`mcp-app.html`（模板）、`start-demo.sh`、构建配置、`package.json`（仅 dev/build） |
+| `dev` | 开发者 | main 的全部 + `docs/design`、`docs/progress`、`docs/research`、`scripts/`、`tests/`、`ref/`、`.agents/`、本文件 |
 
 - 开发一律在 `dev`。main 是给「clone 下来就能跑」的人看的，不带设计与调研。
 - **不要用 `git merge dev` 更新 main**：那会把文档带回 main。同步方式是
@@ -17,9 +17,14 @@
 - `AGENTS.md`、`scripts/`、`tests/` 在 main 上不存在是**预期状态**，不是丢失。
 - main 上 `npm run dev` / `npm run build` 可用；`test:*`、`audit:*`、`migrate`、`wiki`
   等脚本的入口在 main 已被移除，这些只能在 dev 跑。
-- 本地联调用 `./start-demo.sh`（仅 dev）：先按需 `npm run build:app`，再起
-  `server/main.ts`(3001) + `tests/preview/serve.ts`(8080/8081)。不要再指向
-  `/tmp/mcp-ext-apps` 这类外部宿主路径。
+- **主要形态是 MCP App**：装进支持 MCP App 的客户端，界面出现在对话里。
+- `host/` 是**降级通道**：客户端不支持 MCP App 时，本机起预览宿主用浏览器看同一份界面。
+  它不改变产品形态，也不该被当成主用法写进文档。
+- `./start-demo.sh` 就是起这个降级通道：按需 `build:app` + 构建 `host/dist`，再起
+  `server/main.ts`(3001) + `host/serve.ts`(8080/8081)。**不要**指向 `/tmp/mcp-ext-apps`
+  这类外部宿主路径。
+- `host/` 复用根目录依赖（express/cors/ext-apps/vite/tsx 都在），**不需要**在 `host/`
+  里单独 `npm install`；构建走 `node_modules/.bin/vite` + `INPUT=<html>`。
 
 ## 技术选型
 
@@ -207,7 +212,7 @@ npm run wiki         # 从数据库生成 wiki 页面 + lint
   （`ui://.../mcp-app.html?v=<mtime>`，见 `server/server.ts` 的 `APP_BUILD_ID`），
   指纹变了宿主才会重新拉取。但**会话内**的 MCP App 走的是会话启动时那个 stdio 进程，
   它加载的是当时的服务端代码 → 前端/资源改动要**新开一个会话**才能看到；
-  浏览器预览（`http://localhost:8080`，由 `tests/preview/serve.ts` + `server/main.ts` 支撑）可以即时验证
+  浏览器预览（`http://localhost:8080`，由 `host/serve.ts` + `server/main.ts` 支撑）可以即时验证
 - 数据脚本自带事实性验收（逐条回源比对），验收不过不写库
 - 界面只做「库里已有数据」；缺数据的字段整行不渲染，不留占位
 
