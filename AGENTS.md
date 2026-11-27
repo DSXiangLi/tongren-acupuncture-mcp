@@ -4,6 +4,20 @@
 
 一个 MCP App，用户在 3D 人体模型上点击穴位/经络学习针灸，支持自然语言提问和古籍阅读。核心是空间学习——3D 人体全屏为主体，信息以浮层依附于选中穴位。
 
+## 分支模型
+
+| 分支 | 面向 | 内容 |
+|---|---|---|
+| `main` | 使用者 | README、`media/`、`server/`、`src/`、`data/`、`wiki/`、`mcp-app.html`、构建配置、`start-demo.sh`、`package.json` |
+| `dev` | 开发者 | main 的全部 + `docs/design`、`docs/progress`、`docs/research`、`scripts/`、`tests/`、`ref/`、`.agents/`、本文件 |
+
+- 开发一律在 `dev`。main 是给「clone 下来就能跑」的人看的，不带设计与调研。
+- **不要用 `git merge dev` 更新 main**：那会把文档带回 main。同步方式是
+  `git checkout main && git checkout dev -- <运行必需的文件> && git commit`。
+- `AGENTS.md`、`scripts/`、`tests/` 在 main 上不存在是**预期状态**，不是丢失。
+- main 上 `npm run dev` / `npm run build` 可用；`test:*`、`audit:*`、`migrate`、`wiki`
+  等脚本的入口在 main 已被移除，这些只能在 dev 跑。
+
 ## 技术选型
 
 | 组件 | 选型 |
