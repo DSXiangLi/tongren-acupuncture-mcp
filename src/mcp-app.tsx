@@ -25,6 +25,7 @@ import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx"
 import { GuidelineCard, type GuidelineItem } from "./guideline-card.tsx";
 import { MeridianScroll, type MeridianInfoData } from "./meridian-scroll.tsx";
 import { QuizBar, type QuizState } from "./quiz-bar.tsx";
+import { PRESS_CSS } from "./press.tsx";
 import { NameTagLayer } from "./name-tag-layer.tsx";
 import type { NameTag } from "./teaching-overlay.tsx";
 import type { RelationsData } from "./relations.ts";
@@ -1223,6 +1224,9 @@ function TcmApp() {
         .md-dark strong { color: #9fe8f5; font-weight: 700; }
         .md-dark a { color: #65d9eb; text-decoration: underline; }
         .md-dark code { font-family: ui-monospace, SFMono-Regular, monospace; background: rgba(255,255,255,0.08); padding: 0 3px; border-radius: 3px; }
+
+        /* 按钮基元（press.tsx）：命中区、按下形变、选中形状、焦点环 —— 内联样式写不了伪类 */
+        ${PRESS_CSS}
       `}</style>
       <BodyViewer3D
         atlas={atlas}

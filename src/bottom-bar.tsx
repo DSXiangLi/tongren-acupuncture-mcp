@@ -4,6 +4,13 @@
  * 六个**入口**：穴位 / 经络 / 浏览 / 自测 / 典籍 / 提问
  * 上下文按钮：详情（选中穴时）
  *
+ * 2026-11-27（视觉系统 30/31）：
+ *   - 按钮改用 `press.tsx` 的 Press 基元：命中区 44×44、按下 90ms 形变、
+ *     选中带底部短线（不只换色）、键盘焦点环、禁用态。
+ *     原来是内联 style，写不了伪类 —— 「按下去没有任何反应」的根因。
+ *   - 去掉每个按钮的 backdropFilter（6 个按钮 = 6 次合成采样，且视觉上互相噪）。
+ *   - 去掉按钮边框：六个方块边框并列，眼睛读到的是「六个格子」而不是「一条工具栏」。
+ *
  * 2026-11-26（docs/design/26 §5/§8）：
  *   - 删掉「独显」按钮：选经即筛选已自动化（浏览里选中 14 正经 → 只显示本经，
  *     再点同一行或关卡即恢复），保留按钮等于让用户点第二次同样的意图。
@@ -19,6 +26,7 @@
  * 图层属于「视图」，已移到右上角视图组；底栏这两键改为打开浏览抽屉的对应视角。
  */
 import { Icon, type IconName } from "./icons.tsx";
+import { Press } from "./press.tsx";
 
 export type ToolId = "none";
 
@@ -40,17 +48,6 @@ export interface BottomBarProps {
   browseLens: import("./browse-panel.tsx").BrowseLens;
 }
 
-const btn: React.CSSProperties = {
-  display: "flex", alignItems: "center", gap: 5,
-  padding: "6px 12px", border: "1px solid rgba(101,217,235,0.2)",
-  borderRadius: 6, background: "rgba(30,30,46,0.9)", color: "#aaa",
-  cursor: "pointer", fontSize: 12.5, fontFamily: "system-ui",
-  backdropFilter: "blur(8px)", lineHeight: 1,
-};
-const activeBtn: React.CSSProperties = {
-  ...btn, background: "rgba(101,217,235,0.2)", color: "#65d9eb", borderColor: "rgba(101,217,235,0.5)",
-};
-
 /** 一个入口 = 图标 + 文案；data-bar 供端到端测试按名取（六个都要有） */
 function BarButton(props: {
   icon: IconName;
@@ -58,17 +55,19 @@ function BarButton(props: {
   title: string;
   onClick: () => void;
   active?: boolean;
-  highlight?: boolean;
   bar: string;
 }) {
-  const style = props.active ? activeBtn
-    : props.highlight ? { ...btn, background: "rgba(101,217,235,0.15)", color: "#65d9eb" }
-      : btn;
   return (
-    <button onClick={props.onClick} style={style} title={props.title} data-bar={props.bar}>
+    <Press
+      onClick={props.onClick}
+      title={props.title}
+      on={props.active}
+      dataBar={props.bar}
+      ariaLabel={props.title}
+    >
       <Icon name={props.icon} />
       <span>{props.label}</span>
-    </button>
+    </Press>
   );
 }
 
@@ -76,8 +75,8 @@ export function BottomBar(props: BottomBarProps) {
   return (
     <div style={{
       position: "absolute", bottom: 12, left: "50%", transform: "translateX(-50%)",
-      display: "flex", gap: 6, padding: "6px 10px",
-      background: "rgba(20,20,36,0.8)", borderRadius: 10,
+      display: "flex", gap: 2, padding: "4px 6px",
+      background: "rgba(20,20,36,0.82)", borderRadius: 14,
       backdropFilter: "blur(12px)", boxShadow: "0 2px 16px rgba(0,0,0,0.3)",
     }} data-bottom-bar="">
       <BarButton
@@ -92,16 +91,24 @@ export function BottomBar(props: BottomBarProps) {
         onClick={() => props.onBrowseLens("meridian")}
         active={props.browseOpen && props.browseLens === "meridian"}
       />
-      <div style={{ width: 1, background: "rgba(255,255,255,0.1)", margin: "4px 2px" }} />
+      <div style={{ width: 1, background: "rgba(255,255,255,0.10)", margin: "12px 4px" }} />
       <BarButton
         icon="browse" label="浏览" bar="browse"
         title="按症状 / 指南 / 部位浏览"
         onClick={() => props.onBrowseLens("symptom")}
         active={props.browseOpen && props.browseLens === "symptom"}
       />
-      {props.selectedType === "point" && (
-        <button onClick={props.onDetail} style={btn} data-bar="detail">详情</button>
-      )}
+      {/*
+        「详情」的槽位常驻，选中穴位时才可见（visibility，不是条件渲染）。
+        条件渲染会让右边三个键整体位移 —— 手指记住的位置下一次点到别的键（审计 U4）。
+      */}
+      <Press
+        onClick={props.onDetail}
+        dataBar="detail"
+        title="打开这个穴的完整信息"
+        disabled={props.selectedType !== "point"}
+        style={{ visibility: props.selectedType === "point" ? "visible" : "hidden" }}
+      >详情</Press>
       <BarButton
         icon="quiz" label="自测" bar="quiz"
         title="给穴名，在 3D 上点出位置"
@@ -117,7 +124,6 @@ export function BottomBar(props: BottomBarProps) {
         icon="ask" label="提问" bar="ask"
         title="就当前选中的穴位问 AI"
         onClick={props.onAsk}
-        highlight
       />
     </div>
   );

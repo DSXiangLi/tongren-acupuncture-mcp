@@ -3,6 +3,9 @@
  *
  * 记忆是学习闭环里唯一缺的一环：看完穴位、看完古籍，没有「回想」就等于没记住。
  *
+ * 2026-11-27：按钮改用 Press 基元 —— 选项是答题的主命中区，
+ * 原来 4px 上下内边距 ≈ 21px 高、无按下态，误触和「点了没反应」都从这里来。
+ *
  * 2026-11-25 改版：
  * - 题型不再只有「名→位」：AI 的 start_quiz 会出 meridian / category 两种选择题，这里要能承载；
  * - 答错不再只能「下一题」：给「看这个穴」（揭晓态，3D 上给出正确位置并开卡），
@@ -10,6 +13,7 @@
  *
  * 这里只做展示；出题/判分在 mcp-app（要点 3D 的点击结果）。
  */
+import { Press } from "./press.tsx";
 
 export interface QuizOption { code: string; name: string }
 
@@ -58,27 +62,27 @@ export function QuizBar({ quiz, onNext, onExit, onAnswerOption, onReveal }: Quiz
       data-quiz-reveal={quiz.reveal ? "1" : "0"}
       style={{
         position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)",
-        minWidth: 360, maxWidth: "70vw", zIndex: 20,
-        background: "rgba(20,20,36,0.94)", border: "1px solid rgba(233,174,88,0.45)",
-        borderRadius: 12, padding: "10px 14px", backdropFilter: "blur(12px)",
+        minWidth: 380, maxWidth: "70vw", zIndex: 20,
+        background: "rgba(20,20,36,0.94)", border: "1px solid rgba(233,174,88,0.32)",
+        borderRadius: 14, padding: "2px 8px", backdropFilter: "blur(12px)",
         boxShadow: "0 6px 28px rgba(0,0,0,0.45)",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <span style={{ color: "#8a93a8", fontSize: 11.5, letterSpacing: 0.5 }}>自测</span>
-        <span style={{ color: "#e9ae58", fontSize: 15, fontWeight: 600 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+        <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, letterSpacing: 0.6 }}>自测</span>
+        <span style={{ color: "#E9AE58", fontSize: 15, fontWeight: 500 }}>
           {isChoice ? quiz.question ?? quiz.targetName : quiz.targetName}
         </span>
-        {!isChoice && <span style={{ color: "#b8860b", fontSize: 11.5 }}>{quiz.targetCode}</span>}
+        {!isChoice && <span style={{ color: "rgba(233,174,88,0.65)", fontSize: 11, fontFamily: "ui-monospace, monospace" }}>{quiz.targetCode}</span>}
         <span style={{ flex: 1 }} />
-        <span style={{ color: "#8a93a8", fontSize: 11.5 }}>
+        <span style={{ color: "rgba(255,255,255,0.45)", fontSize: 11, fontVariantNumeric: "tabular-nums" }}>
           {quiz.correct}/{quiz.asked} 正确
         </span>
-        <button onClick={onExit} style={btn}>结束</button>
+        <Press onClick={onExit} ariaLabel="结束自测" style={{ minHeight: 36, padding: "0 10px", fontSize: 12 }}>结束</Press>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 6 }}>
-        <span style={{ color: "#9aa4b6", fontSize: 12 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, borderTop: "1px solid rgba(255,255,255,0.07)" }}>
+        <span style={{ color: "rgba(255,255,255,0.62)", fontSize: 12, padding: "10px 0" }}>
           {quiz.reveal
             ? `正确位置：${quiz.targetName}（${quiz.targetCode}）`
             : quiz.last === null
@@ -92,52 +96,43 @@ export function QuizBar({ quiz, onNext, onExit, onAnswerOption, onReveal }: Quiz
         <span style={{ flex: 1 }} />
         {/* 答错 → 看正确位置：这一步是「纠正」，比「下一题」更重要 */}
         {wrong && !quiz.reveal && (
-          <button
+          <Press
             onClick={onReveal}
-            data-reveal=""
-            style={{ ...btn, borderColor: "rgba(233,174,88,0.6)", color: "#f0c98a" }}
+            dataReveal
+            style={{ minHeight: 36, padding: "0 12px", fontSize: 12, color: "#F0C98A" }}
           >
             看这个穴
-          </button>
+          </Press>
         )}
         {(quiz.last !== null || quiz.reveal) && (
-          <button
+          <Press
             onClick={onNext}
-            style={{ ...btn, borderColor: "rgba(101,217,235,0.5)", color: "#65d9eb" }}
+            style={{ minHeight: 36, padding: "0 12px", fontSize: 12, color: "#F0E6D2" }}
           >
             {quiz.reveal ? "继续" : "下一题"}
-          </button>
+          </Press>
         )}
         {quiz.last !== null && ok && (
-          <span style={{ color: "#7ee0b8", fontSize: 12 }}>✓</span>
+          <span style={{ color: "#7EE0B8", fontSize: 12, paddingRight: 4 }}>✓</span>
         )}
       </div>
 
       {/* 选择题选项：归经 / 穴类 */}
       {isChoice && quiz.last === null && (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 8 }} data-quiz-options="">
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6, padding: "2px 0 8px" }} data-quiz-options="">
           {quiz.options!.map((o) => (
-            <button
+            <Press
               key={o.code}
-              data-quiz-option={o.code}
+              dataQuizOption={o.code}
               onClick={() => onAnswerOption?.(o.code)}
-              style={{
-                ...btn, padding: "4px 12px", fontSize: 12.5,
-                borderColor: quiz.picked === o.code ? "rgba(233,174,88,0.7)" : "rgba(255,255,255,0.18)",
-                color: quiz.picked === o.code ? "#f0c98a" : "#c9d2df",
-              }}
+              on={quiz.picked === o.code}
+              style={{ minHeight: 44, padding: "0 14px", fontSize: 13 }}
             >
               {o.name}
-            </button>
+            </Press>
           ))}
         </div>
       )}
     </div>
   );
 }
-
-const btn: React.CSSProperties = {
-  padding: "3px 10px", borderRadius: 6, cursor: "pointer", fontSize: 12,
-  border: "1px solid rgba(255,255,255,0.18)", background: "rgba(255,255,255,0.05)",
-  color: "#c9d2df", fontFamily: "system-ui",
-};
