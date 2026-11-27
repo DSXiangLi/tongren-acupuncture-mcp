@@ -120,7 +120,14 @@
 
 ### 装进你的 AI 宿主（Claude Code / Claude Desktop 等）
 
-服务端支持 stdio 传输，一行配置挂上去：
+需要 Node 20+。先把仓库克隆到本地、装好依赖：
+
+```bash
+git clone <repo-url> && cd tcm-acupuncture-app
+npm install
+```
+
+然后把下面这段加进宿主的 MCP 配置（路径换成你本地的实际位置）：
 
 ```json
 {
@@ -134,15 +141,6 @@
 ```
 
 挂上之后，对 AI 说「打开针灸模型」→ 它调用 `open_acupuncture_app` → 3D 人体出现在对话里。再说「头痛取什么穴」→ AI 在 3D 上批量点亮合谷、太阳、风池，标注卡逐个浮出，分析直接写在卡片上。
-
-### 本地试用
-
-```bash
-git clone <repo-url> && cd tcm-acupuncture-app
-npm install && ./start-demo.sh
-```
-
-浏览器打开 `http://localhost:8080`，选 TCM Acupuncture MCP App，点 `open_acupuncture_app`——3D 人体就出来了。不接 AI 也能点穴、翻古籍、做自测。
 
 ---
 
