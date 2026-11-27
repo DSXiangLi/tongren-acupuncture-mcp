@@ -26,7 +26,7 @@ import { fileURLToPath } from "node:url";
 import { chromium, type Page, type Frame, type Browser } from "playwright";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT_DIR = join(ROOT, "docs", "media");
+const OUT_DIR = join(ROOT, "media");
 const RAW_DIR = join(ROOT, ".recordings");
 const MCP_PORT = 3411;
 const HOST_PORT = 8190;
