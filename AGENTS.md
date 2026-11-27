@@ -43,7 +43,10 @@ tcm-acupuncture-app/
 │   ├── tcm-data-entry/            # 加数据：7 步入库流程 + schema/迁移模板
 │   └── tcm-guided-learning/       # 教学行为：四场景 + 可选客户端提示词
 ├── host/                          # 本机预览宿主（客户端不支持 MCP App 时用）
-├── media/                         # README 演示 GIF
+│   ├── index.html                 # 单 App 渲染器：进页面即开 App，只铺 3D 界面
+│   ├── demo.html                  # 对话演示宿主：左对话 / 右 App 在被调用时才挂载
+│   └── src/demo-script.ts         # 演示会话脚本（台词回放，工具调用是真协议）
+├── media/                         # README 演示 GIF（由 scripts/record-readme-gifs.ts 生成）
 ├── docs/
 │   ├── design/                    # 设计文档（9 份模块文档）
 │   │   ├── 00-总览.md             # 项目定位、模块关系、实施顺序

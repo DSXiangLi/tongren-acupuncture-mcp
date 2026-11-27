@@ -42,18 +42,21 @@ hostApp.use((req, res, next) => {
 
 // 注入 sandbox 代理地址：sandbox 端口可用 SANDBOX_PORT 覆盖，
 // 不能把 8081 写死在宿主里，否则改端口（如端到端测试并行跑）就会 ERR_CONNECTION_REFUSED。
-hostApp.get("/index.html", (_req, res) => {
-  const file = join(DIRECTORY, "index.html");
-  if (!existsSync(file)) {
-    res.status(404).send("index.html 未构建，请先在 host 下 npm run build");
-    return;
-  }
-  const html = readFileSync(file, "utf-8").replace(
-    "</head>",
-    `<script>window.__SANDBOX_URL__=${JSON.stringify(`http://localhost:${SANDBOX_PORT}/sandbox.html`)}</script></head>`,
-  );
-  res.type("html").send(html);
-});
+// 两个页面都要注入：index.html（单 App 预览）/ demo.html（对话演示宿主）
+for (const page of ["index.html", "demo.html"]) {
+  hostApp.get(`/${page}`, (_req, res) => {
+    const file = join(DIRECTORY, page);
+    if (!existsSync(file)) {
+      res.status(404).send(`${page} 未构建，请先在 host 下 npm run build`);
+      return;
+    }
+    const html = readFileSync(file, "utf-8").replace(
+      "</head>",
+      `<script>window.__SANDBOX_URL__=${JSON.stringify(`http://localhost:${SANDBOX_PORT}/sandbox.html`)}</script></head>`,
+    );
+    res.type("html").send(html);
+  });
+}
 
 hostApp.use(express.static(DIRECTORY));
 

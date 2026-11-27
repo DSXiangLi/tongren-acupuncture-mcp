@@ -211,7 +211,7 @@ export function loadSandboxProxy(
 export async function initializeApp(
   iframe: HTMLIFrameElement,
   appBridge: AppBridge,
-  { input, resultPromise, appResourcePromise }: Required<ToolCallInfo>,
+  { tool, input, resultPromise, appResourcePromise }: Required<ToolCallInfo>,
 ): Promise<void> {
   const appInitializedPromise = hookInitializedCallback(appBridge);
 
@@ -232,6 +232,12 @@ export async function initializeApp(
   log.info("Waiting for MCP App to initialize...");
   await appInitializedPromise;
   log.info("MCP App initialized");
+
+  // 规范：实例化 View 的工具必须在 hostContext.toolInfo 里。tool-input 通知本身
+  // 只带 arguments 不带工具名，App 靠 toolInfo 才能分辨这是哪个工具的回调。
+  // 之前漏了这一步 → App 的 ontoolinput 拿到 name=undefined → switch 全不命中 →
+  // open_acupuncture_app 的 initial_points / initial_view 静默失效。
+  appBridge.setHostContext({ toolInfo: { tool } } as any);
 
   // Send tool call input to iframe
   log.info("Sending tool call input to MCP App:", input);

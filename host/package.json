@@ -5,7 +5,7 @@
   "type": "module",
   "description": "精简预览 host — 只渲染 mcp-app 的 3D 界面，无技术调试面板",
   "scripts": {
-    "build": "concurrently \"cross-env INPUT=index.html vite build\" \"cross-env INPUT=sandbox.html vite build\"",
+    "build": "concurrently \"cross-env INPUT=index.html vite build\" \"cross-env INPUT=sandbox.html vite build\" \"cross-env INPUT=demo.html vite build\"",
     "serve": "tsx serve.ts"
   },
   "dependencies": {
