@@ -8,8 +8,8 @@
 
 | 分支 | 面向 | 内容 |
 |---|---|---|
-| `main` | 使用者 | README、`media/`、`server/`、`src/`、`data/`、`wiki/`、`mcp-app.html`、构建配置、`start-demo.sh`、`package.json` |
-| `dev` | 开发者 | main 的全部 + `docs/design`、`docs/progress`、`docs/research`、`scripts/`、`tests/`、`ref/`、`.agents/`、本文件 |
+| `main` | 使用者 | README、`media/`、`server/`、`src/`、`data/`、`wiki/`、`mcp-app.html`（模板）、构建配置、`package.json`（仅 dev/build） |
+| `dev` | 开发者 | main 的全部 + `docs/design`、`docs/progress`、`docs/research`、`scripts/`、`tests/`、`ref/`、`.agents/`、`start-demo.sh`、本文件 |
 
 - 开发一律在 `dev`。main 是给「clone 下来就能跑」的人看的，不带设计与调研。
 - **不要用 `git merge dev` 更新 main**：那会把文档带回 main。同步方式是
@@ -17,6 +17,9 @@
 - `AGENTS.md`、`scripts/`、`tests/` 在 main 上不存在是**预期状态**，不是丢失。
 - main 上 `npm run dev` / `npm run build` 可用；`test:*`、`audit:*`、`migrate`、`wiki`
   等脚本的入口在 main 已被移除，这些只能在 dev 跑。
+- 本地联调用 `./start-demo.sh`（仅 dev）：先按需 `npm run build:app`，再起
+  `server/main.ts`(3001) + `tests/preview/serve.ts`(8080/8081)。不要再指向
+  `/tmp/mcp-ext-apps` 这类外部宿主路径。
 
 ## 技术选型
 

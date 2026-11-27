@@ -1,3 +1,4 @@
+/// <reference lib="dom" />
 /**
  * record-readme-gifs.ts — 按 README 的 11 段要求录制演示 GIF
  *
