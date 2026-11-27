@@ -55,20 +55,25 @@ function App() {
 
         // 端到端测试入口：像真实宿主一样再发起一次工具调用
         // （host-context 更新 toolInfo → tool-input 通知 → 等结果 → tool-result 通知）
+        const runCall = async (name: string, args: Record<string, unknown>, updateToolInfo: boolean) => {
+          const info = callTool(serverInfo, name, args);
+          // updateToolInfo=false 模拟规范宿主：toolInfo 只描述「实例化 View 的工具」，
+          // 后续调用不会更新它 —— 这条路径曾让 highlight_points 静默失效。
+          if (updateToolInfo) appBridge.setHostContext({ toolInfo: { tool: info.tool } } as any);
+          await appBridge.sendToolInput({ arguments: args });
+          const result: any = await info.resultPromise;
+          await appBridge.sendToolResult({
+            content: result?.content,
+            structuredContent: result?.structuredContent,
+            _meta: result?._meta,
+          } as any);
+          return { content: result?.content ?? [], structuredContent: result?.structuredContent ?? null };
+        };
         (window as any).__host = {
           ready: true,
-          callTool: async (name: string, args: Record<string, unknown>) => {
-            const info = callTool(serverInfo, name, args);
-            appBridge.setHostContext({ toolInfo: { tool: info.tool } } as any);
-            await appBridge.sendToolInput({ arguments: args });
-            const result: any = await info.resultPromise;
-            await appBridge.sendToolResult({
-              content: result?.content,
-              structuredContent: result?.structuredContent,
-              _meta: result?._meta,
-            } as any);
-            return { content: result?.content ?? [], structuredContent: result?.structuredContent ?? null };
-          },
+          callTool: (name: string, args: Record<string, unknown>) => runCall(name, args, true),
+          /** 规范宿主路径：不更新 toolInfo（WorkBuddy 等真实宿主的行为） */
+          callToolSpec: (name: string, args: Record<string, unknown>) => runCall(name, args, false),
         };
       } catch (e) {
         if (!cancelled) {

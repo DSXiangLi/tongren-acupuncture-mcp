@@ -53,6 +53,40 @@ const MERIDIAN_NAMES: Record<string, string> = Object.fromEntries(MERIDIAN_DATA.
 // Markdown linkify 的经络表（模块级注册一次）
 registerMarkdownMeridians(MERIDIAN_DATA.map((m) => [m.id, m.name]));
 
+/**
+ * 参数签名 → 工具名。
+ *
+ * 为什么不能只信 hostContext.toolInfo：规范里它描述的是「实例化这个 View 的工具」，
+ * 宿主不会为后续工具调用更新它。App 由 open_acupuncture_app 打开后，再调
+ * highlight_points，toolInfo 里仍然是 open_acupuncture_app —— switch 全部不命中，
+ * 表现就是「AI 说点亮了，屏幕没反应」（2026-11-27 用户实测）。
+ * 参数是每次调用真实带来的，所以以参数形状为准，toolInfo 只作兜底。
+ */
+function shapeOfTool(args: Record<string, any>): string | undefined {
+  const has = (k: string) => Object.prototype.hasOwnProperty.call(args, k);
+  if (Array.isArray(args.codes)) return "highlight_points";
+  if (Array.isArray(args.cards)) return "write_analysis_cards";
+  if (Array.isArray(args.initial_points) || has("initial_view")) return "open_acupuncture_app";
+  if (has("book_id") || has("classic_id") || has("anchor") || has("highlight_terms") || has("volume")) return "open_book";
+  // meridian_id 一个参数撑两个工具：带 present 的是「查询」，不带的才是「循行动画」
+  if (has("meridian_id")) return args.present === true ? "query_by_meridian" : "trace_meridian";
+  if (typeof args.code === "string") return "query_point";
+  if (has("answer")) return "answer_question";
+  if (has("topic") || has("difficulty")) return "start_quiz";
+  return undefined;
+}
+
+const MERIDIAN_TOOLS = ["trace_meridian", "query_by_meridian"];
+
+function resolveToolName(hint: string | undefined, args: Record<string, any>): string | undefined {
+  const shape = shapeOfTool(args);
+  if (!hint) return shape;
+  if (!shape || shape === hint) return hint;
+  // 循行与按经查询最终都落到「高亮这条经」，同族歧义无副作用，保留 hint
+  if (MERIDIAN_TOOLS.includes(hint) && MERIDIAN_TOOLS.includes(shape)) return hint;
+  return shape;
+}
+
 function TcmApp() {
   const [callouts, setCallouts] = useState<PointCalloutData[]>([]);
   const [highlightedPoints, setHighlightedPoints] = useState<string[]>([]);
@@ -731,81 +765,112 @@ function TcmApp() {
     return () => window.removeEventListener("keydown", onKey);
   }, [callouts, gotoAdjacentPoint]);
 
+  // ---- 工具调用 → 界面（AI→UI 通道）----
+  // 两个真实世界的坑，2026-11-27 用户实测复现：
+  //   ① App 被 open_acupuncture_app 创建时，ontoolinput 早于 React 副作用执行，
+  //      此时 linkageRef 还是 null → 首屏 initial_points 被静默丢掉；
+  //   ② hostContext.toolInfo 只描述「实例化 View 的工具」，后续调用不会更新它 →
+  //      highlight_points 到达时名字仍是 open_acupuncture_app，switch 全不命中。
+  // 对策：早到的输入先入队、引擎与 3D 就绪后补放；工具名以参数形状为准（见 resolveToolName）。
+  const pendingToolInputsRef = useRef<Array<{ name?: string; args: Record<string, any> }>>([]);
+  const applyToolInputRef = useRef<(name: string | undefined, args: Record<string, any>) => void>(() => {});
+  /** 最近一次已点亮的集合：tool-result 兜底路径靠它判断「是否已经亮过」 */
+  const highlightedPointsRef = useRef<string[]>(highlightedPoints);
+  highlightedPointsRef.current = highlightedPoints;
+
+  const applyToolInput = (hintName: string | undefined, args: Record<string, any>): void => {
+    const linkage = linkageRef.current;
+    if (!linkage) {
+      // 引擎还没建好：先存着，别丢（首屏点亮走的就是这条路）
+      pendingToolInputsRef.current.push({ name: hintName, args });
+      return;
+    }
+    const name = resolveToolName(hintName, args);
+    switch (name) {
+      case "highlight_points":
+        linkage.dispatch({ type: "points_selected", codes: args.codes || [], source: "ai" });
+        // colors 是 AI 用来分组的（如主穴红、配穴青）；之前整包丢弃，等于该参数无效
+        setPointColors(args.colors && Object.keys(args.colors).length ? args.colors : null);
+        // 与 answer_question 同一套结果条：亮完要能看见亮了哪些、能清、能逐个看
+        if (Array.isArray(args.codes) && args.codes.length) {
+          setAiResult({ question: "", codes: args.codes });
+        }
+        break;
+      case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
+      case "query_point":
+        // 查询 ≠ 展示：AI 为了回答内部查 5 个穴时，界面不该闪 5 次。
+        // 只有显式 present=true（用户要求「打开看看」）才改 UI。
+        if (args.present === true) {
+          linkage.dispatch({ type: "point_selected", code: args.code, source: "ai" });
+        }
+        break;
+      case "query_by_meridian":
+        if (args.present === true) {
+          linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" });
+        }
+        break;
+      case "open_acupuncture_app": {
+        if (args.initial_points) linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" });
+        // initial_view 之前被忽略：AI 说「看背面」而画面停在正面，等于工具参数无效
+        const v = args.initial_view;
+        if (v === "back" || v === "side" || v === "front") {
+          sendControl("view", undefined, v === "side" ? "left" : v);
+        }
+        break;
+      }
+      case "write_analysis_cards": callbacks.writeAnalysisCards(args.cards || [], args.analysis_type); break;
+      case "open_book": {
+        const bid = args.book_id ?? args.classic_id;
+        if (bid) {
+          setClassicId(bid);
+          setBookSel((prev) => ({ bookId: bid, vol: args.volume ?? (prev.bookId === bid ? prev.vol : 1) }));
+        } else if (args.volume) {
+          setBookSel((prev) => ({ ...prev, vol: args.volume }));
+        }
+        setBookHighlightTerms(Array.isArray(args.highlight_terms) ? args.highlight_terms : []);
+        callbacks.openBookDrawer(args);
+        break;
+      }
+      case "answer_question": {
+        // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍
+        setAiAnswer({ question: args.question || "", answer: args.answer || "", points: args.points || [] });
+        setDialogVisible(true);
+        // AI 结果单独一层（粉色），与选中/症状高亮分开；结果条可一键清
+        setAiResult({ question: args.question || "", codes: args.points || [] });
+        if (args.meridians?.length) {
+          linkage.dispatch({ type: "meridian_selected", id: args.meridians[0], source: "ai" });
+        }
+        break;
+      }
+    }
+  };
+  // 每渲染刷新引用：ontoolinput 回调闭包可能比一次渲染活得久，读 ref 才拿得到最新闭包
+  applyToolInputRef.current = applyToolInput;
+
   const { app, error } = useApp({
     appInfo: { name: "TCM Acupuncture App", version: "2.0.0" },
     capabilities: {},
     onAppCreated: (app: App) => {
       app.ontoolinput = async (input: any) => {
-        // 工具名来自 hostContext.toolInfo.tool.name（规范：实例化 View 的工具）
-        // tool-input 通知本身只带 arguments，不带工具名
-        const name = app.getHostContext()?.toolInfo?.tool?.name
-          ?? input.toolCall?.name ?? input.name ?? input.toolName;
+        // tool-input 通知只带 arguments，不带工具名；toolInfo 可能一直是实例化它的那个工具
+        const hint = (app.getHostContext()?.toolInfo?.tool?.name
+          ?? input.toolCall?.name ?? input.name ?? input.toolName) as string | undefined;
         const args = (input.arguments ?? input.toolCall?.arguments ?? {}) as Record<string, any>;
-        const linkage = linkageRef.current;
-        if (!linkage) return;
-        switch (name) {
-          case "highlight_points":
-            linkage.dispatch({ type: "points_selected", codes: args.codes || [], source: "ai" });
-            // colors 是 AI 用来分组的（如主穴红、配穴青）；之前整包丢弃，等于该参数无效
-            setPointColors(args.colors && Object.keys(args.colors).length ? args.colors : null);
-            // 与 answer_question 同一套结果条：亮完要能看见亮了哪些、能清、能逐个看
-            if (Array.isArray(args.codes) && args.codes.length) {
-              setAiResult({ question: "", codes: args.codes });
-            }
-            break;
-          case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
-          case "query_point":
-            // 查询 ≠ 展示：AI 为了回答内部查 5 个穴时，界面不该闪 5 次。
-            // 只有显式 present=true（用户要求「打开看看」）才改 UI。
-            if (args.present === true) {
-              linkage.dispatch({ type: "point_selected", code: args.code, source: "ai" });
-            }
-            break;
-          case "query_by_meridian":
-            if (args.present === true) {
-              linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" });
-            }
-            break;
-          case "open_acupuncture_app": {
-            if (args.initial_points) linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" });
-            // initial_view 之前被忽略：AI 说「看背面」而画面停在正面，等于工具参数无效
-            const v = args.initial_view;
-            if (v === "back" || v === "side" || v === "front") {
-              sendControl("view", undefined, v === "side" ? "left" : v);
-            }
-            break;
-          }
-          case "write_analysis_cards": callbacks.writeAnalysisCards(args.cards || [], args.analysis_type); break;
-          case "open_book": {
-            const bid = args.book_id ?? args.classic_id;
-            if (bid) {
-              setClassicId(bid);
-              setBookSel((prev) => ({ bookId: bid, vol: args.volume ?? (prev.bookId === bid ? prev.vol : 1) }));
-            } else if (args.volume) {
-              setBookSel((prev) => ({ ...prev, vol: args.volume }));
-            }
-            setBookHighlightTerms(Array.isArray(args.highlight_terms) ? args.highlight_terms : []);
-            callbacks.openBookDrawer(args);
-            break;
-          }
-          case "answer_question": {
-            // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍
-            setAiAnswer({ question: args.question || "", answer: args.answer || "", points: args.points || [] });
-            setDialogVisible(true);
-            // AI 结果单独一层（粉色），与选中/症状高亮分开；结果条可一键清
-            setAiResult({ question: args.question || "", codes: args.points || [] });
-            if (args.meridians?.length) {
-              linkage.dispatch({ type: "meridian_selected", id: args.meridians[0], source: "ai" });
-            }
-            break;
-          }
-        }
+        applyToolInputRef.current(hint, args);
       };
       // AI 出的题在 tool-result 里（tool-input 只有 topic/difficulty），必须在这里接。
       // 之前 ontoolinput 没有 case、ontoolresult 是空实现 → AI 说「做个小测验」，界面不动。
       app.ontoolresult = async (result: any) => {
-        const name = app.getHostContext()?.toolInfo?.tool?.name ?? result?.toolCall?.name;
-        if (name !== "start_quiz") return;
+        // 兜底：规范只保证「创建 View 的那次调用」把 tool-input 推给 App。若宿主对
+        // 后续调用只推 tool-result，点亮就会永远不生效 —— 用 structuredContent 补一次。
+        // 已经亮过的集合不重复应用（避免重复 toast 与多余渲染）。
+        const sh: any = result?.structuredContent;
+        if (Array.isArray(sh?.highlighted)) {
+          const cur = highlightedPointsRef.current;
+          const same = cur.length === sh.highlighted.length && sh.highlighted.every((c: string) => cur.includes(c));
+          if (!same) applyToolInputRef.current("highlight_points", { codes: sh.highlighted, colors: sh.colors });
+        }
+        // 出题的判据是 structuredContent.quiz，不依赖可能过期的 toolInfo
         const q = result?.structuredContent?.quiz;
         if (!q) return;
         // 选项形状归一化：meridian 是 [{code,name}]，category 是 string[]
@@ -835,7 +900,16 @@ function TcmApp() {
     },
   });
 
-  useEffect(() => { linkageRef.current = new LinkageEngine(app, callbacks, pointDetailsWithClassics); }, [app, bookOpen, relations, pointDetailsWithClassics]);
+  useEffect(() => {
+    linkageRef.current = new LinkageEngine(app, callbacks, pointDetailsWithClassics);
+    // 补放：App 刚被创建时到达的 tool-input（引擎/3D 还没就绪）。
+    // 必须等 bodyData 就绪再放，否则 initial_view 的相机指令发出去也没人接。
+    if (bodyData && pendingToolInputsRef.current.length) {
+      const queued = pendingToolInputsRef.current;
+      pendingToolInputsRef.current = [];
+      queued.forEach((q) => applyToolInputRef.current(q.name, q.args));
+    }
+  }, [app, bookOpen, relations, pointDetailsWithClassics, bodyData]);
 
   // 响应式：窗口 resize 时更新浮层尺寸
   useEffect(() => {

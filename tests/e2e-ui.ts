@@ -353,6 +353,24 @@ async function main(): Promise<void> {
     const hl = await snap(frame);
     check("highlight_points 点亮 3 穴", hl?.selected.length === 3, `selected=${hl?.selected.join(",")}`);
 
+    // 规范宿主路径：hostContext.toolInfo 只描述「实例化 View 的工具」，后续调用不更新。
+    // 2026-11-27 用户实测：在 WorkBuddy 里 AI 调 highlight_points 屏幕没反应，就是这条路径。
+    await page.evaluate(() => (window as any).__host.callToolSpec("highlight_points", {
+      codes: ["CV12", "ST36", "PC6"],
+      colors: { CV12: "#E5484D", ST36: "#E5484D", PC6: "#E5484D" },
+    }));
+    await page.waitForTimeout(700);
+    const hlSpec = (await snap(frame))!;
+    check("规范宿主（toolInfo 不更新）下 highlight_points 仍点亮",
+      hlSpec.selected.length === 3 && ["CV12", "ST36", "PC6"].every((c) => hlSpec.selected.includes(c)),
+      `selected=${hlSpec.selected.join(",")}`);
+    // 视觉证据：结果条上出现三个穴名按钮 + 3D 里出现发光晕
+    const specChips = await frame.evaluate(() =>
+      Array.from(document.querySelectorAll("[data-ai-point]")).map((e) => (e.textContent ?? "").trim()));
+    check("规范宿主下结果条列出 中脘/足三里/内关",
+      ["中脘", "足三里", "内关"].every((n) => specChips.includes(n)), `chips=${specChips.join("|")}`);
+    check("规范宿主下点亮有视觉反馈（发光晕≥1）", hlSpec.rings >= 1, `rings=${hlSpec.rings}`);
+
     await page.evaluate(() => (window as any).__host.callTool("trace_meridian", { meridian_id: "LU" }));
     await page.waitForTimeout(900);
     const lu = await snap(frame);
