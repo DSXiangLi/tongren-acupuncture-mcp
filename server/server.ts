@@ -78,6 +78,68 @@ function getBodyChunks(): { chunks: string[]; byteLength: number } {
   return { chunks, byteLength: cachedBodyByteLength };
 }
 
+// === 分系统模型（皮肤/骨骼）===
+// 默认只渲染皮肤（20k tris）；骨骼 290k tris 只在用户点「骨骼」时加载。
+// 旧版一次性加载 7.9MB 全量 body，首屏被 16 个串行 resource 拖慢。
+const SYSTEM_IDS = ["integumentary", "skeletal"] as const;
+type SystemId = typeof SYSTEM_IDS[number];
+let cachedFullAtlas: any = null;
+function fullAtlas(): any {
+  if (cachedFullAtlas) return cachedFullAtlas;
+  cachedFullAtlas = existsSync(ATLAS_PATH) ? JSON.parse(readFileSync(ATLAS_PATH, "utf-8")) : { parts: [] };
+  return cachedFullAtlas;
+}
+const align4 = (n: number) => (n + 3) & ~3;
+const systemMetaCache = new Map<SystemId, { totalChunks: number; byteLength: number }>();
+function systemMeta(system: SystemId): { totalChunks: number; byteLength: number } {
+  const hit = systemMetaCache.get(system);
+  if (hit) return hit;
+  const parts = (fullAtlas().parts ?? []).filter((p: any) => p.system === system);
+  let bytes = 0;
+  for (const p of parts) {
+    bytes = align4(bytes) + p.vertexCount * 3 * 4;
+    bytes = align4(bytes) + p.vertexCount * 3 * 2;
+    bytes = align4(bytes) + p.indexCount * 4;
+  }
+  const meta = { byteLength: bytes, totalChunks: Math.ceil(bytes / CHUNK_SIZE) };
+  systemMetaCache.set(system, meta);
+  return meta;
+}
+interface SystemModel { atlas: any; chunks: string[]; byteLength: number }
+const systemModelCache = new Map<SystemId, SystemModel>();
+function getSystemModel(system: SystemId): SystemModel {
+  const hit = systemModelCache.get(system);
+  if (hit) return hit;
+  const atlas = fullAtlas();
+  const parts = (atlas.parts ?? []).filter((p: any) => p.system === system);
+  const buf = existsSync(BODY_BIN_PATH) ? readFileSync(BODY_BIN_PATH) : Buffer.alloc(0);
+  const segments: Buffer[] = [];
+  let bytes = 0;
+  const push = (b: Buffer): number => {
+    const pad = (4 - (bytes % 4)) % 4;
+    if (pad) { segments.push(Buffer.alloc(pad)); bytes += pad; }
+    const offset = bytes;
+    segments.push(b);
+    bytes += b.length;
+    return offset;
+  };
+  const newParts: any[] = [];
+  for (const p of parts) {
+    const positions = push(buf.subarray(p.positions, p.positions + p.vertexCount * 3 * 4));
+    const normals = push(buf.subarray(p.normals, p.normals + p.vertexCount * 3 * 2));
+    const indices = push(buf.subarray(p.indices, p.indices + p.indexCount * 4));
+    newParts.push({ ...p, positions, normals, indices });
+  }
+  const out = Buffer.concat(segments, bytes);
+  const chunks: string[] = [];
+  for (let i = 0; i < out.length; i += CHUNK_SIZE) {
+    chunks.push(out.subarray(i, Math.min(i + CHUNK_SIZE, out.length)).toString("base64"));
+  }
+  const model = { atlas: { ...atlas, parts: newParts }, chunks, byteLength: out.length };
+  systemModelCache.set(system, model);
+  return model;
+}
+
 // 查询词归一：用库内 `char_simp` 表逐字转简体。
 // 服务端不引 opencc（繁简规则只允许存在于 scripts/lib/chinese.ts），
 // 但必须接得住 AI 输入的「陽陵泉」，所以把转换结果当数据用。
@@ -764,8 +826,9 @@ export function createServer(): McpServer {
   // WorkBuddy 安全模型：App 反向 tools/call 会弹授权，反向 resources/read 免授权。
   // 因此 3D 模型/表面投影/穴位/古籍等 App 只读数据统一走 resource。
   // body 分块 base64 已模块级预编码缓存，这里直接取。
-  const { chunks: bodyChunks, byteLength: bodyByteLength } = getBodyChunks();
-  const bodyTotalChunks = bodyChunks.length;
+  // 全量 body 仍保留给协议测试/兼容；App 已改为按系统加载皮肤，不再触发这里的预编码
+  const bodyByteLength = existsSync(BODY_BIN_PATH) ? statSync(BODY_BIN_PATH).size : 0;
+  const bodyTotalChunks = Math.ceil(bodyByteLength / CHUNK_SIZE);
 
   // manifest：数据元信息（body 分块数 + 古籍列表）
   server.registerResource(
@@ -776,6 +839,8 @@ export function createServer(): McpServer {
         uri: "data://manifest", mimeType: "application/json",
         text: JSON.stringify({
           body: { totalChunks: bodyTotalChunks, chunkSize: CHUNK_SIZE, byteLength: bodyByteLength },
+          skin: systemMeta("integumentary"),
+          skeleton: systemMeta("skeletal"),
           classics: JSON.parse(existsSync(join(BOOKS_DIR, "manifest.json")) ? readFileSync(join(BOOKS_DIR, "manifest.json"), "utf-8") : "{\"books\":[]}").books ?? [],
         }),
       }],
@@ -825,13 +890,40 @@ export function createServer(): McpServer {
     server.registerResource(
       `data-body-${i}`, `data://body/${i}`,
       { mimeType: "application/json", description: `3D 模型二进制分块 ${i + 1}/${bodyTotalChunks}` },
+      async () => {
+        const { chunks } = getBodyChunks();
+        return {
+          contents: [{
+            uri: `data://body/${chunk}`, mimeType: "application/json",
+            text: JSON.stringify({ chunk, base64: chunks[chunk] }),
+          }],
+        };
+      },
+    );
+  }
+
+  // 分系统模型资源：皮肤先加载；骨骼按需（用户点「骨骼」时）
+  for (const system of SYSTEM_IDS) {
+    const meta = systemMeta(system);
+    server.registerResource(
+      `data-model-${system}-atlas`, `data://model/${system}/atlas`,
+      { mimeType: "application/json", description: `3D 模型 ${system} atlas` },
       async () => ({
-        contents: [{
-          uri: `data://body/${chunk}`, mimeType: "application/json",
-          text: JSON.stringify({ chunk, base64: bodyChunks[chunk] }),
-        }],
+        contents: [{ uri: `data://model/${system}/atlas`, mimeType: "application/json", text: JSON.stringify(getSystemModel(system).atlas) }],
       }),
     );
+    for (let i = 0; i < meta.totalChunks; i++) {
+      server.registerResource(
+        `data-model-${system}-${i}`, `data://model/${system}/${i}`,
+        { mimeType: "application/json", description: `3D 模型 ${system} 分块 ${i + 1}/${meta.totalChunks}` },
+        async () => {
+          const { chunks } = getSystemModel(system);
+          return {
+            contents: [{ uri: `data://model/${system}/${i}`, mimeType: "application/json", text: JSON.stringify({ chunk: i, base64: chunks[i] }) }],
+          };
+        },
+      );
+    }
   }
 
   // 标准穴皮肤投影

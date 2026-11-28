@@ -120,6 +120,7 @@ tcm-acupuncture-app/
 │   ├── migrate-duplicates.ts      # 重复穴位登记（不删行）
 │   ├── compile-relations.ts       # 关系图编译
 │   ├── snap-meridian-surface.ts  # 经络路径贴肤（重投影到皮肤 + 写 normals）
+│   ├── bridge-meridian-gaps.ts   # 桥接 0.03–0.12m 意外小断点（贴肤插值；大断点保留）
 │   ├── measure-skin-distance.ts  # 经络离肤距离复测（只读）
 │   ├── lib/skin-surface.ts       # 点到皮肤最近点/法线查询（上面两个脚本共用）
 │   └── audit-data.ts              # 数据覆盖审计（38 项）
@@ -143,6 +144,7 @@ npm run audit        # 数据完备度审计（覆盖率够不够）
 npm run audit:facts  # 数据事实核验（值对不对，must 失败即退出 1）
 npm run audit:ui     # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
 npm run audit:layout # 数据落位合规校验
+npm run bridge:gaps  # 经络小断点贴肤桥接（改 meridian-surface 后跑，再 measure:skin）
 npm run migrate      # 从源数据迁移到 data/tcm.db
 npm run wiki         # 从数据库生成 wiki 页面 + lint
 ```
@@ -174,6 +176,9 @@ npm run wiki         # 从数据库生成 wiki 页面 + lint
 7. **古籍抽屉不自动打开**，用户点「古籍」按钮才滑入，打开后自动跟随
 8. **标注卡空间跟随**：浮在选中穴位旁边，旋转人体时卡片跟随移动
 9. **三层交互**：UI2UI（callServerTool 直接更新）、UI→AI（updateModelContext）、AI→UI（ontoolinput）
+10. **默认只渲染皮肤，骨骼按需**：`data://model/integumentary` 先加载（约 1MB / 2 万三角形），
+    `data://model/skeletal` 在用户点「骨骼」时才拉（6.6MB / 29 万三角形）；隐藏的骨骼不参与射线。
+    首屏资源并行、二级数据（书目/条文/指南）后台加载；诊断入口 `window.__gpu` / `window.__perf`
 
 ## 数据来源
 

@@ -71,6 +71,8 @@ export interface MeridianScrollProps {
   /** 当前选中的经络 id（14 正经）或奇经 id（CHONG/DAI/...） */
   selectedId: string | null;
   data: MeridianInfoData | null;
+  /** 卡片实际高度（px）：与 mcp-app 的 bottomInset 同源，避免两处常量漂移 */
+  height?: number;
   /** 正在循行（trace 非空） */
   tracing: boolean;
   /** 循行已暂停（trace 保留，进度不前进） */
@@ -97,6 +99,22 @@ const MUTED = "#a1957b";
 const SEAL = "#c8a86b";
 const LINE = "rgba(200,168,107,0.22)";
 
+/**
+ * 经卷高度：用户要「比原来高一倍」。
+ * 原 min(280px, 34vh)；现在 min(560px, 66vh)。mcp-app 的 bottomInset 必须用同一函数，
+ * 否则卡片/名牌会被经卷压住（2026-11-24 踩过两处常量漂移）。
+ */
+export const MERIDIAN_SCROLL_MAX = 560;
+export const MERIDIAN_SCROLL_VH = 0.66;
+/** 打开穴位卡时经卷让位：回到旧高度，给卡片留出垂直空间（否则 66vh 会把卡挤进经卷里） */
+export const MERIDIAN_SCROLL_COMPACT_MAX = 280;
+export const MERIDIAN_SCROLL_COMPACT_VH = 0.34;
+export function meridianScrollHeight(viewportHeight: number, compact = false): number {
+  const max = compact ? MERIDIAN_SCROLL_COMPACT_MAX : MERIDIAN_SCROLL_MAX;
+  const vh = compact ? MERIDIAN_SCROLL_COMPACT_VH : MERIDIAN_SCROLL_VH;
+  return Math.min(max, Math.round(viewportHeight * vh));
+}
+
 /** 把「是動則病…是主X所生病者…」切成两段；切不开就整段显示，不硬编 */
 function splitChannel(text: string): { movement: string; generated: string } {
   const m = text.match(/是主[^。]{0,10}所生病者/);
@@ -109,7 +127,7 @@ function splitChannel(text: string): { movement: string; generated: string } {
 
 export function MeridianScroll(props: MeridianScrollProps) {
   const {
-    selectedId, data, tracing, paused, traceStep, traceTotal, onToggleTrace,
+    selectedId, data, height, tracing, paused, traceStep, traceTotal, onToggleTrace,
     onStep, onStop, onClose, onSelectPoint, onSelectMeridian, leftInset, bottomInset,
   } = props;
   // 单列分区：默认开「是动」与「穴序」，长病候与络脉默认收起
@@ -149,7 +167,7 @@ export function MeridianScroll(props: MeridianScrollProps) {
       data-tracing={tracing ? "1" : "0"}
       style={{
         position: "absolute", left: leftInset, right: 12, bottom: bottomInset,
-        height: "min(280px, 34vh)", display: "flex", flexDirection: "column",
+        height: height ?? "min(560px, 66vh)", display: "flex", flexDirection: "column",
         background: "linear-gradient(180deg, rgba(30,28,23,0.97), rgba(21,20,17,0.98))",
         border: "1px solid rgba(200,168,107,0.3)", borderRadius: 12,
         boxShadow: "0 -8px 32px rgba(0,0,0,0.5)", backdropFilter: "blur(14px)",

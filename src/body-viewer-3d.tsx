@@ -6,9 +6,8 @@
  * - 默认只显示皮肤，点击可切换骨骼
  */
 import { useEffect, useRef } from "react";
-import * as T from "three";
+import { ACESFilmicToneMapping, BufferAttribute, BufferGeometry, CircleGeometry, DirectionalLight, DoubleSide, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera, SRGBColorSpace, Scene, Vector3, WebGLRenderer } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { SYSTEMS, type SystemId } from "./anatomy.ts";
 
@@ -20,10 +19,12 @@ export interface BodyViewer3DProps {
   onReady?: () => void;
   onError?: (msg: string) => void;
   onProgress?: (percent: number) => void;
-  sceneRef?: React.MutableRefObject<T.Scene | null>;
-  cameraRef?: React.MutableRefObject<T.PerspectiveCamera | null>;
-  rendererRef?: React.MutableRefObject<T.WebGLRenderer | null>;
+  sceneRef?: React.MutableRefObject<Scene | null>;
+  cameraRef?: React.MutableRefObject<PerspectiveCamera | null>;
+  rendererRef?: React.MutableRefObject<WebGLRenderer | null>;
   showSkeleton: boolean;
+  /** 按需加载的骨骼模型（皮肤先加载；点「骨骼」时才传进来） */
+  skeleton?: { atlas: any; data: ArrayBuffer } | null;
   /** External control commands */
   controlCmd?: {
     action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view" | "frame";
@@ -59,20 +60,24 @@ export default function BodyViewer3D({
   cameraRef,
   rendererRef,
   showSkeleton,
+  skeleton,
   controlCmd,
   invalidateRef,
   onContextChange,
 }: BodyViewer3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
-  const cameraRefLocal = useRef<T.PerspectiveCamera | null>(null);
+  const cameraRefLocal = useRef<PerspectiveCamera | null>(null);
   const dirtyRef = useRef(true);
-  const skinMeshRef = useRef<T.Mesh | null>(null);
-  const boneMeshRef = useRef<T.Mesh | null>(null);
-  const skinMatRef = useRef<T.MeshStandardMaterial | null>(null);
-  const boneMatRef = useRef<T.MeshStandardMaterial | null>(null);
-  const meshGroupRef = useRef<T.Group | null>(null);
+  const skinMeshRef = useRef<Mesh | null>(null);
+  const boneMeshRef = useRef<Mesh | null>(null);
+  const skinMatRef = useRef<MeshStandardMaterial | null>(null);
+  const boneMatRef = useRef<MeshStandardMaterial | null>(null);
+  const meshGroupRef = useRef<Group | null>(null);
   const builtRef = useRef(false);
+  const builtBoneRef = useRef(false);
+  const showSkeletonRef = useRef(showSkeleton);
+  showSkeletonRef.current = showSkeleton;
 
   // React to showSkeleton changes
   useEffect(() => {
@@ -93,7 +98,9 @@ export default function BodyViewer3D({
       skin.visible = true;
     }
     mat.needsUpdate = true;
-    if (bone) bone.visible = true;
+    // 骨骼只在骨骼模式渲染：默认皮肤不透明时画 29 万三角形完全被挡住，
+    // 是卡顿与点击射线慢的最大来源（骨骼 290k tris / 皮肤 20k tris）。
+    if (bone) bone.visible = showSkeleton;
     dirtyRef.current = true;
   }, [showSkeleton]);
 
@@ -124,7 +131,7 @@ export default function BodyViewer3D({
         const cos = Math.cos(angle), sin = Math.sin(angle);
         const x = offset.x * cos - offset.z * sin;
         const z = offset.x * sin + offset.z * cos;
-        camera.position.copy(target).add(new T.Vector3(x, offset.y, z));
+        camera.position.copy(target).add(new Vector3(x, offset.y, z));
         break;
       }
       case "rotateRight": {
@@ -132,12 +139,12 @@ export default function BodyViewer3D({
         const cos = Math.cos(angle), sin = Math.sin(angle);
         const x = offset.x * cos - offset.z * sin;
         const z = offset.x * sin + offset.z * cos;
-        camera.position.copy(target).add(new T.Vector3(x, offset.y, z));
+        camera.position.copy(target).add(new Vector3(x, offset.y, z));
         break;
       }
       case "focus": {
         if (!controlCmd.target) break;
-        const t = new T.Vector3(controlCmd.target[0], controlCmd.target[1], controlCmd.target[2]);
+        const t = new Vector3(controlCmd.target[0], controlCmd.target[1], controlCmd.target[2]);
         // 保持当前观察方向，把目标点移到穴位并拉近
         const dir = camera.position.clone().sub(controls.target).normalize();
         controls.target.copy(t);
@@ -162,7 +169,7 @@ export default function BodyViewer3D({
         // 只做「隐藏其它穴位」而不动相机会出现「选了腰骶，屏幕上只剩两个点」——
         // 因为背面穴被朝向剔除挡掉了（这是用户报「区域没反应」的真实原因之一）。
         if (!controlCmd.target) break;
-        const t = new T.Vector3(controlCmd.target[0], controlCmd.target[1], controlCmd.target[2]);
+        const t = new Vector3(controlCmd.target[0], controlCmd.target[1], controlCmd.target[2]);
         const dirs: Record<string, [number, number, number]> = {
           front: [0, 0, 1], back: [0, 0, -1], left: [-1, 0, 0], right: [1, 0, 0],
         };
@@ -185,23 +192,26 @@ export default function BodyViewer3D({
     let frame = 0;
 
     // --- Renderer ---
-    let renderer: T.WebGLRenderer;
+    let renderer: WebGLRenderer;
     try {
-      renderer = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+      renderer = new WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
     } catch {
       onError?.("无法启动 3D 视图，请使用支持 WebGL 的浏览器。");
       return;
     }
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    // 上限 1.25：高 DPI 屏上 1.5 的像素量是 1.0 的 2.25 倍，收益肉眼有限
+    const MAX_DPR = Math.min(devicePixelRatio || 1, 1.25);
+    const MOVE_DPR = Math.min(devicePixelRatio || 1, 1);
+    renderer.setPixelRatio(MAX_DPR);
     renderer.setClearColor("#1a1a2e");
-    renderer.outputColorSpace = T.SRGBColorSpace;
-    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.outputColorSpace = SRGBColorSpace;
+    renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     el.appendChild(renderer.domElement);
 
     // --- Scene & Camera ---
-    const scene = new T.Scene();
-    const camera = new T.PerspectiveCamera(45, 1, 0.005, 100);
+    const scene = new Scene();
+    const camera = new PerspectiveCamera(45, 1, 0.005, 100);
     camera.position.set(0, 1.0, 2.2);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -215,54 +225,68 @@ export default function BodyViewer3D({
     controls.maxPolarAngle = Math.PI * 0.96;
     controls.addEventListener("change", () => { dirtyRef.current = true; });
 
-    // --- Environment + Lighting ---
-    const pmrem = new T.PMREMGenerator(renderer);
-    const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = envTexture.texture;
-    scene.add(new T.HemisphereLight(0xffffff, 0xa7acb2, 1.05));
-    const keyLight = new T.DirectionalLight(0xfffaf4, 2.3);
+    // --- Lighting ---
+    // 不再启动时现场烘 RoomEnvironment（PMREM）：省一次启动卡顿与一张环境贴图；
+    // 皮肤是 roughness 0.7 / metalness 0，直接用三盏灯足够。
+    scene.add(new HemisphereLight(0xffffff, 0xa7acb2, 1.2));
+    const keyLight = new DirectionalLight(0xfffaf4, 2.3);
     keyLight.position.set(-2, 4, 3);
     scene.add(keyLight);
-    const rimLight = new T.DirectionalLight(0xe9f0ff, 1.8);
+    const rimLight = new DirectionalLight(0xe9f0ff, 1.8);
     rimLight.position.set(2, 2, -3);
     scene.add(rimLight);
 
     // --- Ground ---
-    const ground = new T.Mesh(
-      new T.CircleGeometry(30, 64),
-      new T.MeshStandardMaterial({ color: 0x2a2a3e, roughness: 1 })
+    const ground = new Mesh(
+      new CircleGeometry(30, 64),
+      new MeshStandardMaterial({ color: 0x2a2a3e, roughness: 1 })
     );
     ground.rotation.x = -Math.PI / 2;
     ground.position.y = -0.019;
     scene.add(ground);
 
     // --- Materials ---
-    const skinMaterial = new T.MeshStandardMaterial({
-      color: 0xcda78e, roughness: 0.7, metalness: 0, side: T.DoubleSide,
+    const skinMaterial = new MeshStandardMaterial({
+      color: 0xcda78e, roughness: 0.7, metalness: 0, side: DoubleSide,
     });
-    const boneMaterial = new T.MeshStandardMaterial({
-      color: 0xe2d9ba, roughness: 0.53, metalness: 0.08, side: T.DoubleSide,
+    const boneMaterial = new MeshStandardMaterial({
+      color: 0xe2d9ba, roughness: 0.53, metalness: 0.08, side: DoubleSide,
     });
     skinMatRef.current = skinMaterial;
     boneMatRef.current = boneMaterial;
 
-    const meshGroup = new T.Group();
+    const meshGroup = new Group();
     scene.add(meshGroup);
     meshGroupRef.current = meshGroup;
 
     // --- Load model from props (atlas + bodyData) ---
     // 模型数据由父组件经 MCP 工具分块获取，此处不再 fetch。
 
-    // --- Resize ---
+    // --- Resize / 交互期动态分辨率 ---
+    // 拖动/缩放时把 pixelRatio 降到 1.0，松手 150ms 后恢复 1.25：
+    // 运动中的清晰度感知低，像素量却差 56%，这是「拖起来丝滑」最便宜的一档。
+    let interacting = false;
+    let idleTimer = 0;
     const resize = () => {
       const w = el.clientWidth, h = el.clientHeight;
       if (w === 0 || h === 0) return;
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+      renderer.setPixelRatio(interacting ? MOVE_DPR : MAX_DPR);
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
       dirtyRef.current = true;
     };
+    const onControlStart = () => {
+      interacting = true;
+      if (idleTimer) window.clearTimeout(idleTimer);
+      resize();
+    };
+    const onControlEnd = () => {
+      if (idleTimer) window.clearTimeout(idleTimer);
+      idleTimer = window.setTimeout(() => { interacting = false; resize(); }, 150);
+    };
+    controls.addEventListener("start", onControlStart);
+    controls.addEventListener("end", onControlEnd);
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(el);
@@ -271,7 +295,7 @@ export default function BodyViewer3D({
     // WebGL 上下文可能被宿主/浏览器回收（切 session、内存压力）。
     // three 自己会处理 lost/restored，但本项目是 dirty-flag 渲染：
     // 恢复后没有置脏就永远不重绘，画面会停在空白，直到用户拖一下。
-    const gpu = { lost: false, frames: 0 };
+    const gpu: any = { lost: false, frames: 0, dpr: renderer.getPixelRatio(), maxDpr: MAX_DPR, moveDpr: MOVE_DPR, lastRenderMs: 0, renderMsEma: 0, triangles: 0, calls: 0 };
     (window as any).__gpu = gpu;
     let forceFrames = 0;
 
@@ -294,8 +318,15 @@ export default function BodyViewer3D({
       frame = requestAnimationFrame(animate);
       if (forceFrames > 0) { forceFrames--; dirtyRef.current = true; }
       if (controls.update() || dirtyRef.current) {
+        const t0 = performance.now();
         renderer.render(scene, camera);
+        const ms = performance.now() - t0;
         gpu.frames++;
+        gpu.lastRenderMs = +ms.toFixed(2);
+        gpu.renderMsEma = gpu.renderMsEma ? +(gpu.renderMsEma * 0.8 + ms * 0.2).toFixed(2) : +ms.toFixed(2);
+        gpu.triangles = renderer.info.render.triangles;
+        gpu.calls = renderer.info.render.calls;
+        gpu.dpr = renderer.getPixelRatio();
         dirtyRef.current = false;
       }
     };
@@ -311,14 +342,16 @@ export default function BodyViewer3D({
       disposed = true;
       cancelAnimationFrame(frame);
       observer.disconnect();
+      controls.removeEventListener("start", onControlStart);
+      controls.removeEventListener("end", onControlEnd);
+      if (idleTimer) window.clearTimeout(idleTimer);
       controls.dispose();
       if (invalidateRef) invalidateRef.current = null;
       meshGroup.traverse((o) => {
-        if (o instanceof T.Mesh) { o.geometry.dispose(); }
+        if (o instanceof Mesh) { o.geometry.dispose(); }
       });
       skinMaterial.dispose();
       boneMaterial.dispose();
-      envTexture.dispose();
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       delete (window as any).__gpu;
@@ -326,6 +359,40 @@ export default function BodyViewer3D({
       renderer.domElement.remove();
     };
   }, []);
+
+  // 骨骼按需构建：skeleton 数据到达后才建 body-bone，避免默认渲染 290k 三角形
+  useEffect(() => {
+    if (builtBoneRef.current || !skeleton?.atlas || !skeleton.data) return;
+    const meshGroup = meshGroupRef.current;
+    const boneMaterial = boneMatRef.current;
+    if (!meshGroup || !boneMaterial) return;
+    try {
+      const buffer = skeleton.data;
+      const geoms: BufferGeometry[] = [];
+      for (const p of skeleton.atlas.parts ?? []) {
+        if (p.system !== "skeletal") continue;
+        const g = new BufferGeometry();
+        g.setAttribute("position", new BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3));
+        g.setAttribute("normal", new BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true));
+        g.setIndex(new BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1));
+        g.computeBoundingSphere();
+        geoms.push(g);
+      }
+      if (!geoms.length) return;
+      const merged = mergeGeometries(geoms, false);
+      if (!merged) return;
+      const mesh = new Mesh(merged, boneMaterial);
+      mesh.name = "body-bone";
+      mesh.visible = showSkeletonRef.current;
+      mesh.frustumCulled = false;
+      meshGroup.add(mesh);
+      boneMeshRef.current = mesh;
+      builtBoneRef.current = true;
+      dirtyRef.current = true;
+    } catch (e) {
+      onError?.(e instanceof Error ? e.message : "Failed to build skeleton");
+    }
+  }, [skeleton]);
 
   // Build geometries when atlas + bodyData become available (via MCP tools)
   useEffect(() => {
@@ -339,12 +406,12 @@ export default function BodyViewer3D({
       const buffer = bodyData;
 
       // Build geometries per system
-      const systemGroups = new Map<string, T.BufferGeometry[]>();
+      const systemGroups = new Map<string, BufferGeometry[]>();
       for (const p of atlas.parts) {
-        const g = new T.BufferGeometry();
-        g.setAttribute("position", new T.BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3));
-        g.setAttribute("normal", new T.BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true));
-        g.setIndex(new T.BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1));
+        const g = new BufferGeometry();
+        g.setAttribute("position", new BufferAttribute(new Float32Array(buffer, p.positions, p.vertexCount * 3), 3));
+        g.setAttribute("normal", new BufferAttribute(new Int16Array(buffer, p.normals, p.vertexCount * 3), 3, true));
+        g.setIndex(new BufferAttribute(new Uint32Array(buffer, p.indices, p.indexCount), 1));
         g.computeBoundingSphere();
         const list = systemGroups.get(p.system) ?? [];
         list.push(g);
@@ -356,9 +423,10 @@ export default function BodyViewer3D({
         const merged = mergeGeometries(geoms, false);
         if (!merged) continue;
         const mat = system === "skeletal" ? boneMaterial : skinMaterial;
-        const mesh = new T.Mesh(merged, mat);
+        const mesh = new Mesh(merged, mat);
         // 命名供覆盖层取用：射线拾取时作为遮挡物（否则能隔着身体点中背面穴位）
         mesh.name = system === "skeletal" ? "body-bone" : "body-skin";
+        mesh.visible = system === "skeletal" ? showSkeletonRef.current : true;
         mesh.frustumCulled = false;
         meshGroup.add(mesh);
         if (system === "skeletal") { boneMeshRef.current = mesh; }

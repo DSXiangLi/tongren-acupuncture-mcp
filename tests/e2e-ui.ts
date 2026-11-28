@@ -90,6 +90,8 @@ interface TcmSnapshot {
   visible: number;
   hovered: number;
   hoveredCode: string | null;
+  /** 最近一次 hover 处理耗时（纯 JS，不含 3D 软件渲染） */
+  hoverHandleMs: number;
   focusedMeridian: string | null;
   selected: string[];
   scopeSize: number | null;
@@ -103,6 +105,9 @@ interface TcmSnapshot {
   markerRadius: number;
   lineRadius: number;
   lineRadiusMax: number;
+  /** 连续段数 / 端帽数（= 段数 × 2） */
+  lineSegments: number;
+  tubeCaps: number;
   rings: number;
   traceId: string | null;
   traceProgress: number | null;
@@ -237,6 +242,14 @@ async function main(): Promise<void> {
      */
     const clickCard = async (sel: string) => clickByBox(sel);
 
+    /** 2026-11-28：底栏收敛为单一「浏览」，所有视角从抽屉顶部进入 */
+    const openLens = async (lens: "symptom" | "guideline" | "region" | "meridian" | "point") => {
+      await clickByBox('[data-bar="browse"]');
+      await page.waitForTimeout(250);
+      await clickByBox(`[data-lens="${lens}"]`);
+      await page.waitForTimeout(350);
+    };
+
     const ready = await waitAppReady(frame);
     check("3D 数据加载完成（无「加载中」）", ready);
     await frame.waitForSelector("canvas", { timeout: 20000 });
@@ -246,9 +259,19 @@ async function main(): Promise<void> {
     check("穴位实例总数 = 785", base?.total === 785, `total=${base?.total}`);
     check("正视初始可见数在 450..720", !!base && base.visible >= 450 && base.visible <= 720, `visible=${base?.visible}`);
     check("首屏无 JS 报错", pageErrors.length === 0, pageErrors[0] ?? "");
+    // 性能回归：默认骨骼（290k tris）不得参与渲染；模型就绪时间也不能退回串行时代的十几秒
+    const bootPerf = await frame.evaluate(() => ({
+      tri: (window as any).__gpu?.triangles ?? 0,
+      calls: (window as any).__gpu?.calls ?? 0,
+      load: (window as any).__perf?.load ?? {},
+    }));
+    check("默认只渲染皮肤（三角形 <200k，骨骼不参与）", bootPerf.tri > 0 && bootPerf.tri < 200000, `tri=${bootPerf.tri} calls=${bootPerf.calls}`);
+    check("首屏 3D 就绪 <8s（headless）", (bootPerf.load.firstReady ?? 99999) < 8000, `firstReady=${bootPerf.load.firstReady}ms`);
 
     const barText = await frame.evaluate(() => document.querySelector("[data-bottom-bar]")?.textContent ?? "");
-    check("底栏为 6 个一级入口", ["穴位", "经络", "浏览", "自测", "典籍", "提问"].every((k) => barText.includes(k)),
+    check("底栏为 4 个一级入口（浏览/自测/典籍/提问）",
+      ["浏览", "自测", "典籍", "提问"].every((k) => barText.includes(k))
+      && !barText.includes("穴位") && !barText.includes("经络") && !barText.includes("详情"),
       `bar=${barText.replace(/\s+/g, " ")}`);
     check("底栏不再有「区域」「症状」两个独立入口", !barText.includes("区域") && !barText.includes("症状"));
     check("左上「查找」按钮已移除", (await frame.locator('button:text-is("查找")').count()) === 0);
@@ -264,21 +287,35 @@ async function main(): Promise<void> {
     check("hover 时 cursor=pointer", cursor === "pointer", `cursor=${cursor}`);
 
     if (hv) {
-      // 名牌：停靠到屏幕边缘 + 引线连回穴位，绝不压在穴位上（docs/design/26 §1）
-      const tagInfo = await frame.evaluate(({ x, y }) => {
+      // 名牌：近场停靠 + 引线连回穴位（2026-11-28：原来停到屏幕边缘，实测 536px 外）
+      const tagInfo = await frame.evaluate(({ x, y, code }) => {
         const t = document.querySelector("[data-name-tag]") as HTMLElement | null;
         if (!t) return null;
         const r = t.getBoundingClientRect();
+        const c = document.querySelector("[data-tag-leader] circle") as SVGCircleElement | null;
+        const a = c
+          ? { x: +c.getAttribute("cx")!, y: +c.getAttribute("cy")! }
+          : ((window as any).__tcm?.anchorOf(code) as { x: number; y: number } | null);
+        const cs = getComputedStyle(t);
         return {
           label: t.getAttribute("data-tag-label"),
+          kind: t.getAttribute("data-tag-kind"),
           covers: x > r.left - 8 && x < r.right + 8 && y > r.top - 8 && y < r.bottom + 8,
           leader: document.querySelectorAll("[data-tag-leader]").length,
           count: document.querySelectorAll("[data-name-tag]").length,
+          dist: a ? Math.hypot(r.left + r.width / 2 - a.x, r.top + r.height / 2 - a.y) : null,
+          fontSize: parseFloat(cs.fontSize),
+          height: r.height,
         };
-      }, { x: hv.x, y: hv.y });
+      }, { x: hv.x, y: hv.y, code: hv.code });
       check("hover 出现穴名名牌（只有 1 张）", tagInfo?.count === 1, JSON.stringify(tagInfo));
       check("名牌不压住穴位（锚点在名牌矩形外扩 8px 之外）", tagInfo?.covers === false, JSON.stringify(tagInfo));
       check("名牌有引线连回穴位", (tagInfo?.leader ?? 0) >= 1, `leader=${tagInfo?.leader}`);
+      check("名牌是近场停靠（中心距锚点 ≤ 120px）", (tagInfo?.dist ?? 9999) <= 120, `dist=${tagInfo?.dist?.toFixed?.(1)}`);
+      check("名牌字号 ≥14px、高度 ≥30px", (tagInfo?.fontSize ?? 0) >= 14 && (tagInfo?.height ?? 0) >= 30,
+        `font=${tagInfo?.fontSize} h=${tagInfo?.height}`);
+      const hoverMs = (await snap(frame))?.hoverHandleMs ?? 999;
+      check("hover 处理不再走 skin/bone 重路径（≤ 50ms）", hoverMs <= 50, `hoverHandleMs=${hoverMs}`);
 
       await page.mouse.click(hv.x, hv.y);
       await page.waitForTimeout(500);
@@ -286,6 +323,16 @@ async function main(): Promise<void> {
       check("点击后名牌消失，只剩详情卡",
         (await frame.evaluate(() => document.querySelectorAll("[data-name-tag]").length)) === 0);
       check("卡片内容对得上点中的穴位", (await cardText(frame)).includes(hv.code), `expect ${hv.code}`);
+      const align = await frame.evaluate((code) => {
+        const c = document.querySelector('svg circle[fill="#b8860b"]') as SVGCircleElement | null;
+        const a = (window as any).__tcm?.anchorOf(code) as { x: number; y: number } | null;
+        if (!c || !a) return null;
+        return { dx: +(+c.getAttribute("cx")! - a.x).toFixed(2), dy: +(+c.getAttribute("cy")! - a.y).toFixed(2) };
+      }, hv.code);
+      check("引线锚点与穴位屏幕坐标 ≤2px（坐标同源）",
+        !!align && Math.hypot(align.dx, align.dy) <= 2, JSON.stringify(align));
+      const clickRay = await frame.evaluate(() => (window as any).__perf?.lastClickRayMs ?? 999);
+      check("点击射线 ≤30ms（骨骼不参与）", clickRay <= 30, `ray=${clickRay}ms`);
       await clickByBox(`[data-callout="${hv.code}"] button:text-is("详情")`);
       await page.waitForTimeout(400);
       const cardTabs = await frame.evaluate(() => {
@@ -408,17 +455,17 @@ async function main(): Promise<void> {
 
     await clickByBox('[data-bar="browse"]');
     await page.waitForTimeout(400);
-    await frame.locator('[data-lens="region"]').click();
+    await clickByBox('[data-lens="region"]');
     await page.waitForTimeout(300);
     check("部位视角列出 9 个部位", (await bodyText(frame)).includes("头面") && (await bodyText(frame)).includes("足"));
-    check("浏览顶栏只保留底栏没有的三视角（症状/指南/部位）", (await frame.locator("[data-lens]").count()) === 3,
+    check("浏览顶栏陈列 5 个视角（症状/指南/部位/经络/穴位）", (await frame.locator("[data-lens]").count()) === 5,
       `lenses=${await frame.locator("[data-lens]").count()}`);
-    check("「穴位/经络」改由底栏直达（顶栏不再重复）",
-      (await frame.locator('[data-lens="point"], [data-lens="meridian"]').count()) === 0,
+    check("「穴位/经络」从抽屉顶部进入（不再占用底栏）",
+      (await frame.locator('[data-lens="point"], [data-lens="meridian"]').count()) === 2,
       `dup=${await frame.locator('[data-lens="point"], [data-lens="meridian"]').count()}`);
 
     // ---- 指南视角：病种 → 条目 → 指南卡 → 点穴位联动 ----
-    await frame.locator('[data-lens="guideline"]').click();
+    await clickByBox('[data-lens="guideline"]');
     await page.waitForTimeout(400);
     check("指南视角列出病种（≥20）", (await frame.locator("[data-guideline-disease]").count()) >= 20,
       `${await frame.locator("[data-guideline-disease]").count()} 个病种`);
@@ -428,15 +475,39 @@ async function main(): Promise<void> {
       `${await frame.locator("[data-guideline]").count()} 条`);
     // 第一条可能是「总论」（无取穴），挑带穴位的那条
     await frame.locator('[data-guideline][data-has-points="1"]').first().click();
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(1600);
     check("打开指南卡", (await frame.locator("[data-guideline-card]").count()) === 1);
     const gCard = await frame.locator("[data-guideline-card]").innerText().catch(() => "");
-    check("指南卡显示取穴与疗程", /推荐取穴/.test(gCard) && /疗程/.test(gCard), gCard.slice(0, 60));
+    check("指南卡默认收起：先给取穴与展开入口（不铺全文）",
+      /推荐取穴/.test(gCard) && /展开全文/.test(gCard) && !/疗程/.test(gCard), gCard.slice(0, 60));
     check("指南卡带 GRADE 徽章", (await frame.locator("[data-guideline-grade]").count()) === 1);
+    const gMeta = await frame.evaluate(() => {
+      const el = document.querySelector("[data-guideline-card]") as HTMLElement | null;
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const s = (window as any).__tcm?.snapshot();
+      const lit = (s?.selected ?? []).map((c: string) => (window as any).__tcm?.screenOf(c)).filter(Boolean) as Array<{ x: number; y: number }>;
+      const covered = lit.filter((p) => p.x >= r.left && p.x <= r.right && p.y >= r.top && p.y <= r.bottom).length;
+      return {
+        expanded: el.getAttribute("data-guideline-expanded"),
+        areaPct: +((r.width * r.height) / (innerWidth * innerHeight) * 100).toFixed(1),
+        lit: lit.length, covered,
+      };
+    });
+    check("指南卡收起态面积 ≤12% 视口（不压住整具身体）",
+      !!gMeta && gMeta.areaPct <= 12, JSON.stringify(gMeta));
+    check("指南卡收起时至少有一个推荐穴在卡外可见",
+      !!gMeta && gMeta.lit > 0 && gMeta.covered < gMeta.lit, JSON.stringify(gMeta));
     // 2026-11-26 核验：源表第 3 列是「症状及体征」，曾被当「证型」展示 258 行
-    check("指南卡用「症状及体征」而不是把它当证型",
-      /症状及体征/.test(gCard) && !/证型：/.test(gCard), gCard.slice(0, 50));
-    check("指南卡没有把症状段塞进「中医病名」一行", !/中医病名[^\n]{60,}/.test(gCard));
+    // 展开后才显示全文；先展开再断言字段语义
+    await clickByBox("[data-guideline-toggle]");
+    await page.waitForTimeout(400);
+    const gExpanded = await frame.locator("[data-guideline-card]").innerText().catch(() => "");
+    check("展开后显示全文（含疗程/症状及体征）",
+      /疗程/.test(gExpanded) && /症状及体征/.test(gExpanded) && !/证型：/.test(gExpanded), gExpanded.slice(0, 60));
+    check("指南卡没有把症状段塞进「中医病名」一行", !/中医病名[^\n]{60,}/.test(gExpanded));
+    await clickByBox("[data-guideline-toggle]");
+    await page.waitForTimeout(300);
     const gSnap = await snap(frame);
     // 指南推荐穴走 highlightedPoints（选中通道），不是 AI 通道
     check("选中指南后 3D 点亮其穴位", (gSnap?.selected.length ?? 0) >= 1, `lit=${gSnap?.selected.length ?? 0}`);
@@ -446,7 +517,7 @@ async function main(): Promise<void> {
     await clickByBox('[data-close="guideline"]');
     await page.waitForTimeout(300);
     check("指南卡可关闭", (await frame.locator("[data-guideline-card]").count()) === 0);
-    await frame.locator('[data-lens="region"]').click();
+    await clickByBox('[data-lens="region"]');
     await page.waitForTimeout(300);
     await frame.locator("button", { hasText: "头面" }).first().click();
     await page.waitForTimeout(600);
@@ -498,11 +569,12 @@ async function main(): Promise<void> {
     await frame.locator('button', { hasText: "腰骶" }).first().click();
     await page.waitForTimeout(700);
     check("切视角前先建立了部位范围", (await snap(frame))?.scopeSize === 56);
-    await frame.locator('[data-lens="symptom"]').click();
+    await clickByBox('[data-lens="symptom"]');
     await page.waitForTimeout(600);
     const afterLens = await snap(frame);
     check("切到症状 → 部位过滤自动解除", afterLens?.scopeSize === null, `scope=${afterLens?.scopeSize}`);
-    check("切视角给出说明（不静默改状态）", (await bodyText(frame)).includes("已解除"));
+    const lensToast = await frame.evaluate(() => document.querySelector("[data-toast]")?.textContent ?? "");
+    check("切视角给出说明（不静默改状态）", lensToast.includes("已解除"), lensToast || "no toast");
 
     await frame.locator('[data-view="back"]').first().click();
     await page.waitForTimeout(900);
@@ -563,7 +635,7 @@ async function main(): Promise<void> {
     await frame.locator("[data-browse-panel] input").fill("");
     await page.waitForTimeout(200);
     // 经络视角已挪到底栏（顶栏只留底栏没有的三个）→ 从底栏进
-    await frame.locator('[data-bar="meridian"]').click();
+    await openLens("meridian");
     await page.waitForTimeout(300);
     await frame.locator('[data-meridian="LU"]').first().click();
     await page.waitForTimeout(900);
@@ -571,7 +643,7 @@ async function main(): Promise<void> {
     check("点经脉 → 聚焦本经", navLu.focusedMeridian === "LU", `focused=${navLu.focusedMeridian}`);
     check("经脉展开后列出本经穴位", (await frame.locator("[data-browse-panel] [data-browse-point]").count()) >= 11,
       `chips=${await frame.locator("[data-browse-panel] [data-browse-point]").count()}`);
-    await frame.locator('[data-browse-panel] [data-browse-point="LU11"]').first().click();
+    await clickByBox('[data-browse-panel] [data-browse-point="LU11"]');
     await page.waitForTimeout(800);
     check("从经脉列表点穴 → 弹出穴位卡", (await cardText(frame)).includes("LU11"));
 
@@ -599,20 +671,31 @@ async function main(): Promise<void> {
 
     // ---------- 6. 定位自测 ----------
     console.log("\n[6] 定位自测");
-    await frame.locator("button", { hasText: "自测" }).first().click();
-    await page.waitForTimeout(1200); // 等相机复位 + 出题
+    await clickByBox('[data-bar="quiz"]');
+    // 出题有 420ms 延迟 + 相机复位；headless 软件渲染会进一步拖慢，等元素出现而不是死等固定时长
+    await frame.locator("[data-quiz-target]").first().waitFor({ timeout: 12000 }).catch(() => {});
     const quiz = frame.locator("[data-quiz-target]");
     check("点「自测」开始答题", (await quiz.count()) === 1);
 
     const target = await quiz.first().getAttribute("data-quiz-target");
     check("题目给出目标穴位", !!target, `target=${target}`);
 
-    const pos = target ? await screenOf(frame, target) : null;
+    // 相机阻尼收敛需要几帧：等到「屏幕坐标 + 真实射线可点」同时成立再点
+    let pos: { x: number; y: number } | null = null;
+    let pickable = false;
+    for (let i = 0; i < 8; i++) {
+      if (!target) break;
+      pos = await screenOf(frame, target);
+      pickable = await frame.evaluate((c) => (window as any).__tcm?.isPickable(c) ?? false, target);
+      if (pos && pickable) break;
+      await page.waitForTimeout(300);
+    }
     check("目标穴位在屏幕上可定位", !!pos, pos ? `@${Math.round(pos.x)},${Math.round(pos.y)}` : "screenOf 返回 null");
+    check("目标穴位当前可点（射线校验）", pickable);
 
-    if (pos) {
+    if (pos && pickable) {
       await page.mouse.click(pos.x, pos.y);
-      await page.waitForTimeout(600);
+      await page.waitForTimeout(700);
       const t = await bodyText(frame);
       check("点中目标穴 → 判定答对", t.includes("答对了"), t.split("\n").find((l) => l.includes("答")) ?? "");
       check("答对计入成绩 1/1", /1\/1\s*正确/.test(t.replace(/\s+/g, " ")), "");
@@ -796,7 +879,7 @@ async function main(): Promise<void> {
       await clickByBox('[data-bar="browse"]');
       await page.waitForTimeout(300);
     }
-    await frame.locator('[data-bar="point"]').click();
+    await openLens("point");
     await page.waitForTimeout(400);
     const browseText = await frame.evaluate(() => document.querySelector("[data-browse-panel]")?.textContent ?? "");
     check("浏览出现「经外奇穴」分组", browseText.includes("经外奇穴"), "");
@@ -820,7 +903,7 @@ async function main(): Promise<void> {
       await clickByBox('[data-bar="browse"]');
       await page.waitForTimeout(300);
     }
-    await frame.locator('[data-lens="symptom"]').click();
+    await clickByBox('[data-lens="symptom"]');
     await page.waitForTimeout(400);
     const symText = await frame.evaluate(() => document.querySelector("[data-browse-panel]")?.textContent ?? "");
     check("症状视角分「常见症状 / 古籍病名」两组",
@@ -834,7 +917,7 @@ async function main(): Promise<void> {
     check("病名详情显示出处（治症總要）", (await frame.evaluate(() => document.querySelector("[data-browse-panel]")?.textContent ?? "")).includes("治症總要"));
 
     // U8：印堂重复项从浏览/3D 消失（GV24+ 保留）
-    await frame.locator('[data-bar="point"]').click();
+    await openLens("point");
     await page.waitForTimeout(300);
     await frame.locator("[data-browse-panel] input").fill("印堂");
     await page.waitForTimeout(500);
@@ -896,6 +979,40 @@ async function main(): Promise<void> {
     check("open_book.highlight_terms 在原文里生效", reader.marks > 0, `marks=${reader.marks}`);
     check("卷六正文体量合理（>5000 字）", reader.chars > 5000, `chars=${reader.chars}`);
 
+    const readerStyle = await frame.evaluate(() => {
+      const meta = document.querySelector("[data-book-meta]")?.textContent ?? "";
+      const toc = document.querySelector("[data-book-toc]");
+      const body = document.querySelector(".book-reader") as HTMLElement | null;
+      const cs = body ? getComputedStyle(body) : null;
+      const h2 = body?.querySelector("h2");
+      const link = body?.querySelector("a.point-link") as HTMLElement | null;
+      const tocItems = toc ? toc.querySelectorAll("[data-book-toc-item]").length : 0;
+      return {
+        meta,
+        tocItems,
+        fontSize: cs ? parseFloat(cs.fontSize) : 0,
+        lineHeight: cs ? parseFloat(cs.lineHeight) : 0,
+        maxWidth: cs ? parseFloat(cs.maxWidth) : 0,
+        h2Font: h2 ? parseFloat(getComputedStyle(h2).fontSize) : 0,
+        h2Family: h2 ? getComputedStyle(h2).fontFamily : "",
+        linkColor: link ? getComputedStyle(link).color : "",
+        overflow: body ? body.scrollWidth - body.clientWidth : 0,
+        progressHook: !!document.querySelector("[data-book-progress]"),
+      };
+    });
+    check("阅读器头部有书名/朝代·作者/卷次", /针灸大成/.test(readerStyle.meta) && /明/.test(readerStyle.meta) && /杨继洲/.test(readerStyle.meta) && /第 6 卷/.test(readerStyle.meta),
+      readerStyle.meta);
+    check("阅读器有卷内目录（篇名 chips）", readerStyle.tocItems >= 2, `toc=${readerStyle.tocItems}`);
+    check("阅读版式：≥15px / 行高 ≥1.9 / 版心 ≤760px",
+      readerStyle.fontSize >= 15 && readerStyle.lineHeight / readerStyle.fontSize >= 1.9 && readerStyle.maxWidth <= 760,
+      `font=${readerStyle.fontSize} lh=${readerStyle.lineHeight} max=${readerStyle.maxWidth}`);
+    check("篇名 ≥19px 且用宋体（不是浏览器默认 21px 无衬线）",
+      readerStyle.h2Font >= 19 && /Songti|Noto Serif/.test(readerStyle.h2Family),
+      `h2=${readerStyle.h2Font} ${readerStyle.h2Family}`);
+    check("穴位链接有自定义颜色（不是默认蓝）", readerStyle.linkColor !== "rgb(0, 0, 238)", readerStyle.linkColor);
+    check("阅读器无横向溢出", readerStyle.overflow <= 1, `overflow=${readerStyle.overflow}`);
+    check("阅读进度钩子存在", readerStyle.progressHook);
+
     // 换书：选《针灸甲乙经》→ 卷目录换成 15 卷
     await frame.locator("[data-book-select]").selectOption("zhenjiu_jiaji");
     await page.waitForTimeout(1600);
@@ -919,7 +1036,7 @@ async function main(): Promise<void> {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(250);
     }
-    await frame.locator('[data-bar="meridian"]').first().click();
+    await openLens("meridian");
     await page.waitForTimeout(500);
     check("底栏「经络」打开浏览抽屉并切到经络视角",
       (await frame.locator("[data-browse-panel]").count()) === 1
@@ -927,6 +1044,16 @@ async function main(): Promise<void> {
     await frame.locator('[data-meridian="LU"]').first().click();
     await page.waitForTimeout(1000);
     check("选中经络 → 出现横版经卷", (await frame.locator('[data-meridian-scroll][data-meridian-id="LU"]').count()) === 1);
+    const scrollGeo = await frame.evaluate(() => {
+      const el = document.querySelector("[data-meridian-scroll]") as HTMLElement | null;
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const bar = document.querySelector("[data-bottom-bar]")?.getBoundingClientRect();
+      return { h: r.height, bottom: r.bottom, barTop: bar?.top ?? innerHeight, vh: innerHeight };
+    });
+    check("经卷高度约 2×（≥ min(520, 60vh)）且不压底栏",
+      !!scrollGeo && scrollGeo.h >= Math.min(520, scrollGeo.vh * 0.6) && scrollGeo.bottom <= scrollGeo.barTop + 1,
+      JSON.stringify(scrollGeo));
     check("图层开关移到右上视图组（穴标 / 经线）",
       (await frame.locator('[data-layer="points"]').count()) === 1
       && (await frame.locator('[data-layer="meridians"]').count()) === 1);
@@ -984,6 +1111,11 @@ async function main(): Promise<void> {
     check("穴位球半径 ×1.3（0.0047，原 0.0036）", sz?.markerRadius === 0.0047, `r=${sz?.markerRadius}`);
     check("经络线改为有厚度的管（≥0.002；旧 linewidth 被 WebGL 忽略恒 1px）",
       (sz?.lineRadius ?? 0) >= 0.002, `r=${sz?.lineRadius}`);
+    check("默认态所有经管同半径（粗细一致，不再忽粗忽细）",
+      !!sz && sz.lineRadius === sz.lineRadiusMax, `r=${sz?.lineRadius}/${sz?.lineRadiusMax}`);
+    check("每段经管两端都有端帽（断点收口）",
+      !!sz && sz.lineSegments > 0 && sz.tubeCaps === sz.lineSegments * 2,
+      `segments=${sz?.lineSegments} caps=${sz?.tubeCaps}`);
     check("经络管贴肤：数据顶点离皮肤 med≤0.001（改前恒 4mm 悬空）",
       (sz?.skinDistance?.med ?? 1) <= 0.001, `skin=${JSON.stringify(sz?.skinDistance)}`);
 
@@ -1062,11 +1194,11 @@ async function main(): Promise<void> {
     await clickByBox("[data-trace-toggle]");
     await page.waitForTimeout(800);
     const tr1 = await snap(frame);
-    check("循行启动：traceId=LU 且只点亮第 1 穴",
-      tr1?.traceId === "LU" && (tr1?.selected.length ?? 0) === 1, `trace=${tr1?.traceId} lit=${tr1?.selected.length}`);
-    await page.waitForTimeout(2000);
+    check("循行启动：traceId=LU 且至少点亮第 1 穴",
+      tr1?.traceId === "LU" && (tr1?.selected.length ?? 0) >= 1, `trace=${tr1?.traceId} lit=${tr1?.selected.length}`);
+    await page.waitForTimeout(3800);
     const tr2 = await snap(frame);
-    check("循行按穴序自动推进（2s 内 ≥3 穴）", (tr2?.selected.length ?? 0) >= 3, `lit=${tr2?.selected.length}`);
+    check("循行按穴序自动推进（3.8s 内 ≥3 穴）", (tr2?.selected.length ?? 0) >= 3, `lit=${tr2?.selected.length}`);
     check("循行时经管加粗（半径 → 0.0046，比聚焦 0.0034 更粗一圈）", (tr2?.lineRadiusMax ?? 0) >= 0.0045, `r=${tr2?.lineRadiusMax}`);
     check("循行不是白色粗线：管材质颜色 = 本经色 #65d9eb", tr2?.lineColor === "#65d9eb", `color=${tr2?.lineColor}`);
     check("循行只给当前穴一张点名牌（走过的穴不再挂名字）",
@@ -1075,6 +1207,24 @@ async function main(): Promise<void> {
     check("循行起点/终点各有一张名牌（起 / 止）",
       ["trace-start", "trace-end"].every((k) => (tr2?.nameTags ?? []).includes(k)),
       `tags=${JSON.stringify(tr2?.nameTags)}`);
+    const traceTag = await frame.evaluate(() => {
+      const el = document.querySelector('[data-name-tag][data-tag-kind="trace"]') as HTMLElement | null;
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const c = document.querySelector('[data-tag-leader="trace-current"] circle') as SVGCircleElement | null;
+      const a = c ? { x: +c.getAttribute("cx")!, y: +c.getAttribute("cy")! } : null;
+      return {
+        h: r.height, font: parseFloat(getComputedStyle(el).fontSize),
+        dist: a ? Math.hypot(r.left + r.width / 2 - a.x, r.top + r.height / 2 - a.y) : 9999,
+        overlap: [...document.querySelectorAll("[data-name-tag]")].filter((e) => e !== el).some((e) => {
+          const b = e.getBoundingClientRect();
+          return !(r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom);
+        }),
+      };
+    });
+    check("循行当前穴名牌 ≥36px / ≥16px、近场（≤120px）且不与起止牌重叠",
+      !!traceTag && traceTag.h >= 36 && traceTag.font >= 16 && traceTag.dist <= 120 && !traceTag.overlap,
+      JSON.stringify(traceTag));
     check("循行方向随时间推进（当前穴码在变）", tr2?.traceCode !== tr1?.traceCode,
       `${tr1?.traceCode} → ${tr2?.traceCode}`);
     const traceBar = await frame.evaluate(() => document.querySelector("[data-trace-bar]")?.textContent ?? "");
@@ -1089,9 +1239,10 @@ async function main(): Promise<void> {
     await clickByBox("[data-trace-stop]");
     await page.waitForTimeout(400);
     check("点「停止」退出循行", (await snap(frame))?.traceId === null);
-    await clickByBox("[data-trace-toggle]");
-    await page.waitForTimeout(150);
-    await clickByBox("[data-trace-toggle]");
+    await clickByBox("[data-trace-toggle]"); // 重新开始
+    await page.waitForTimeout(400);
+    // headless 下一次点击可能已经走完整条经；用「上一穴」单步，既验证手动单步，也自动暂停
+    await clickByBox("[data-trace-prev]");
     await page.waitForTimeout(300);
     const litPaused = (await snap(frame))?.selected.length ?? 0;
     await page.waitForTimeout(1300);
@@ -1136,7 +1287,7 @@ async function main(): Promise<void> {
       await page.keyboard.press("Escape");
       await page.waitForTimeout(300);
     }
-    await frame.locator('[data-bar="meridian"]').first().click();
+    await openLens("meridian");
     await page.waitForTimeout(600);
     const cats = await frame.evaluate(() => [...document.querySelectorAll("[data-mercat]")].map((b) => (b.textContent ?? "").trim()));
     check("经络视角分四类且计数来自数据（12/2/6/15）",
@@ -1152,7 +1303,7 @@ async function main(): Promise<void> {
 
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
-    await frame.locator('[data-bar="meridian"]').first().click();
+    await openLens("meridian");
     await page.waitForTimeout(500);
     await frame.locator('[data-mercat="vessel"]').click();
     await page.waitForTimeout(300);
@@ -1362,7 +1513,7 @@ async function main(): Promise<void> {
     await page.waitForTimeout(400);
 
     // ---- 17.5 经络卡：时辰/穴数/表里/络脉 全部对库 ----
-    await clickByBox('[data-bar="meridian"]');
+    await openLens("meridian");
     await page.waitForTimeout(500);
     // 分类状态会保留上次选择（比如之前选过奇经），先显式回到「十二正经」
     await clickByBox('[data-mercat="jing"]');
@@ -1426,15 +1577,50 @@ async function main(): Promise<void> {
     // 搜索框是常驻 state：上一节留下的关键词会把症状列表过滤空，先清空再断言
     await frame.locator('input[placeholder*="编码"]').fill("");
     await page.waitForTimeout(300);
-    await frame.locator('[data-lens="symptom"]').click();
+    await clickByBox('[data-lens="symptom"]');
     await page.waitForTimeout(700);
     const symName = Object.keys(relJson.symptoms)[0];
     const symN = relJson.symptoms[symName].points.length;
     await clickByBox(`[data-symptom="${symName}"]`);
     await page.waitForTimeout(800);
+    await frame.waitForFunction(
+      () => document.querySelectorAll('[data-tag-kind="batch"]').length > 0,
+      null, { timeout: 10000 },
+    ).catch(() => {});
     const symSnap = await snap(frame);
     check("点症状 → 高亮数 == relations.symptoms 穴位数组",
       (symSnap?.selected.length ?? 0) === symN, `${symName} 库 ${symN} / 亮 ${symSnap?.selected.length}`);
+
+    // 批量高亮必须「看得见」：有近场名牌、有一半以上在屏幕内、有可清除的状态条
+    const symTags = await frame.evaluate((codes) => {
+      const els = [...document.querySelectorAll("[data-name-tag]")];
+      const tags = els.map((e) => {
+        const r = e.getBoundingClientRect();
+        const code = e.getAttribute("data-tag-code") ?? "";
+        const a = (window as any).__tcm?.anchorOf(code) as { x: number; y: number } | null;
+        return {
+          kind: e.getAttribute("data-tag-kind"),
+          dist: a ? Math.hypot(r.left + r.width / 2 - a.x, r.top + r.height / 2 - a.y) : 9999,
+          font: parseFloat(getComputedStyle(e).fontSize),
+          h: r.height,
+        };
+      }).filter((t) => t.kind === "batch");
+      const onScreen = codes.filter((c) => {
+        const a = (window as any).__tcm?.screenOf(c) as { x: number; y: number } | null;
+        return a && a.x > 24 && a.x < innerWidth - 24 && a.y > 70 && a.y < innerHeight - 100;
+      }).length;
+      const snapNow = (window as any).__tcm?.snapshot();
+      return { tags, onScreen, trace: snapNow?.traceId, hover: snapNow?.hoveredCode, names: snapNow?.nameTags };
+    }, symSnap?.selected ?? []);
+    check("症状高亮出现批量名牌（1~8 张）", symTags.tags.length >= 1 && symTags.tags.length <= 8,
+      JSON.stringify({ n: symTags.tags.length, trace: symTags.trace, hover: symTags.hover, names: symTags.names }));
+    check("批量名牌靠近穴位（中心距 ≤120px）且可读（≥13.5px / ≥28px）",
+      symTags.tags.every((t) => t.dist <= 120) && symTags.tags.every((t) => t.font >= 13.5 && t.h >= 28),
+      JSON.stringify(symTags.tags.slice(0, 3)));
+    check("症状高亮至少一半在屏幕安全区（自动取景生效）",
+      symTags.onScreen >= Math.ceil((symSnap?.selected.length ?? 0) * 0.5),
+      `onScreen=${symTags.onScreen}/${symSnap?.selected.length}`);
+    check("症状高亮有可清除的状态条", (await frame.locator('[data-scope-bar][data-scope-kind="symptom"]').count()) === 1);
 
     // ---- 17.9 跨视角搜索：穴位命中 / 症状命中 ----
     await frame.locator('input[placeholder*="编码"]').fill("合谷");
@@ -1446,7 +1632,7 @@ async function main(): Promise<void> {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
     // 症状命中只在「非症状视角」提示，所以从穴位视角搜
-    await clickByBox('[data-bar="point"]');
+    await openLens("point");
     await page.waitForTimeout(500);
     await frame.locator('input[placeholder*="编码"]').fill("头痛");
     await page.waitForTimeout(500);

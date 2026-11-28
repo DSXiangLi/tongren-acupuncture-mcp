@@ -8,13 +8,13 @@
  * - 只在该卡存在时才跑 rAF 跟随循环
  */
 import { useEffect, useRef, useState } from "react";
-import * as T from "three";
+import { PerspectiveCamera, Vector3 } from "three";
 import { PointCallout, type PointCalloutData } from "./point-callout.tsx";
 import { placeDocked } from "./dock.ts";
 
 /** 标注卡尺寸（必须与 point-callout.tsx 里的真实宽高一致） */
 function cardSize(mode: "compact" | "expanded", compactW = 220): { w: number; h: number } {
-  return mode === "expanded" ? { w: 340, h: 480 } : { w: compactW, h: 190 };
+  return mode === "expanded" ? { w: 340, h: 480 } : { w: compactW, h: 196 };
 }
 
 interface Placed {
@@ -30,9 +30,13 @@ interface Placed {
 
 export interface CalloutLayerProps {
   callouts: PointCalloutData[];
-  camera: T.PerspectiveCamera | null;
+  camera: PerspectiveCamera | null;
   canvasWidth: number;
   canvasHeight: number;
+  /** 每帧读 canvas 真实矩形；返回 null 时退回 canvasWidth/Height */
+  getCanvasRect?: () => { width: number; height: number } | null;
+  /** 引线锚点：最正对相机的可见实例世界坐标（不用数据库原始坐标，避免指错侧） */
+  anchorWorldOf?: (code: string) => [number, number, number] | null;
   /** 左侧被抽屉占用时，左停靠要避开，否则卡片会被压在面板底下 */
   leftInset?: number;
   /** 右侧被书架占用时，右停靠要避开（书架宽度可拖，必须由外部算好传进来） */
@@ -60,7 +64,7 @@ export interface CalloutLayerProps {
 }
 
 export function CalloutLayer(props: CalloutLayerProps) {
-  const { callouts, camera, canvasWidth, canvasHeight, pointNames, leftInset = 0, rightInset = 0, topInset = 12, bottomInset = 12 } = props;
+  const { callouts, camera, canvasWidth, canvasHeight, getCanvasRect, anchorWorldOf, pointNames, leftInset = 0, rightInset = 0, topInset = 12, bottomInset = 12 } = props;
   const [, forceUpdate] = useState(0);
   const frameRef = useRef(0);
   const positionsRef = useRef<Map<string, Placed>>(new Map());
@@ -73,28 +77,34 @@ export function CalloutLayer(props: CalloutLayerProps) {
       if (!active) return;
       frameRef.current = requestAnimationFrame(update);
 
+      const rect = getCanvasRect?.();
+      const cw = rect?.width ?? canvasWidth;
+      const ch = rect?.height ?? canvasHeight;
+
       let changed = false;
       // 窄视口让紧凑卡收窄，减少遮挡面积（渲染宽度必须与这里一致）
-      const compactW = canvasWidth < 900 ? 200 : 220;
+      const compactW = cw < 900 ? 200 : 220;
       for (const c of callouts) {
-        const worldPos = new T.Vector3(c.position[0], c.position[1], c.position[2]);
+        // 锚点用「当前最正对相机的可见实例」，与发光/hover/点击同一选例；
+        // 数据库原始坐标在侧视时可能指向身体另一侧（双侧穴镜像）。
+        const world = anchorWorldOf?.(c.code) ?? c.position;
+        const worldPos = new Vector3(world[0], world[1], world[2]);
         const screenPos = worldPos.clone().project(camera);
 
-        const ax = (screenPos.x * 0.5 + 0.5) * canvasWidth;
-        const ay = (-screenPos.y * 0.5 + 0.5) * canvasHeight;
+        const ax = (screenPos.x * 0.5 + 0.5) * cw;
+        const ay = (-screenPos.y * 0.5 + 0.5) * ch;
 
         // 停靠到锚点的对侧：锚点在右半边 → 卡片停左边，保证卡片不压住穴位
         // （算法与名牌层共用 dock.ts，避免两处实现漂移）
         const { w: cardW, h: cardH } = cardSize(c.mode, compactW);
         const { x, y, dock } = placeDocked({
           ax, ay, w: cardW, h: cardH,
-          canvasWidth, canvasHeight, leftInset, rightInset, topInset, bottomInset,
+          canvasWidth: cw, canvasHeight: ch, leftInset, rightInset, topInset, bottomInset,
         });
 
         const visible = screenPos.z < 1
           && screenPos.x > -1.2 && screenPos.x < 1.2
           && screenPos.y > -1.2 && screenPos.y < 1.2;
-
         // 亚像素量化：相机阻尼收敛时锚点每帧只动零点几个像素，若照原样写入 state，
         // 卡片 DOM 会被每帧重排（React 每帧 forceUpdate），既费 CPU 又让 Playwright
         // 判定元素「一直在动」而点不中。取到 0.5px 后收敛即静止。
@@ -115,7 +125,7 @@ export function CalloutLayer(props: CalloutLayerProps) {
     update();
 
     return () => { active = false; cancelAnimationFrame(frameRef.current); };
-  }, [camera, callouts, canvasWidth, canvasHeight, leftInset, rightInset, topInset, bottomInset]);
+  }, [camera, callouts, canvasWidth, canvasHeight, getCanvasRect, anchorWorldOf, leftInset, rightInset, topInset, bottomInset]);
 
   const calloutsWithPos = callouts.map((c) => {
     const pos = positionsRef.current.get(c.code);
@@ -132,14 +142,15 @@ export function CalloutLayer(props: CalloutLayerProps) {
 
   if (callouts.length === 0) return null;
 
-  const compactW = canvasWidth < 900 ? 200 : 220;
+  const cw = getCanvasRect?.()?.width ?? canvasWidth;
+  const compactW = cw < 900 ? 200 : 220;
 
   return (
     <div style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
       <svg style={{ position: "absolute", inset: 0, pointerEvents: "none", width: "100%", height: "100%" }}>
         {calloutsWithPos.filter((c) => c.visible).map((c) => {
           const placed = positionsRef.current.get(c.code);
-          const dock = placed?.dock ?? (c.anchorX > canvasWidth * 0.55 ? -1 : 1);
+          const dock = placed?.dock ?? (c.anchorX > cw * 0.55 ? -1 : 1);
           const { w: cardW, h: cardH } = cardSize(c.mode, compactW);
 
           // 引导线起点：卡片朝向穴位那条边的中部（垂直夹在卡片高度内）

@@ -80,11 +80,10 @@ const LENS_LABEL: Record<BrowseLens, string> = {
 };
 
 /**
- * 顶栏只陈列「底栏没有的视角」。
- * 穴位 / 经络 在底栏已有直达入口（`bottom-bar.tsx`），顶栏再列一次等于同一目的地两条路径，
- * 用户还要先开抽屉再点一次 —— 这是 docs/design/26 §7 报的重复。
+ * 顶栏五个视角全部陈列（2026-11-28 问题 7）：
+ * 底栏已收敛为单一「浏览」入口，抽屉必须自己承担视角切换，不再依赖底栏的穴位/经络直达。
  */
-const TOP_LENSES: BrowseLens[] = ["symptom", "guideline", "region"];
+const TOP_LENSES: BrowseLens[] = ["symptom", "guideline", "region", "meridian", "point"];
 
 function norm(s: string): string {
   return (s ?? "").toLowerCase().replace(/[\s\-_/]/g, "");

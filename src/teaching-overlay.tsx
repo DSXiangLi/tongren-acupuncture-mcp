@@ -11,7 +11,7 @@
  *   - 经络管贴合体表：数据顶点已重投影到皮肤，运行时按 `P + N × 0.55r` 顶出，半埋半露。
  *   - 默认只画十二正经：任督二脉在聚焦/循行时才出现（Rule-Scale / 默认精简）。
  */
-import * as T from "three";
+import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, ConeGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, Points, PointsMaterial, Raycaster, SRGBColorSpace, Scene, SphereGeometry, Sprite, SpriteMaterial, TubeGeometry, Vector2, Vector3, WebGLRenderer } from "three";
 import { useEffect, useRef } from "react";
 
 export interface PointData {
@@ -35,12 +35,16 @@ export interface NameTag {
   label: string;
   color: string;
   position: [number, number, number];
+  /** hover / 循行当前穴 / 批量高亮 / 起止：名牌层据此决定字号与停靠距离 */
+  kind?: "hover" | "trace" | "batch" | "end";
+  /** 批量高亮时带上穴码，便于测试与点击扩展 */
+  code?: string;
 }
 
 export interface TeachingOverlayProps {
-  scene: T.Scene;
-  camera: T.PerspectiveCamera;
-  renderer: T.WebGLRenderer;
+  scene: Scene;
+  camera: PerspectiveCamera;
+  renderer: WebGLRenderer;
   points: PointData[];
   meridians: MeridianData[];
   meridianSurfaceData?: any;
@@ -58,6 +62,8 @@ export interface TeachingOverlayProps {
   pointColors?: Record<string, string> | null;
   /** 循行模式：某经按穴序逐个点亮时的进度（0..1）+ 当前穴编码；null = 不在循行 */
   trace?: { id: string; progress: number; currentCode?: string | null } | null;
+  /** 已有详情卡的穴：批量名牌不再为它出牌，避免「卡 + 牌」重复 */
+  suppressedTagCodes?: string[];
   /** 请求补画一帧（dirty-flag 渲染循环用） */
   invalidateRef?: React.MutableRefObject<(() => void) | null>;
   onPointClick?: (code: string, side: 1 | -1) => void;
@@ -78,6 +84,8 @@ const POLYLINE_BREAK = 0.03;
 
 /** 管子沿法线外推的比例：中心 = 皮肤 + 0.55r → 内沿埋入 0.45r、外沿露出 1.55r */
 const TUBE_LIFT_RATIO = 0.55;
+/** 管段数：96 个控制点已经足够平滑，原来 ×2 是过采样（多 40% 三角形，肉眼无差） */
+const tubularSegments = (n: number) => Math.min(160, Math.max(16, Math.round(n * 1.2)));
 /** 动点流/粒子所在的抬升量（要盖过最粗的管子，粒子才不会被管壁挡） */
 const FLOW_LIFT = 0.0062;
 
@@ -90,10 +98,10 @@ const GLOW_TRACE = 0.0169;
 const DEFAULT_LINE_IDS = new Set(["LU", "LI", "ST", "SP", "HT", "SI", "BL", "KI", "PC", "TE", "GB", "LR"]);
 
 /** 模型大致中心（缺失法线时的兜底朝向用） */
-const BODY_CENTER = new T.Vector3(0, 0.95, 0);
+const BODY_CENTER = new Vector3(0, 0.95, 0);
 
 /** 选中发光贴图：软径向渐变、无描边（原来那圈白描边是最早「看不清点在哪」的来源） */
-function makeGlowTexture(): T.CanvasTexture {
+function makeGlowTexture(): CanvasTexture {
   const size = 128;
   const c = document.createElement("canvas");
   c.width = c.height = size;
@@ -109,15 +117,15 @@ function makeGlowTexture(): T.CanvasTexture {
   ctx.beginPath();
   ctx.arc(r, r, r, 0, Math.PI * 2);
   ctx.fill();
-  const tex = new T.CanvasTexture(c);
-  tex.colorSpace = T.SRGBColorSpace;
+  const tex = new CanvasTexture(c);
+  tex.colorSpace = SRGBColorSpace;
   return tex;
 }
 
 /** 一个路径节点：位置 + 该处皮肤法线（法线来自 scripts/snap-meridian-surface.ts） */
 interface PNode {
-  p: T.Vector3;
-  n: T.Vector3;
+  p: Vector3;
+  n: Vector3;
 }
 
 /** 一条经的管状几何（按「(id, 半径)」缓存，聚焦/循行只重建这一段） */
@@ -125,9 +133,11 @@ interface TubeEntry {
   id: string;
   /** 已抽稀的节点（位置 + 法线），半径变化时据此重建 */
   nodes: PNode[];
-  mesh: T.Mesh;
+  mesh: Mesh;
+  /** 两端端帽：支脉断点处看起来是「收口」而不是「断管」 */
+  caps: Mesh[];
   radius: number;
-  curve: T.CatmullRomCurve3;
+  curve: CatmullRomCurve3;
 }
 
 interface MarkerInfo {
@@ -135,29 +145,29 @@ interface MarkerInfo {
   name: string;
   side: 1 | -1;
   meridianId: string;
-  pos: T.Vector3;
-  normal: T.Vector3;
+  pos: Vector3;
+  normal: Vector3;
 }
 
 interface FlowEntry {
-  curve: T.CatmullRomCurve3;
-  geo: T.BufferGeometry;
+  curve: CatmullRomCurve3;
+  geo: BufferGeometry;
   count: number;
   /** 随流推进的方向箭头 */
-  cones: Array<{ mesh: T.Mesh; offset: number }>;
+  cones: Array<{ mesh: Mesh; offset: number }>;
 }
 
-const UP = new T.Vector3(0, 1, 0);
+const UP = new Vector3(0, 1, 0);
 
 /** 把 LineSegments 顶点对去重成有序折线（位置与法线同步去重） */
 function toNodes(vertices: number[], normals?: number[]): PNode[] {
   const out: PNode[] = [];
   for (let i = 0; i + 2 < vertices.length; i += 3) {
-    const p = new T.Vector3(vertices[i], vertices[i + 1], vertices[i + 2]);
+    const p = new Vector3(vertices[i], vertices[i + 1], vertices[i + 2]);
     const last = out[out.length - 1];
     if (last && last.p.distanceToSquared(p) <= 1e-10) continue;
     const n = normals
-      ? new T.Vector3(normals[i], normals[i + 1], normals[i + 2])
+      ? new Vector3(normals[i], normals[i + 1], normals[i + 2])
       : p.clone().sub(BODY_CENTER);
     if (n.lengthSq() < 1e-8) n.set(0, 1, 0);
     out.push({ p, n: n.normalize() });
@@ -195,15 +205,15 @@ function decimateNodes(nodes: PNode[], max = 96): PNode[] {
  * 皮肤是"拱"的，管子中心如果正好在皮肤上，半个管体埋进去会被深度测试切掉，线看起来变细；
  * 外推 0.55r 后内沿沉入 0.45r、外沿露出 1.55r，视觉上就是"长在体表的一条筋"。
  */
-function curveFromNodes(nodes: PNode[], radius: number, liftRatio = TUBE_LIFT_RATIO): T.CatmullRomCurve3 {
+function curveFromNodes(nodes: PNode[], radius: number, liftRatio = TUBE_LIFT_RATIO): CatmullRomCurve3 {
   const pts = nodes.map(({ p, n }) => p.clone().addScaledVector(n, radius * liftRatio));
-  return new T.CatmullRomCurve3(pts, false, "catmullrom", 0.2);
+  return new CatmullRomCurve3(pts, false, "catmullrom", 0.2);
 }
 
 /** 由节点造曲线，固定抬升量（粒子流/箭头/彗星用：要盖过最粗的管子） */
-function curveLifted(nodes: PNode[], lift: number): T.CatmullRomCurve3 {
+function curveLifted(nodes: PNode[], lift: number): CatmullRomCurve3 {
   const pts = nodes.map(({ p, n }) => p.clone().addScaledVector(n, lift));
-  return new T.CatmullRomCurve3(pts, false, "catmullrom", 0.2);
+  return new CatmullRomCurve3(pts, false, "catmullrom", 0.2);
 }
 
 export function useTeachingOverlay(props: TeachingOverlayProps) {
@@ -212,27 +222,30 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     meridianSurfaceData, highlightedPoints, highlightedMeridian,
     showPoints, showMeridians, soloMeridian = true,
     scopeCodes = null, aiPoints = null, pointColors = null, trace = null,
+    suppressedTagCodes = [],
     invalidateRef, onPointClick, onEmptyClick,
   } = props;
 
-  const rootRef = useRef<T.Group | null>(null);
-  const instRef = useRef<T.InstancedMesh | null>(null);
+  const rootRef = useRef<Group | null>(null);
+  const instRef = useRef<InstancedMesh | null>(null);
   const infoRef = useRef<MarkerInfo[]>([]);
   const visRef = useRef<Uint8Array>(new Uint8Array(0));
   const hoveredRef = useRef<number>(-1);
-  const meridianRootRef = useRef<T.Group | null>(null);
-  const curveMapRef = useRef<Map<string, T.CatmullRomCurve3[]>>(new Map());
+  /** 最近一次 hover 处理耗时（射线 + 状态写回；不含 3D 重绘），供测试断言不再退回重路径 */
+  const lastHoverMsRef = useRef(0);
+  const meridianRootRef = useRef<Group | null>(null);
+  const curveMapRef = useRef<Map<string, CatmullRomCurve3[]>>(new Map());
   const tubeEntriesRef = useRef<TubeEntry[]>([]);
-  const haloGroupRef = useRef<T.Group | null>(null);
+  const haloGroupRef = useRef<Group | null>(null);
   const haloKeyRef = useRef<string>("");
-  const glowGroupRef = useRef<T.Group | null>(null);
-  const glowMapRef = useRef<Map<string, T.Sprite>>(new Map());
-  const glowTexRef = useRef<T.CanvasTexture | null>(null);
-  const traceCometRef = useRef<T.Mesh | null>(null);
-  const traceCurveRef = useRef<T.CatmullRomCurve3 | null>(null);
+  const glowGroupRef = useRef<Group | null>(null);
+  const glowMapRef = useRef<Map<string, Sprite>>(new Map());
+  const glowTexRef = useRef<CanvasTexture | null>(null);
+  const traceCometRef = useRef<Mesh | null>(null);
+  const traceCurveRef = useRef<CatmullRomCurve3 | null>(null);
   const applyRef = useRef<(() => void) | null>(null);
   const applyLinesRef = useRef<(() => void) | null>(null);
-  const flowRootRef = useRef<T.Group | null>(null);
+  const flowRootRef = useRef<Group | null>(null);
   const flowEntriesRef = useRef<FlowEntry[]>([]);
   const flowDisposablesRef = useRef<Array<{ dispose(): void }>>([]);
   const flowTRef = useRef(0);
@@ -240,8 +253,15 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   const traceEndsRef = useRef<Array<{ key: string; label: string; color: string; position: [number, number, number] }>>([]);
   /** 新点亮穴位的脉冲 */
   const pulseRef = useRef<{ code: string | null; start: number }>({ code: null, start: 0 });
+  /** 批量点亮的整组脉冲（症状/病名/指南/AI）：600ms 内共同呼吸一次 */
+  const batchPulseRef = useRef<{ codes: Set<string>; start: number }>({ codes: new Set(), start: 0 });
+  /** 已有详情卡的穴：不重复出名牌 */
+  const suppressedTagsRef = useRef<Set<string>>(new Set(suppressedTagCodes));
+  suppressedTagsRef.current = new Set(suppressedTagCodes);
   /** 上次已上报的名牌签名，避免每帧都把数组抛给 React */
   const tagsSigRef = useRef<string>("");
+  /** 批量名牌的兜底刷新时间：相机停住但 applyPointState 没再跑时，也要把名牌补出来 */
+  const lastTagEmitTsRef = useRef(0);
   const lastTagsRef = useRef<NameTag[]>([]);
   const onTagsRef = useRef<((tags: NameTag[]) => void) | undefined>(undefined);
   onTagsRef.current = props.onTags;
@@ -249,6 +269,8 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   const skinDistRef = useRef<{ med: number; p90: number; max: number } | null | undefined>(undefined);
   /** 真实射线可点校验（effect 内定义，供出题逻辑调用） */
   const pickableCheckRef = useRef<((code: string) => boolean) | null>(null);
+  /** 引线锚点（effect 内定义，供卡片/名牌层每帧调用） */
+  const anchorWorldRef = useRef<((code: string) => [number, number, number] | null) | null>(null);
 
   const stateRef = useRef({
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
@@ -265,7 +287,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   useEffect(() => {
     if (!scene) return;
 
-    const root = new T.Group();
+    const root = new Group();
     root.name = "teaching-overlay";
     scene.add(root);
     rootRef.current = root;
@@ -300,15 +322,15 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           if (side === -1) nx = -nx;
         }
 
-        const v = new T.Vector3(pos[0], pos[1], pos[2]);
-        if (baked) v.addScaledVector(new T.Vector3(nx, ny, nz).normalize(), 0.003);
+        const v = new Vector3(pos[0], pos[1], pos[2]);
+        if (baked) v.addScaledVector(new Vector3(nx, ny, nz).normalize(), 0.003);
         info.push({
           code: point.code,
           name: point.name,
           side,
           meridianId: point.meridianId,
           pos: v,
-          normal: new T.Vector3(nx, ny, nz).normalize(),
+          normal: new Vector3(nx, ny, nz).normalize(),
         });
       }
     }
@@ -316,21 +338,22 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     visRef.current = new Uint8Array(info.length);
 
     // ---- InstancedMesh：一个 draw call 画完全部穴位点 ----
-    const sphere = new T.SphereGeometry(MARKER_RADIUS, 10, 8);
-    const pointMat = new T.MeshStandardMaterial({
-      color: 0xffffff, roughness: 0.35, emissive: new T.Color("#1b2f2a"),
+    // 785 × 160 tris = 12.6 万三角形；8×6 在 4px 屏幕上肉眼无差，省 40% 顶点/光栅
+    const sphere = new SphereGeometry(MARKER_RADIUS, 6, 4);
+    const pointMat = new MeshStandardMaterial({
+      color: 0xffffff, roughness: 0.35, emissive: new Color("#1b2f2a"),
       emissiveIntensity: 0.3, transparent: true,
     });
-    const inst = new T.InstancedMesh(sphere, pointMat, Math.max(info.length, 1));
-    inst.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    inst.instanceColor = new T.InstancedBufferAttribute(new Float32Array(Math.max(info.length, 1) * 3), 3);
+    const inst = new InstancedMesh(sphere, pointMat, Math.max(info.length, 1));
+    inst.instanceMatrix.setUsage(DynamicDrawUsage);
+    inst.instanceColor = new InstancedBufferAttribute(new Float32Array(Math.max(info.length, 1) * 3), 3);
     inst.frustumCulled = false;
     inst.name = "point-markers";
     root.add(inst);
     instRef.current = inst;
 
-    const mtx = new T.Matrix4();
-    const color = new T.Color();
+    const mtx = new Matrix4();
+    const color = new Color();
 
     const setInstance = (i: number, shown: boolean, scale: number) => {
       const p = info[i].pos;
@@ -343,18 +366,20 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     // ---- 经络线（管状几何，真实宽度，沿皮肤法线顶出）----
     // 为什么不是 LineSegments：WebGL 忽略 LineBasicMaterial.linewidth，线恒为 1 设备像素，
     // 与直径 4.2px 的穴位标记不成比例。管子的半径是几何量，缩放/远近都成比例。
-    const meridianRoot = new T.Group();
+    const meridianRoot = new Group();
     meridianRoot.name = "meridian-paths";
     root.add(meridianRoot);
     meridianRootRef.current = meridianRoot;
 
-    const haloGroup = new T.Group();
+    const haloGroup = new Group();
     haloGroup.name = "meridian-halo";
     root.add(haloGroup);
     haloGroupRef.current = haloGroup;
 
-    const curveMap = new Map<string, T.CatmullRomCurve3[]>();
+    const curveMap = new Map<string, CatmullRomCurve3[]>();
     const tubeEntries: TubeEntry[] = [];
+    // 端帽共用一颗单位球，按管半径缩放；支脉断点处收口，不再是平口断管
+    const capGeo = new SphereGeometry(1, 8, 6);
 
     if (meridianSurfaceData?.paths) {
       for (const path of meridianSurfaceData.paths) {
@@ -371,15 +396,30 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           // 粒子流/箭头/彗星用的曲线：固定抬到 FLOW_LIFT（高于最粗的管子，不会被管壁挡住）
           list.push(curveLifted(dec, FLOW_LIFT));
 
-          const mat = new T.MeshBasicMaterial({
+          const mat = new MeshBasicMaterial({
             color: meridian.color, transparent: true, opacity: 0.5, depthWrite: false,
+            // 管子只抬 0.55r，内沿埋进皮肤 0.45r；不加深度偏移时，凹陷处皮肤会切掉下半管，
+            // 同一根线看起来忽粗忽细（用户报的「粗细不一」）。polygonOffset 把管面从
+            // 皮肤深度竞争里抬出来，不改变几何位置。
+            polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
           });
-          const geo = new T.TubeGeometry(curve, Math.min(200, Math.max(16, dec.length * 2)), LINE_RADIUS, 5, false);
-          const mesh = new T.Mesh(geo, mat);
+          const geo = new TubeGeometry(curve, tubularSegments(dec.length), LINE_RADIUS, 6, false);
+          const mesh = new Mesh(geo, mat);
           mesh.userData.meridian = path.id;
           mesh.frustumCulled = false;
           meridianRoot.add(mesh);
-          tubeEntries.push({ id: path.id, nodes: dec, mesh, radius: LINE_RADIUS, curve });
+
+          const caps: Mesh[] = [];
+          for (const u of [0, 1]) {
+            const cap = new Mesh(capGeo, mat);
+            cap.position.copy(curve.getPointAt(u));
+            cap.scale.setScalar(LINE_RADIUS);
+            cap.frustumCulled = false;
+            meridianRoot.add(cap);
+            caps.push(cap);
+          }
+
+          tubeEntries.push({ id: path.id, nodes: dec, mesh, caps, radius: LINE_RADIUS, curve });
         }
         curveMap.set(path.id, list);
       }
@@ -388,18 +428,18 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     tubeEntriesRef.current = tubeEntries;
 
     // ---- 选中发光：不换色也能一眼看出「点中的是哪个」，且发光以点为中心（不盖位置）----
-    const glowGroup = new T.Group();
+    const glowGroup = new Group();
     glowGroup.name = "selection-glows";
     root.add(glowGroup);
     glowGroupRef.current = glowGroup;
 
     // ---- 循行彗星：沿本经主曲线前进的光点（进度由 trace.progress 驱动）----
-    const cometGeo = new T.SphereGeometry(0.0075, 12, 10);
-    const cometMat = new T.MeshBasicMaterial({
+    const cometGeo = new SphereGeometry(0.0075, 12, 10);
+    const cometMat = new MeshBasicMaterial({
       color: "#f0c98a", transparent: true, opacity: 0.95,
-      blending: T.AdditiveBlending, depthWrite: false,
+      blending: AdditiveBlending, depthWrite: false,
     });
-    const comet = new T.Mesh(cometGeo, cometMat);
+    const comet = new Mesh(cometGeo, cometMat);
     comet.name = "trace-comet";
     comet.frustumCulled = false;
     comet.visible = false;
@@ -407,13 +447,13 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     traceCometRef.current = comet;
 
     // ---- 可见性 / 配色 ----
-    const tmpV = new T.Vector3();
-    const tmpCam = new T.Vector3();
+    const tmpV = new Vector3();
+    const tmpCam = new Vector3();
     /** 穴位与经络共用一套色板 */
     const MERIDIAN_COLOR = new Map(meridians.map((m) => [m.id, m.color] as [string, string]));
     const EXTRA_POINT_COLOR = "#d8c9a3"; // 经外奇穴：中性象牙色
-    const WHITE = new T.Color("#ffffff");
-    const INK_DIM = new T.Color("#33333d");
+    const WHITE = new Color("#ffffff");
+    const INK_DIM = new Color("#33333d");
     const TRACE_GOLD = "#f0c98a";
 
     /** 名牌签名 → 只在内容变化时回调 React */
@@ -430,20 +470,55 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
               label: info[i].name,
               color: TRACE_GOLD,
               position: [info[i].pos.x, info[i].pos.y, info[i].pos.z],
+              kind: "trace",
+              code: cur,
             });
           }
         }
-        tags.push(...traceEndsRef.current);
-      } else if (hoveredRef.current >= 0) {
-        const m = info[hoveredRef.current];
-        tags.push({
-          key: "hover",
-          label: m.name,
-          color: MERIDIAN_COLOR.get(m.meridianId) ?? EXTRA_POINT_COLOR,
-          position: [m.pos.x, m.pos.y, m.pos.z],
-        });
+        for (const t of traceEndsRef.current) tags.push({ ...t, kind: "end" });
+      } else {
+        if (hoveredRef.current >= 0) {
+          const m = info[hoveredRef.current];
+          tags.push({
+            key: "hover",
+            label: m.name,
+            color: MERIDIAN_COLOR.get(m.meridianId) ?? EXTRA_POINT_COLOR,
+            position: [m.pos.x, m.pos.y, m.pos.z],
+            kind: "hover",
+            code: m.code,
+          });
+        }
+        if (s.highlightedPoints.length >= 2) {
+          // 批量高亮（症状/病名/指南/AI）：没有名字，用户只看到几个 6px 光点，
+          // 在 500+ 个可见穴里读不出「这 7 个是一组」。这里为每组出近场名牌，
+          // 取当前最正对相机的实例，按屏幕 y 排序，最多 8 张（再多会糊屏）。
+          // 与 hover 并存（不再 else-if）：鼠标停在画布上时也必须能看到整组名字。
+          const seen = new Set<string>();
+          const suppressed = suppressedTagsRef.current;
+          const hoveredCode = hoveredRef.current >= 0 ? info[hoveredRef.current].code : "";
+          const cand: Array<{ idx: number; code: string; sy: number }> = [];
+          for (const code of s.highlightedPoints) {
+            if (seen.has(code) || suppressed.has(code) || code === hoveredCode) continue;
+            seen.add(code);
+            const i = bestVisibleIndex(code);
+            if (i < 0) continue;
+            cand.push({ idx: i, code, sy: info[i].pos.clone().project(camera).y });
+          }
+          cand.sort((a, b) => b.sy - a.sy); // 屏幕从上到下
+          for (const { idx, code } of cand.slice(0, 8)) {
+            const m = info[idx];
+            tags.push({
+              key: `batch:${code}`,
+              label: m.name,
+              color: MERIDIAN_COLOR.get(m.meridianId) ?? EXTRA_POINT_COLOR,
+              position: [m.pos.x, m.pos.y, m.pos.z],
+              kind: "batch",
+              code,
+            });
+          }
+        }
       }
-      const sig = tags.map((t) => `${t.key}:${t.label}:${t.position.map((n) => n.toFixed(3)).join(",")}`).join("|");
+      const sig = tags.map((t) => `${t.key}:${t.label}:${t.kind ?? ""}:${t.position.map((n) => n.toFixed(3)).join(",")}`).join("|");
       if (sig === tagsSigRef.current) return;
       tagsSigRef.current = sig;
       lastTagsRef.current = tags;
@@ -454,15 +529,30 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     const bestVisibleIndex = (code: string): number => {
       const vis = visRef.current;
       let best = -1;
-      let bestDot = -Infinity;
+      let bestScore = -Infinity;
       for (let i = 0; i < info.length; i++) {
         if (info[i].code !== code || !vis[i]) continue;
         tmpCam.copy(camera.position).sub(info[i].pos).normalize();
         const dot = info[i].normal.dot(tmpCam);
-        if (dot > bestDot) { bestDot = dot; best = i; }
+        // 只看法线会在「法线朝下/朝后」的穴上选错侧（合谷 LI4 实测：选中了 -x 镜像实例，
+        // 锚点被投到屏幕外，卡片因 visible=false 不渲染）。加入距离与屏内惩罚。
+        const dist = camera.position.distanceTo(info[i].pos);
+        tmpV.copy(info[i].pos).project(camera);
+        const onScreen = tmpV.z < 1 && Math.abs(tmpV.x) <= 1.05 && Math.abs(tmpV.y) <= 1.05;
+        const score = (onScreen ? 0 : -4) + dot - dist * 0.35;
+        if (score > bestScore) { bestScore = score; best = i; }
       }
       return best;
     };
+
+    /** 引线锚点：最正对相机的可见实例（与发光/hover 共用同一选例，避免指向背面/另一侧） */
+    const anchorWorldOf = (code: string): [number, number, number] | null => {
+      const i = bestVisibleIndex(code);
+      if (i < 0) return null;
+      const p = info[i].pos;
+      return [p.x, p.y, p.z];
+    };
+    anchorWorldRef.current = anchorWorldOf;
 
     const applyPointState = () => {
       const s = stateRef.current;
@@ -475,6 +565,11 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         ? s.highlightedMeridian : null;
       const dotArr = new Float32Array(info.length);
       const traceCode = s.trace?.currentCode ?? null;
+      // 批量高亮脉冲（600ms 一次呼吸）：标记与光晕一起放大，用户才看得出「这是一组」
+      const pulseNow = performance.now();
+      const bp = batchPulseRef.current;
+      const bpActive = !s.trace && bp.codes.size > 0 && pulseNow - bp.start < 650;
+      const bpK = bpActive ? 1 + 0.35 * Math.sin(Math.PI * ((pulseNow - bp.start) / 650)) : 1;
 
       for (let i = 0; i < info.length; i++) {
         const m = info[i];
@@ -499,11 +594,14 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
 
         // 选中的穴永远显示：被 scope 藏掉会出现「卡片在、引线指向空气」
         // AI 结果的穴允许绕过朝向剔除，但**不能绕过 scope**。
-        const shown = s.showPoints && !hiddenBySolo && (isSelected || (!hiddenByScope && (facing || aiSet.has(m.code))));
+        // 选中的穴永远显示：绕过 solo 与 scope。
+        // 否则「循行/选经过后切症状」时会留下 solo，被选中的批量穴全部被藏，只剩 hover 名牌。
+        const shown = s.showPoints && (isSelected || (!hiddenBySolo && !hiddenByScope && (facing || aiSet.has(m.code))));
         vis[i] = shown ? 1 : 0;
 
         // 循行当前穴：脉冲一次（1.9 → 1.4，320ms），让「刚走到」看得见
         let scale = isSelected ? 1.4 : i === hovered ? 1.3 : 1;
+        if (bpActive && bp.codes.has(m.code)) scale = Math.max(scale, 1.08 + 0.22 * bpK);
         if (traceCode && m.code === traceCode) {
           const dt = performance.now() - pulseRef.current.start;
           if (pulseRef.current.code === traceCode && dt < 320) {
@@ -546,7 +644,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         for (const [code, sp] of Array.from(glows)) {
           if (!glowIdx.has(code)) {
             glowGroup.remove(sp);
-            (sp.material as T.SpriteMaterial).dispose();
+            (sp.material as SpriteMaterial).dispose();
             glows.delete(code);
           }
         }
@@ -555,11 +653,11 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           const m = info[idx];
           let sp = glows.get(code);
           if (!sp) {
-            const mat = new T.SpriteMaterial({
+            const mat = new SpriteMaterial({
               map: glowTexRef.current, transparent: true, depthTest: true, depthWrite: false,
-              blending: T.AdditiveBlending, opacity: 0.85,
+              blending: AdditiveBlending, opacity: 0.85,
             });
-            sp = new T.Sprite(mat);
+            sp = new Sprite(mat);
             sp.renderOrder = 998;
             glowGroup.add(sp);
             glows.set(code, sp);
@@ -568,9 +666,10 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           // AI 结果的晕用粉色，与「选中」的金色区分；AI 分色仍最高优先
           const fallback = isTraceCurrent ? TRACE_GOLD
             : (!highlighted.has(code) && aiSet.has(code) ? "#e58fb0" : "#e9ae58");
-          (sp.material as T.SpriteMaterial).color.set(s.pointColors?.[code] ?? fallback);
+          (sp.material as SpriteMaterial).color.set(s.pointColors?.[code] ?? fallback);
           sp.position.copy(m.pos).addScaledVector(m.normal, 0.001);
-          const gs = isTraceCurrent ? GLOW_TRACE : GLOW_SELECTED;
+          const base = isTraceCurrent ? GLOW_TRACE : GLOW_SELECTED;
+          const gs = base * (bpActive && bp.codes.has(code) ? bpK : 1);
           sp.scale.set(gs, gs, 1);
           sp.visible = true;
         }
@@ -588,7 +687,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       traceCurveRef.current = s.trace ? curveMapRef.current.get(s.trace.id)?.[0] ?? null : null;
 
       for (const entry of tubeEntriesRef.current) {
-        const mat = entry.mesh.material as T.MeshBasicMaterial;
+        const mat = entry.mesh.material as MeshBasicMaterial;
         // 默认只画十二正经；任督二脉在聚焦/循行时才出现
         const inDefault = DEFAULT_LINE_IDS.has(entry.id);
         const focused = entry.id === focusId;
@@ -607,19 +706,24 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         } else {
           mat.opacity = 0.55;
         }
+        for (const cap of entry.caps) cap.visible = entry.mesh.visible;
 
         // 聚焦/循行时加粗：半径是几何量，必须重建这一段管子（按需，只动这一条经）
         const wantRadius = s.trace?.id === entry.id ? LINE_RADIUS_TRACE
           : entry.id === focusId ? LINE_RADIUS_FOCUS : LINE_RADIUS;
         if (Math.abs(entry.radius - wantRadius) > 1e-6) {
           const curve = curveFromNodes(entry.nodes, wantRadius);
-          const geo = new T.TubeGeometry(
-            curve, Math.min(200, Math.max(16, entry.nodes.length * 2)), wantRadius, 5, false,
+          const geo = new TubeGeometry(
+            curve, tubularSegments(entry.nodes.length), wantRadius, 6, false,
           );
           entry.mesh.geometry.dispose();
           entry.mesh.geometry = geo;
           entry.radius = wantRadius;
           entry.curve = curve;
+          for (const [i, cap] of entry.caps.entries()) {
+            cap.position.copy(curve.getPointAt(i === 0 ? 0 : 1));
+            cap.scale.setScalar(wantRadius);
+          }
         }
       }
 
@@ -630,20 +734,20 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         const haloKey = focusId && !s.trace ? focusId : "";
         if (haloKeyRef.current !== haloKey) {
           haloKeyRef.current = haloKey;
-          for (const o of halo.children as T.Mesh[]) {
+          for (const o of halo.children as Mesh[]) {
             o.geometry.dispose();
-            (o.material as T.Material).dispose();
+            (o.material as Material).dispose();
           }
           halo.clear();
           if (haloKey) {
             const haloColor = MERIDIAN_COLOR.get(haloKey) ?? "#e9ae58";
             for (const entry of tubeEntriesRef.current) {
               if (entry.id !== haloKey) continue;
-              const g = new T.TubeGeometry(entry.curve, Math.min(200, Math.max(16, entry.nodes.length * 2)),
-                LINE_RADIUS_FOCUS * 2.2, 5, false);
-              const m = new T.Mesh(g, new T.MeshBasicMaterial({
+              const g = new TubeGeometry(entry.curve, tubularSegments(entry.nodes.length),
+                LINE_RADIUS_FOCUS * 2.2, 6, false);
+              const m = new Mesh(g, new MeshBasicMaterial({
                 color: haloColor, transparent: true, opacity: 0.14, depthWrite: false,
-                blending: T.AdditiveBlending,
+                blending: AdditiveBlending,
               }));
               m.frustumCulled = false;
               halo.add(m);
@@ -668,7 +772,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       if (skinDistRef.current !== undefined) return skinDistRef.current;
       const skin = scene.getObjectByName("body-skin");
       if (!skin) return null; // 模型还没加载好，下次再算（不缓存 null）
-      const ray = new T.Raycaster();
+      const ray = new Raycaster();
       const ds: number[] = [];
       for (const entry of tubeEntriesRef.current) {
         const step = Math.max(1, Math.floor(entry.nodes.length / 10));
@@ -707,6 +811,8 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           visible,
           hovered,
           hoveredCode: hovered >= 0 ? infoRef.current[hovered]?.code ?? null : null,
+          /** 最近一次 hover 处理耗时（纯 JS；不含 3D 软件渲染），用于抓「退回 skin/bone 重路径」 */
+          hoverHandleMs: +lastHoverMsRef.current.toFixed(2),
           focusedMeridian: s.highlightedMeridian,
           selected: s.highlightedPoints.slice(),
           aiSelected: s.aiPoints ? Array.from(s.aiPoints) : [],
@@ -717,6 +823,9 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
             ? +Math.min(...tubeEntriesRef.current.map((e) => e.radius)).toFixed(4) : 0,
           lineRadiusMax: tubeEntriesRef.current.length
             ? +Math.max(...tubeEntriesRef.current.map((e) => e.radius)).toFixed(4) : 0,
+          /** 连续段数 / 端帽数（= 段数 × 2）：用于断言「断管都收口」 */
+          lineSegments: tubeEntriesRef.current.length,
+          tubeCaps: tubeEntriesRef.current.reduce((n, e) => n + e.caps.length, 0),
           /** 发光晕数（= 屏幕上被点亮的穴位个数）与晕的世界直径 */
           rings: glowMapRef.current.size,
           glowSize: !glowMapRef.current.size ? 0
@@ -737,7 +846,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
             if (!fid) return null;
             const e = tubeEntriesRef.current.find((x) => x.id === fid);
             if (!e) return null;
-            return "#" + (e.mesh.material as T.MeshBasicMaterial).color.getHexString();
+            return "#" + (e.mesh.material as MeshBasicMaterial).color.getHexString();
           })(),
           scopeSize: s.scopeCodes ? s.scopeCodes.size : null,
           flowPaths: flowEntriesRef.current.length,
@@ -755,7 +864,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         const list = infoRef.current;
         for (let i = 0; i < list.length; i++) {
           if (list[i].code !== code || !visRef.current[i]) continue;
-          const c = new T.Color();
+          const c = new Color();
           inst.getColorAt(i, c);
           return "#" + c.getHexString();
         }
@@ -783,29 +892,42 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
        * 看得见但点不中，自测抽到它就成了死题（实测 CV4、GV20）。
        */
       isPickable: (code: string) => pickableCheckRef.current?.(code) ?? false,
-      /** 某穴（取第一个可见实例）在屏幕上的像素坐标，供测试点击用；不可见返回 null */
+      /** 某穴（当前最正对相机的可见实例）在屏幕上的像素坐标，供测试点击用；不可见返回 null */
       screenOf: (code: string) => {
-        const vis = visRef.current;
-        const list = infoRef.current;
-        for (let i = 0; i < list.length; i++) {
-          if (list[i].code !== code || !vis[i]) continue;
-          const v = list[i].pos.clone().project(camera);
-          const rect = renderer.domElement.getBoundingClientRect();
-          return {
-            x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
-            y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
-            z: v.z,
-          };
-        }
-        return null;
+        const i = bestVisibleIndex(code);
+        if (i < 0) return null;
+        const v = info[i].pos.clone().project(camera);
+        const rect = renderer.domElement.getBoundingClientRect();
+        return {
+          x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+          y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+          z: v.z,
+        };
+      },
+      /**
+       * 某穴「当前最正对相机的可见实例」的世界坐标。
+       * 卡片/名牌的引线必须用它，而不是数据库原始坐标：
+       * 双侧穴在侧视时屏幕上的可见实例可能是镜像的那一侧。
+       */
+      anchorWorldOf,
+      /** 同上的屏幕投影（与 screenOf 的区别：这里按「最正对相机」选例） */
+      anchorOf: (code: string) => {
+        const i = bestVisibleIndex(code);
+        if (i < 0) return null;
+        const v = info[i].pos.clone().project(camera);
+        const rect = renderer.domElement.getBoundingClientRect();
+        return {
+          x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
+          y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
+          z: v.z,
+        };
       },
     };
 
     // ---- 射线拾取（皮肤/骨骼参与遮挡）+ hover ----
-    const raycaster = new T.Raycaster();
-    const pointer = new T.Vector2();
+    const raycaster = new Raycaster();
+    const pointer = new Vector2();
     let downX = 0, downY = 0;
-    let lastHoverCheck = 0;
 
     const setPointerFromEvent = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
@@ -817,15 +939,16 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     };
 
     /**
-     * 命中最近的「可见」实例；先撞到皮肤就算没命中。
-     * hover 与 click 必须用同一套判据，否则会出现「光标变手型、点下去却是空白」。
+     * 点击判据：命中最近的「可见」实例；先撞到皮肤就算没命中。
+     * click 保留完整遮挡（皮肤/骨骼参与），准确性优先；hover 走上面的快路径。
      */
     const pickInstance = (): number => {
-      const candidates: T.Object3D[] = [inst];
+      const candidates: Object3D[] = [inst];
       const skin = scene.getObjectByName("body-skin");
       const bone = scene.getObjectByName("body-bone");
-      if (skin) candidates.push(skin);
-      if (bone) candidates.push(bone);
+      if (skin && skin.visible) candidates.push(skin);
+      // 骨骼默认隐藏（290k tris）；隐藏时绝不能让它参与射线，否则每次点击白算 29 万三角形
+      if (bone && bone.visible) candidates.push(bone);
 
       const hits = raycaster.intersectObjects(candidates, false);
       for (const h of hits) {
@@ -852,6 +975,23 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     };
     pickableCheckRef.current = isPickableNow;
 
+    /**
+     * hover 快路径：只打 InstancedMesh（785 个球）。
+     *
+     * 为什么不再打 skin/bone：`intersectObjects([inst, skin, bone])` 每次 pointermove 都要遍历
+     * 整具皮肤/骨骼网格（31 万三角形），再加 100ms 节流，快速移动时事件排队——实测名字要 4s 才出现。
+     * hover 的门槛比 click 低：visRef 已经做朝向剔除，背面点不会命中；真被肢体挡住的点，
+     * 点击时仍走 `pickInstance()` 的完整遮挡判据。准确性优先留给 click。
+     */
+    const pickHoverInstance = (): number => {
+      const hits = raycaster.intersectObject(inst, false);
+      for (const h of hits) {
+        const id = h.instanceId ?? -1;
+        if (id >= 0 && visRef.current[id]) return id;
+      }
+      return -1;
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       downX = e.clientX;
       downY = e.clientY;
@@ -865,13 +1005,16 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       setPointerFromEvent(e);
 
       // 身体也参与检测：先撞到皮肤 = 点到身体，不是点到背面的穴位
-      const candidates: T.Object3D[] = [inst];
+      const candidates: Object3D[] = [inst];
       const skin = scene.getObjectByName("body-skin");
       const bone = scene.getObjectByName("body-bone");
-      if (skin) candidates.push(skin);
-      if (bone) candidates.push(bone);
+      if (skin && skin.visible) candidates.push(skin);
+      if (bone && bone.visible) candidates.push(bone);
 
+      const tRay = performance.now();
       const hits = raycaster.intersectObjects(candidates, false);
+      const perf: any = ((window as any).__perf ||= {});
+      perf.lastClickRayMs = +(performance.now() - tRay).toFixed(2);
       for (const h of hits) {
         if (h.object === inst) {
           const id = h.instanceId ?? -1;
@@ -892,21 +1035,33 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       onEmptyClick?.();
     };
 
-    const onPointerMove = (e: PointerEvent) => {
-      const now = performance.now();
-      if (now - lastHoverCheck < 100) return;
-      lastHoverCheck = now;
-
+    // hover 检查按帧合并：快速移动时不再把每个 pointermove 都排进射线队列。
+    let hoverEvent: PointerEvent | null = null;
+    let hoverScheduled = false;
+    const processHover = () => {
+      hoverScheduled = false;
+      const e = hoverEvent;
+      hoverEvent = null;
+      if (!e) return;
+      const t0 = performance.now();
       setPointerFromEvent(e);
-      const id = pickInstance();
+      const id = pickHoverInstance();
       const el = renderer.domElement;
       if (id === hoveredRef.current) return;
-
       hoveredRef.current = id;
       el.style.cursor = id >= 0 ? "pointer" : "default";
-
       applyPointState();
       invalidate();
+      lastHoverMsRef.current = performance.now() - t0;
+      const hp: any = ((window as any).__perf ||= {});
+      hp.hoverCount = (hp.hoverCount || 0) + 1;
+      hp.hoverTotalMs = +((hp.hoverTotalMs || 0) + lastHoverMsRef.current).toFixed(2);
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      hoverEvent = e;
+      if (hoverScheduled) return;
+      hoverScheduled = true;
+      requestAnimationFrame(processHover);
     };
 
     const onPointerLeave = () => {
@@ -957,13 +1112,26 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         }
       }
 
+      // 批量脉冲：整组呼吸一次（600ms）
+      const bp = batchPulseRef.current;
+      if (bp.codes.size > 0) {
+        if (ts - bp.start < 650) {
+          applyPointState();
+          invalidate();
+        } else {
+          batchPulseRef.current = { codes: new Set(), start: 0 };
+          applyPointState();
+          invalidate();
+        }
+      }
+
       const flowEntries = flowEntriesRef.current;
       if (flowEntries.length > 0) {
         // 循行时粒子加快，让「气在走」这件事更明显
         flowTRef.current = (flowTRef.current + dt * (stateRef.current.trace ? 0.34 : 0.18)) % 1;
         const t = flowTRef.current;
         for (const entry of flowEntries) {
-          const attr = entry.geo.getAttribute("position") as T.BufferAttribute;
+          const attr = entry.geo.getAttribute("position") as BufferAttribute;
           for (let i = 0; i < entry.count; i++) {
             const u = (t + i / entry.count) % 1;
             entry.curve.getPointAt(u, tmpV);
@@ -985,6 +1153,12 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       // 选中发光：只在循行时呼吸。常态保持静止——每帧重绘会让 Chromium 的输入管线一直忙，
       // Playwright 的 locator.click 会卡在 actionability 上。发光本身已足够说明「点中的是哪个」。
       const tr = stateRef.current.trace;
+      // 批量高亮：每 400ms 复核一次名牌（相机停住后最后几帧可能没触发 applyPointState）
+      if (!tr && hoveredRef.current < 0 && stateRef.current.highlightedPoints.length >= 2
+        && ts - lastTagEmitTsRef.current > 400) {
+        lastTagEmitTsRef.current = ts;
+        emitTags();
+      }
       if (glowMapRef.current.size > 0 && tr) {
         const pulseK = 1 + 0.1 * Math.sin(ts * 0.0035);
         const code = tr.currentCode;
@@ -1021,19 +1195,19 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       sphere.dispose();
       pointMat.dispose();
       meridianRoot.children.forEach((o) => {
-        const mesh = o as T.Mesh;
+        const mesh = o as Mesh;
         mesh.geometry?.dispose();
-        (mesh.material as T.Material)?.dispose();
+        (mesh.material as Material)?.dispose();
       });
       haloGroup.children.forEach((o) => {
-        const mesh = o as T.Mesh;
+        const mesh = o as Mesh;
         mesh.geometry?.dispose();
-        (mesh.material as T.Material)?.dispose();
+        (mesh.material as Material)?.dispose();
       });
       haloGroup.clear();
       cometGeo.dispose();
       cometMat.dispose();
-      for (const sp of glowMapRef.current.values()) (sp.material as T.SpriteMaterial).dispose();
+      for (const sp of glowMapRef.current.values()) (sp.material as SpriteMaterial).dispose();
       glowMapRef.current.clear();
       glowGroup.clear();
       glowTexRef.current?.dispose();
@@ -1047,6 +1221,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       tubeEntriesRef.current = [];
       curveMapRef.current = new Map();
       pickableCheckRef.current = null;
+      anchorWorldRef.current = null;
       applyRef.current = null;
       applyLinesRef.current = null;
       pulseRef.current = { code: null, start: 0 };
@@ -1067,7 +1242,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     invalidate();
   }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, soloMeridian, scopeCodes, aiPoints, pointColors, meridians, points, meridianSurfaceData, trace]);
 
-  // ---- 循行：新点亮的穴 → 触发一次脉冲 ----
+  // ---- 批量点亮：整组脉冲；循行：新点亮的穴单穴脉冲 ----
   const prevHighlightedRef = useRef<Set<string>>(new Set());
   useEffect(() => {
     const cur = new Set(highlightedPoints);
@@ -1078,6 +1253,9 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           break;
         }
       }
+    } else if (cur.size >= 2) {
+      // 症状/病名/指南/AI：让整组一起呼吸一次，用户才看得出「它们是一组」
+      batchPulseRef.current = { codes: cur, start: performance.now() };
     }
     prevHighlightedRef.current = cur;
   }, [highlightedPoints, trace]);
@@ -1087,7 +1265,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     const root = rootRef.current;
     if (!root) return;
     if (!flowRootRef.current) {
-      const g = new T.Group();
+      const g = new Group();
       g.name = "meridian-flow";
       root.add(g);
       flowRootRef.current = g;
@@ -1113,18 +1291,18 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       return;
     }
 
-    const coneGeo = new T.ConeGeometry(0.004, 0.014, 6);
+    const coneGeo = new ConeGeometry(0.004, 0.014, 6);
     flowDisposablesRef.current.push(coneGeo);
 
     for (const curve of curves) {
       const count = 48;
-      const geo = new T.BufferGeometry();
-      geo.setAttribute("position", new T.BufferAttribute(new Float32Array(count * 3), 3));
-      const mat = new T.PointsMaterial({
+      const geo = new BufferGeometry();
+      geo.setAttribute("position", new BufferAttribute(new Float32Array(count * 3), 3));
+      const mat = new PointsMaterial({
         color, size: 0.010, sizeAttenuation: true, transparent: true,
-        opacity: 0.95, depthWrite: false, blending: T.AdditiveBlending,
+        opacity: 0.95, depthWrite: false, blending: AdditiveBlending,
       });
-      const pts = new T.Points(geo, mat);
+      const pts = new Points(geo, mat);
       pts.frustumCulled = false;
       flowRoot.add(pts);
       flowEntriesRef.current.push({ curve, geo, count, cones: [] });
@@ -1133,8 +1311,8 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       // 方向箭头：随流推进（tick 里按 flowT + offset 定位）
       const entry = flowEntriesRef.current[flowEntriesRef.current.length - 1];
       for (let k = 0; k < 6; k++) {
-        const coneMat = new T.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
-        const cone = new T.Mesh(coneGeo, coneMat);
+        const coneMat = new MeshBasicMaterial({ color, transparent: true, opacity: 0.9 });
+        const cone = new Mesh(coneGeo, coneMat);
         cone.frustumCulled = false;
         flowRoot.add(cone);
         flowDisposablesRef.current.push(coneMat);
@@ -1175,7 +1353,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     const vis = visRef.current;
     const list = infoRef.current;
     const rect = renderer.domElement.getBoundingClientRect();
-    const v = new T.Vector3();
+    const v = new Vector3();
     const out: string[] = [];
     for (let i = 0; i < list.length; i++) {
       if (!vis[i]) continue;
@@ -1193,5 +1371,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     rootRef, instRef, getVisibleCodes, getPickableCodes,
     /** 真实射线校验（自测出题用：排除看得见却点不中的穴） */
     isPickable: (code: string) => pickableCheckRef.current?.(code) ?? false,
+    /** 引线锚点（世界坐标，最正对相机的可见实例）；卡片/名牌层每帧用它投影 */
+    anchorWorldOf: (code: string) => anchorWorldRef.current?.(code) ?? null,
   };
 }

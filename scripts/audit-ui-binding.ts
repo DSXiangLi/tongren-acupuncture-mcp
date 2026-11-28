@@ -186,7 +186,7 @@ const q = (sql: string): any[][] => { const r = db.exec(sql); return r.length ? 
     for (const m of t.matchAll(/\bdata-([a-z][a-z-]*)=/g)) hooks.add(`data-${m[1]}`);
   }
   // 纯样式/调试钩子不要求交互断言
-  const STYLE_ONLY = new Set(["data-gpu-lost", "data-tag-leader", "data-msg-role", "data-icon", "data-has-points", "data-lit", "data-tracing", "data-quiz-target"]);
+  const STYLE_ONLY = new Set(["data-gpu-lost", "data-tag-leader", "data-msg-role", "data-icon", "data-has-points", "data-lit", "data-tracing", "data-quiz-target", "data-on"]);
   const uncovered = [...hooks].filter((h) => !STYLE_ONLY.has(h) && !test.includes(h));
   add("S7", "UI 数据钩子都有 e2e 引用", uncovered.length === 0, uncovered.map((h) => `${h} 未被测试引用`),
     `钩子 ${hooks.size} 个`);

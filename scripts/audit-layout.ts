@@ -128,6 +128,25 @@ void (async () => {
       `med=${med.toFixed(4)} n=${ds.length}${noNormals.length ? ` · 缺 normals：${noNormals.slice(0, 3).join("、")}` : ""}`,
       noNormals.length === 0 && med <= 0.002,
     );
+
+    // ---------- 9. 经络小断点（docs/progress/2026-11-28 §F） ----------
+    // 0.03–0.12m 的意外断点由 scripts/bridge-meridian-gaps.ts 沿皮肤桥接。
+    // 指缝/关节处弦从两指之间穿过，最近皮肤只会回到两侧端点（插了也还是断），
+    // 这类「退化断点」保留并靠端帽收口；当前 8 处（SI 4 / KI 4），超过就是桥接脚本没跑或跑坏了。
+    let small = 0, big = 0;
+    for (const p of paths) {
+      const v = p.vertices;
+      for (let i = 3; i < v.length; i += 3) {
+        const d = Math.hypot(v[i] - v[i - 3], v[i + 1] - v[i - 2], v[i + 2] - v[i - 1]);
+        if (d > 0.03 && d <= 0.12) small++;
+        else if (d > 0.12) big++;
+      }
+    }
+    add(
+      "9. 经络小断点已桥接（0.03–0.12m 残 ≤ 8）",
+      `small=${small} big=${big}（big 为支脉转换，靠端帽收口）`,
+      small <= 8 && big <= 12,
+    );
   } catch (e) {
     add("8. 经络路径贴肤（顶点离皮肤 med ≤ 0.002）", `无法测量：${String(e).slice(0, 80)}`, false);
   }

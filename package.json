@@ -21,6 +21,7 @@
     "audit:facts": "tsx scripts/audit-facts.ts",
     "audit:ui": "tsx scripts/audit-ui-binding.ts",
     "snap:meridian": "tsx scripts/snap-meridian-surface.ts",
+    "bridge:gaps": "tsx scripts/bridge-meridian-gaps.ts",
     "measure:skin": "tsx scripts/measure-skin-distance.ts",
     "migrate:b2": "tsx scripts/migrate-b2.ts",
     "migrate:sections": "tsx scripts/migrate-meridian-sections.ts",

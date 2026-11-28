@@ -12,18 +12,18 @@ import { useApp } from "@modelcontextprotocol/ext-apps/react";
 import { setPointNames as registerMarkdownNames, setMeridianNames as registerMarkdownMeridians } from "./markdown-renderer.ts";
 import { StrictMode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
-import * as T from "three";
+import { PerspectiveCamera, Scene, WebGLRenderer } from "three";
 import BodyViewer3D from "./body-viewer-3d.tsx";
 import { useTeachingOverlay, type PointData, type MeridianData } from "./teaching-overlay.tsx";
 import { CalloutLayer } from "./callout-layer.tsx";
 import type { PointCalloutData, PointDetail } from "./point-callout.tsx";
-import { BottomBar, type ToolId } from "./bottom-bar.tsx";
+import { BottomBar } from "./bottom-bar.tsx";
 import { DialogFloat } from "./dialog-float.tsx";
 import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
 import { BookDrawer, type BookMeta, type VolumeData } from "./book-drawer.tsx";
 import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx";
 import { GuidelineCard, type GuidelineItem } from "./guideline-card.tsx";
-import { MeridianScroll, type MeridianInfoData } from "./meridian-scroll.tsx";
+import { MeridianScroll, meridianScrollHeight, type MeridianInfoData } from "./meridian-scroll.tsx";
 import { QuizBar, type QuizState } from "./quiz-bar.tsx";
 import { PRESS_CSS } from "./press.tsx";
 import { NameTagLayer } from "./name-tag-layer.tsx";
@@ -88,6 +88,10 @@ function resolveToolName(hint: string | undefined, args: Record<string, any>): s
 }
 
 function TcmApp() {
+  if (typeof window !== "undefined") {
+    const p: any = ((window as any).__perf ||= {});
+    p.renderCount = (p.renderCount || 0) + 1;
+  }
   const [callouts, setCallouts] = useState<PointCalloutData[]>([]);
   const [highlightedPoints, setHighlightedPoints] = useState<string[]>([]);
   const [highlightedMeridian, setHighlightedMeridian] = useState<string | null>(null);
@@ -129,6 +133,11 @@ function TcmApp() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [points, setPoints] = useState<PointData[]>([]);
   const [meridianSurface, setMeridianSurface] = useState<any>(null);
+  /** 骨骼模型按需加载：默认只加载皮肤（约 1MB），点「骨骼」时才拉 6.6MB */
+  const [skeletonModel, setSkeletonModel] = useState<{ atlas: any; data: ArrayBuffer } | null>(null);
+  const [skeletonLoading, setSkeletonLoading] = useState(false);
+  const skeletonLoadingRef = useRef(false);
+  const manifestRef = useRef<any>(null);
   const [bookContent, setBookContent] = useState("");
   /** 古籍书目（data://books，6 部 52 卷） */
   const [books, setBooks] = useState<BookMeta[]>([]);
@@ -158,6 +167,8 @@ function TcmApp() {
   const [trace, setTrace] = useState<{ id: string; order: string[]; step: number; paused: boolean } | null>(null);
   const traceRef = useRef<{ id: string; order: string[]; step: number; paused: boolean } | null>(null);
   const traceTimerRef = useRef<number | null>(null);
+  /** 上次推进的墙钟时间：定时器被 3D 渲染阻塞时，按 elapsed 补步，而不是少走 */
+  const traceTimerLastRef = useRef(0);
   // 区域过滤（P1）：null = 显示全部
   const [scopeRegion, setScopeRegion] = useState<string | null>(null);
   const [regions, setRegions] = useState<{ regions: Array<{ id: string; name: string; count: number }>; byPoint: Record<string, string> } | null>(null);
@@ -180,6 +191,15 @@ function TcmApp() {
     return map;
   }, [pointDetails, pointClassics]);
 
+  // 条文是二级数据（首屏后加载）：如果卡片已经打开，补进去，避免「古籍 tab 空白」
+  useEffect(() => {
+    if (!pointClassics.size || !callouts.length) return;
+    setCallouts((prev) => prev.map((c) => {
+      const list = pointClassics.get(c.code);
+      return list && list.length ? { ...c, classics: list } : c;
+    }));
+  }, [pointClassics]);
+
   // 本经序位（第 N 穴 / 共 M 穴）：来自 meridian-info 的 points[].index，
   // 卡片与导航都用它——不再依赖 data://points 是否下发 point_index。
   const pointSeq = useMemo(() => {
@@ -199,16 +219,87 @@ function TcmApp() {
       pointIndex: pointSeq.get(d.code)?.index,
     })), [pointDetails, pointSeq]);
 
+  const clickStartRef = useRef(0);
+  // 点击 → 卡片 commit 的 JS 耗时（不含 3D 重绘）
+  useEffect(() => {
+    if (callouts.length && clickStartRef.current) {
+      const perf: any = ((window as any).__perf ||= {});
+      perf.lastClickToCardMs = +(performance.now() - clickStartRef.current).toFixed(2);
+      clickStartRef.current = 0;
+    }
+  }, [callouts]);
+
   const toastTimerRef = useRef<number | null>(null);
+  /** toast 序号：连续弹条时，旧 rAF 不得再起计时器 */
+  const toastSeqRef = useRef(0);
   const showToast = useCallback((msg: string) => {
+    const seq = ++toastSeqRef.current;
     setToast(msg);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2200);
+    // 计时从「真的画出来」之后才开始。3D 场景在弱 GPU/软件渲染下可能阻塞主线程数秒，
+    // 若一 setState 就起 2.2s 计时器，用户（和测试）会在画面解锁前就永远错过这条提示。
+    requestAnimationFrame(() => {
+      if (seq !== toastSeqRef.current) return;
+      requestAnimationFrame(() => {
+        if (seq !== toastSeqRef.current) return;
+        toastTimerRef.current = window.setTimeout(() => {
+          if (seq === toastSeqRef.current) setToast(null);
+        }, 6000);
+      });
+    });
   }, []);
 
   const sendControl = (action: "zoomIn" | "zoomOut" | "reset" | "rotateLeft" | "rotateRight" | "focus" | "view" | "frame", target?: [number, number, number], view?: "front" | "back" | "left" | "right", distance?: number) => {
     setControlCmd({ action, target, view, distance, nonce: Date.now() });
   };
+
+  /** 3D 覆盖层的只读 API（screenOf / anchorWorldOf）；覆盖层创建后赋值 */
+  const overlayApiRef = useRef<{
+    screenOf?: (code: string) => { x: number; y: number; z: number } | null;
+    anchorWorldOf?: (code: string) => [number, number, number] | null;
+  } | null>(null);
+
+  /**
+   * 把一组穴放进画面。
+   *
+   * 症状/病名/指南的穴位可能分布在背面、腿后或手臂外侧；只高亮不取景，
+   * 用户看到的仍是「原来的机位 + 几个看不到的点」。这里按包围盒给一次 frame：
+   * 前后左右由坐标主轴决定，距离由包围球半径 / tan(fov/2) 推。
+   */
+  const frameCodes = useCallback((codes: string[]) => {
+    const pts = codes.map((c) => pointDetails.get(c)?.position).filter(Boolean) as Array<[number, number, number]>;
+    if (pts.length === 0) return;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    let sx = 0, sy = 0, sz = 0;
+    for (const p of pts) {
+      minX = Math.min(minX, p[0]); maxX = Math.max(maxX, p[0]);
+      minY = Math.min(minY, p[1]); maxY = Math.max(maxY, p[1]);
+      minZ = Math.min(minZ, p[2]); maxZ = Math.max(maxZ, p[2]);
+      sx += p[0]; sy += p[1]; sz += p[2];
+    }
+    const n = pts.length;
+    const cx = sx / n, cy = sy / n, cz = sz / n;
+    const spreadX = maxX - minX, spreadY = maxY - minY, spreadZ = maxZ - minZ;
+    const radius = Math.max(0.18, Math.hypot(spreadX / 2, spreadY / 2, spreadZ / 2) + 0.12);
+    // 主轴决定机位：背面（z<0）看背，侧面（|x|>|z|）看侧，其余看正
+    const view: "front" | "back" | "left" | "right" =
+      Math.abs(cz) > Math.abs(cx) ? (cz < 0 ? "back" : "front") : (cx > 0 ? "right" : "left");
+    const dist = Math.min(2.6, Math.max(0.6, (radius / Math.tan(Math.PI / 8)) * 1.15));
+    sendControl("frame", [cx, cy, cz], view, dist);
+  }, [pointDetails]);
+
+  /** 当前屏内可见的高亮穴不足一半时，才自动取景（不打断用户已经调好的视角） */
+  const ensureCodesVisible = useCallback((codes: string[]) => {
+    if (codes.length < 2) return;
+    const api = overlayApiRef.current;
+    const w = window.innerWidth, h = window.innerHeight;
+    let onScreen = 0;
+    for (const c of codes) {
+      const p = api?.screenOf?.(c);
+      if (p && p.x > 24 && p.x < w - 24 && p.y > 70 && p.y < h - 100) onScreen++;
+    }
+    if (onScreen < Math.ceil(codes.length * 0.5)) frameCodes(codes);
+  }, [frameCodes]);
 
   // 区域过滤：把「区域 id」翻译成「穴位 code 集合」交给覆盖层
   // 必须与列表口径一致：重复登记项（EX-HN3 印堂）不在 3D 里，若算进来，chip/列表/3D 三处数字会不同
@@ -307,16 +398,24 @@ function TcmApp() {
   };
 
   const selectSymptom = (symptom: string) => {
+    stopTraceIfAny();
     const pts = relations?.symptoms?.[symptom]?.points ?? [];
     setScopeSymptom(symptom);
     setScopeDisease(null);
     setHighlightedPoints(pts);
     setHighlightedMeridian(null);
+    setSoloMeridian(false);
+    setShowPoints(true);
+    setAiResult(null);
+    setCallouts([]);
     showToast(`${symptom} · ${pts.length} 穴`);
+    // 等一帧让高亮生效再判断是否取景（背面/肢体后侧的穴只高亮是看不见的）
+    window.setTimeout(() => ensureCodesVisible(pts), 180);
   };
 
   /** 古籍病名：高亮该方全部穴位，并把出处放进 toast（学中医必须知道这条从哪来） */
   const selectDisease = (id: string) => {
+    stopTraceIfAny();
     const d = relations?.diseases?.find((x) => x.id === id);
     if (!d) return;
     const pts = d.points.map((p) => p.code);
@@ -324,7 +423,12 @@ function TcmApp() {
     setScopeSymptom(null);
     setHighlightedPoints(pts);
     setHighlightedMeridian(null);
+    setSoloMeridian(false);
+    setShowPoints(true);
+    setAiResult(null);
+    setCallouts([]);
     showToast(`${d.nameSimp} · ${pts.length} 穴　${d.sourceName ?? ""}`);
+    window.setTimeout(() => ensureCodesVisible(pts), 180);
   };
 
   // ---- 循行：按穴序依次点亮 ----
@@ -346,17 +450,30 @@ function TcmApp() {
   /**
    * 自动推进（620ms/穴）。暂停/单步与自动播放共用同一份 traceRef，
    * 所以「暂停 → 继续」从当前 step 接着走，而不是重头。
+   *
+   * 按墙钟补齐：3D 渲染在弱 GPU/headless 下会阻塞主线程，setInterval 的回调会被推迟；
+   * 若只 `step+1`，一次 3s 的阻塞会让循行落后 4 穴（实测 2s 只走 1 穴）。
+   * 这里记录上次推进时间，回调时按 elapsed/620 补步。
    */
   const runTraceTimer = useCallback(() => {
     clearTraceTimer();
+    traceTimerLastRef.current = performance.now();
     traceTimerRef.current = window.setInterval(() => {
       const cur = traceRef.current;
-      if (!cur || cur.paused) return;
-      const next = cur.step + 1;
-      if (next >= cur.order.length) {
+      if (!cur || cur.paused) { traceTimerLastRef.current = performance.now(); return; }
+      const now = performance.now();
+      const steps = Math.floor((now - traceTimerLastRef.current) / 620);
+      if (steps <= 0) return;
+      traceTimerLastRef.current += steps * 620;
+
+      const last = cur.order.length - 1;
+      const next = Math.min(last, cur.step + steps);
+      // 累积点亮：走过的穴位保持亮，形成「一条被走完的经」
+      setHighlightedPoints(cur.order.slice(0, next + 1));
+      if (next >= last) {
         clearTraceTimer();
         // 走完停在最后一穴：保留全亮，给学习者一个「这条经走完了」的状态
-        const done = { ...cur, step: cur.order.length - 1, paused: true };
+        const done = { ...cur, step: last, paused: true };
         traceRef.current = done;
         setTrace(done);
         return;
@@ -364,9 +481,7 @@ function TcmApp() {
       const ns = { ...cur, step: next };
       traceRef.current = ns;
       setTrace(ns);
-      // 累积点亮：走过的穴位保持亮，形成「一条被走完的经」
-      setHighlightedPoints(cur.order.slice(0, next + 1));
-    }, 620);
+    }, 120);
   }, [clearTraceTimer]);
 
   /** 真正退出：Esc / 点穴 / 换经 / 关经卷 —— 必须把 trace 清掉，否则粗线与幽灵高亮会留着 */
@@ -429,6 +544,8 @@ function TcmApp() {
     setScopeSymptom(null);
     setScopeDisease(null);
     showToast(`循行 ${MERIDIAN_NAMES[id] ?? id} · 1/${order.length}`);
+    // 开始循行先把整条经放进画面：否则从「聚焦某穴后放大的机位」开始，当前穴可能在屏幕外
+    frameCodes(order);
     runTraceTimer();
   }, [traceOrder, stopTrace, runTraceTimer, showToast]);
 
@@ -606,6 +723,7 @@ function TcmApp() {
 
   // 稳定引用，避免教学覆盖层在每次渲染时被销毁重建
   const onPointClick = useCallback((code: string) => {
+    clickStartRef.current = performance.now();
     // 自测中点击 = 作答，不弹卡片（否则卡片上有穴名，等于给答案）
     if (quizRef.current) {
       // 揭晓态：已经在看答案了，再点穴位不该继续判分
@@ -635,11 +753,25 @@ function TcmApp() {
   }, [stopTraceIfAny]);
 
   const linkageRef = useRef<LinkageEngine | null>(null);
-  const sceneRef = useRef<T.Scene | null>(null);
-  const cameraRef = useRef<T.PerspectiveCamera | null>(null);
-  const rendererRef = useRef<T.WebGLRenderer | null>(null);
+  const sceneRef = useRef<Scene | null>(null);
+  const cameraRef = useRef<PerspectiveCamera | null>(null);
+  const rendererRef = useRef<WebGLRenderer | null>(null);
   // 按需重绘入口：覆盖层改完 Three 对象后请求补画一帧（渲染是 dirty-flag）
   const invalidateRef = useRef<(() => void) | null>(null);
+
+  /**
+   * 浮层坐标的唯一事实源：canvas 的真实矩形。
+   *
+   * 之前卡片/名牌用 `window.innerWidth/Height` 的 React 快照，射线/标记用 canvas rect；
+   * 宿主改 iframe、浏览器缩放、DPR 变化时两者会不同步 → 引线漂移。
+   * 这里每帧现读，宽度/高度永远和渲染器一致。
+   */
+  const getCanvasRect = useCallback(() => {
+    const el = rendererRef.current?.domElement;
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { width: r.width, height: r.height };
+  }, []);
 
   const [atlas, setAtlas] = useState<any>(null);
   const [bodyData, setBodyData] = useState<ArrayBuffer | null>(null);
@@ -941,8 +1073,10 @@ function TcmApp() {
   const meridianDataMissing = !!highlightedMeridian && !meridianInfo;
   // 底栏在窄窗口会折成两行（58px），56 会让经卷压住底栏 → 固定留 78
   const scrollBottom = immersive ? 16 : 78;
-  /** 经卷实际高度 = min(280, 34vh)，卡片据此让位 */
-  const scrollHeight = meridianScrollVisible ? Math.min(280, Math.round(viewport.height * 0.34)) : 0;
+  /** 经卷实际高度：与 meridian-scroll 同源；开卡或循行时让位（回 280px，给主体/名牌留空间） */
+  const scrollHeight = meridianScrollVisible
+    ? meridianScrollHeight(viewport.height, callouts.length > 0 || !!trace)
+    : 0;
 
 
   useEffect(() => {
@@ -1061,73 +1195,88 @@ function TcmApp() {
   }, [app, dialogVisible, selectionContext]);
 
   // Load data via readServerResource（免授权；callServerTool 会触发 WorkBuddy 授权弹窗）
-  // body 分块串行加载（服务端已 512KB 分块 + base64 预编码缓存，块数由 31 降至 16）
+  // 2026-11-28 性能：manifest/atlas 并行；body 16 块按 6 并发；穴位/关系/古籍等资源与 body 同时读。
+  // 旧版是「16 块串行 → 再 9 个资源串行」，首屏实测 15.9s（headless），串行 round-trip 是主因之一。
   useEffect(() => {
     if (!app) return;
     let cancelled = false;
+    const perf: any = ((window as any).__perf ||= {});
+    perf.load ||= {};
+    const tAll = performance.now();
+    perf.load._start = Math.round(tAll);
 
     const base64ToBytes = (base64: string): Uint8Array =>
       Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
+    const readJson = async (uri: string, fallback: string) => {
+      const r: any = await app.readServerResource({ uri });
+      const raw = r?.contents?.[0]?.text;
+      try { return raw ? JSON.parse(raw) : JSON.parse(fallback); } catch { return JSON.parse(fallback); }
+    };
 
     (async () => {
       try {
-        // manifest：body 分块数 + 古籍列表
         updateProgress(5);
-        const manifestRes: any = await app.readServerResource({ uri: "data://manifest" });
-        const manifest = JSON.parse(manifestRes?.contents?.[0]?.text ?? "{}");
+        const tBoot = performance.now();
+        const manifest = await readJson("data://manifest", "{}");
+        const atlasJson = await readJson(manifest.skin ? "data://model/integumentary/atlas" : "data://atlas", "{}");
+        manifestRef.current = manifest;
+        if (!cancelled) setAtlas(atlasJson);
         updateProgress(10);
+        perf.load.manifestAtlas = Math.round(performance.now() - tBoot);
 
-        // atlas 索引
-        const atlasRes: any = await app.readServerResource({ uri: "data://atlas" });
-        if (!cancelled) setAtlas(JSON.parse(atlasRes?.contents?.[0]?.text ?? "{}"));
-        updateProgress(15);
+        // 只加载皮肤系统（integumentary）；骨骼在用户点「骨骼」时再拉
+        const skinMeta = manifest.skin;
+        const totalChunks: number = skinMeta?.totalChunks ?? manifest.body?.totalChunks ?? 0;
+        const bodyUri = (c: number) => skinMeta
+          ? `data://model/integumentary/${c}`
+          : `data://body/${c}`;
+        const chunkBytes: Uint8Array[] = new Array(totalChunks);
+        let done = 0;
+        const tBody = performance.now();
+        const bodyPromise = (async () => {
+          const CONC = Math.min(6, Math.max(1, totalChunks));
+          const worker = async (start: number) => {
+            for (let c = start; c < totalChunks; c += CONC) {
+              const r: any = await app.readServerResource({ uri: bodyUri(c) });
+              const raw = r?.contents?.[0]?.text;
+              let base64: string | null = null;
+              if (typeof raw === "string") {
+                try { base64 = JSON.parse(raw).base64; } catch { base64 = raw; }
+              }
+              if (base64) chunkBytes[c] = base64ToBytes(base64);
+              done++;
+              // 10..55：body 进度；与下方资源进度取 max，不会回退
+              updateProgress(10 + Math.round((done / Math.max(1, totalChunks)) * 45));
+            }
+          };
+          await Promise.all(Array.from({ length: CONC }, (_, i) => worker(i)));
+          let totalBytes = 0;
+          for (const a of chunkBytes) totalBytes += a?.length ?? 0;
+          const bytes = new Uint8Array(totalBytes);
+          let offset = 0;
+          for (const a of chunkBytes) { if (a) { bytes.set(a, offset); offset += a.length; } }
+          if (!cancelled) { setBodyData(bytes.buffer); updateProgress(70); }
+          perf.load.body = Math.round(performance.now() - tBody);
+          return bytes;
+        })();
 
-        // body 二进制分块拼接（text 字段 JSON 包裹 base64，逐块解码后按字节合并）
-        const totalChunks: number = manifest.body?.totalChunks ?? 0;
-        const chunkBytes: Uint8Array[] = [];
-        let totalBytes = 0;
-        for (let c = 0; c < totalChunks; c++) {
-          const r: any = await app.readServerResource({ uri: `data://body/${c}` });
-          let base64: string | null = null;
-          const raw = r?.contents?.[0]?.text;
-          if (typeof raw === "string") {
-            try { base64 = JSON.parse(raw).base64; } catch { base64 = raw; }
-          }
-          if (base64) {
-            const arr = base64ToBytes(base64);
-            chunkBytes.push(arr);
-            totalBytes += arr.length;
-          }
-          updateProgress(15 + Math.round(((c + 1) / totalChunks) * 45));
-        }
-        const bytes = new Uint8Array(totalBytes);
-        let offset = 0;
-        for (const chunk of chunkBytes) {
-          bytes.set(chunk, offset);
-          offset += chunk.length;
-        }
-        if (!cancelled) setBodyData(bytes.buffer);
-        updateProgress(70);
-
-        // 表面投影（标准 + 奇穴）
-        const [msRes, esRes]: any[] = await Promise.all([
-          app.readServerResource({ uri: "data://meridian-surface" }),
-          app.readServerResource({ uri: "data://extra-surface" }),
+        // 与 body 同时读「首屏就要用」的资源。书目/条文/指南是二级页面数据，
+        // 拆到首屏之后再拉，避免大 JSON 拖慢穴位与经络出现。
+        const [ms, es, ptsData, relData, regData, miData] = await Promise.all([
+          readJson("data://meridian-surface", '{"points":[],"paths":[]}'),
+          readJson("data://extra-surface", '{"points":[]}'),
+          readJson("data://points", '{"points":[]}'),
+          readJson("data://relations", '{"symptoms":{},"principles":{},"pointRelations":{}}'),
+          readJson("data://regions", '{"regions":[],"byPoint":{}}'),
+          readJson("data://meridian-info", "null"),
         ]);
         if (!cancelled) {
-          const ms = JSON.parse(msRes?.contents?.[0]?.text ?? '{"points":[],"paths":[]}');
-          const es = JSON.parse(esRes?.contents?.[0]?.text ?? '{"points":[]}');
           setMeridianSurface({
             points: [...(ms.points || []), ...(es.points || [])],
             paths: ms.paths || [],
           });
-        }
-        updateProgress(85);
+          updateProgress(78);
 
-        // 穴位坐标 + 完整信息（名称/穴类/定位/主治，本地一次性加载）
-        const ptsRes: any = await app.readServerResource({ uri: "data://points" });
-        if (!cancelled) {
-          const ptsData = JSON.parse(ptsRes?.contents?.[0]?.text ?? '{"points":[]}');
           if (ptsData.points) {
             // 重复登记项不进 3D：EX-HN3 印堂 与 GV24+ 相差 17cm，两个点同时出现在额头
             setPoints(ptsData.points.filter((p: any) => !p.duplicateOf));
@@ -1162,46 +1311,29 @@ function TcmApp() {
             }
             setPointDetails(details);
           }
+          updateProgress(88);
+          setRelations(relData);
+          setRegions(regData);
+          setMeridianInfo(miData);
+          updateProgress(92);
         }
-        updateProgress(95);
+        perf.load.otherResources = Math.round(performance.now() - tBoot);
+        await bodyPromise;
+        perf.load.total = Math.round(performance.now() - tAll);
 
-        // 知识关系图（症状/原理/配伍/表里经），关系跳转零网络往返
-        const relRes: any = await app.readServerResource({ uri: "data://relations" });
-        if (!cancelled) setRelations(JSON.parse(relRes?.contents?.[0]?.text ?? '{"symptoms":{},"principles":{},"pointRelations":{}}'));
-        updateProgress(98);
-
-        // 身体区域归一化表（区域过滤用）
-        const regRes: any = await app.readServerResource({ uri: "data://regions" });
-        if (!cancelled) setRegions(JSON.parse(regRes?.contents?.[0]?.text ?? '{"regions":[],"byPoint":{}}'));
-
-        // 古籍书目（阅读器导航用）
-        const booksRes: any = await app.readServerResource({ uri: "data://books" });
-        if (!cancelled) {
-          try {
-            const m = JSON.parse(booksRes?.contents?.[0]?.text ?? '{"books":[]}');
-            setBooks(m.books ?? []);
-          } catch { setBooks([]); }
-        }
-
-        // 经络属性 + 病候 + 本经穴序（经络卡用）
-        const miRes: any = await app.readServerResource({ uri: "data://meridian-info" });
-        if (!cancelled) {
-          try { setMeridianInfo(JSON.parse(miRes?.contents?.[0]?.text ?? "null")); } catch { setMeridianInfo(null); }
-        }
-
-        // 按穴古籍条文（多书）：一次下发，本地按 code 索引
-        const clsRes: any = await app.readServerResource({ uri: "data://point-classics" });
-        if (!cancelled) {
-          const data = JSON.parse(clsRes?.contents?.[0]?.text ?? '{"byPoint":{}}');
-          setPointClassics(new Map(Object.entries(data.byPoint ?? {})));
-        }
-
-        // 现代循证指南（病名/取穴/操作/疗程/GRADE）
-        const glRes: any = await app.readServerResource({ uri: "data://clinical-guidelines" });
-        if (!cancelled) {
-          const data = JSON.parse(glRes?.contents?.[0]?.text ?? "null");
-          setGuidelines(data?.guides ? { count: data.count, diseases: data.diseases ?? [], guides: data.guides } : null);
-        }
+        // 二级页面数据：首屏之后后台加载，不阻塞穴位/经络交互
+        const tDeferred = performance.now();
+        Promise.all([
+          readJson("data://books", '{"books":[]}'),
+          readJson("data://point-classics", '{"byPoint":{}}'),
+          readJson("data://clinical-guidelines", "null"),
+        ]).then(([booksData, clsData, glData]) => {
+          if (cancelled) return;
+          setBooks(booksData.books ?? []);
+          setPointClassics(new Map(Object.entries(clsData.byPoint ?? {})));
+          setGuidelines(glData?.guides ? { count: glData.count, diseases: glData.diseases ?? [], guides: glData.guides } : null);
+          perf.load.deferred = Math.round(performance.now() - tDeferred);
+        }).catch((e) => console.error("deferred data failed:", e));
       } catch (e) {
         console.error("load data via resource failed:", e);
         setLoadError(e instanceof Error ? `${e.message}` : String(e));
@@ -1211,6 +1343,44 @@ function TcmApp() {
 
     return () => { cancelled = true; };
   }, [app, reloadNonce]);
+
+  /** 骨骼按需加载：皮肤加载完成后再拉 skeletal 系统（约 6.6MB） */
+  const loadSkeleton = useCallback(async () => {
+    if (!app || skeletonModel || skeletonLoadingRef.current) return;
+    skeletonLoadingRef.current = true;
+    setSkeletonLoading(true);
+    showToast("骨骼加载中…");
+    try {
+      const meta = manifestRef.current?.skeleton;
+      if (!meta?.totalChunks) throw new Error("manifest 缺少 skeleton");
+      const readJson = async (uri: string, fallback: string) => {
+        const r: any = await app.readServerResource({ uri });
+        const raw = r?.contents?.[0]?.text;
+        try { return raw ? JSON.parse(raw) : JSON.parse(fallback); } catch { return JSON.parse(fallback); }
+      };
+      const [atlas, ...parts] = await Promise.all([
+        readJson("data://model/skeletal/atlas", "{}"),
+        ...Array.from({ length: meta.totalChunks }, (_, i) => readJson(`data://model/skeletal/${i}`, "{}")),
+      ]);
+      const chunks: Uint8Array[] = parts.map((p: any) => {
+        let b64 = p?.base64;
+        if (typeof b64 !== "string") b64 = "";
+        return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      });
+      const bytes = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+      let offset = 0;
+      for (const c of chunks) { bytes.set(c, offset); offset += c.length; }
+      setSkeletonModel({ atlas, data: bytes.buffer });
+      showToast("骨骼已加载");
+    } catch (e) {
+      console.error("skeleton load failed:", e);
+      setShowSkeleton(false);
+      showToast("骨骼模型加载失败");
+    } finally {
+      skeletonLoadingRef.current = false;
+      setSkeletonLoading(false);
+    }
+  }, [app, skeletonModel, showToast]);
 
   // 古籍正文：有新书目就读「某书某卷」的原文；否则退回旧摘录页
   useEffect(() => {
@@ -1258,6 +1428,7 @@ function TcmApp() {
     soloMeridian, invalidateRef,
     scopeCodes, aiPoints: aiPointSet, pointColors,
     trace: traceProp,
+    suppressedTagCodes: callouts.map((c) => c.code),
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
     onTags: setNameTags,
@@ -1265,11 +1436,10 @@ function TcmApp() {
   visibleCodesRef.current = overlayApi.getVisibleCodes;
   pickableCodesRef.current = overlayApi.getPickableCodes;
   pickableCodeRef.current = overlayApi.isPickable;
+  overlayApiRef.current = overlayApi;
 
   if (error) return <div style={{ padding: 20, color: "#ff6b6b" }}>错误: {error.message}</div>;
   if (!app) return <div style={{ color: "#65d9eb", padding: 20 }}>Connecting...</div>;
-
-  const selectedType = callouts.length > 0 ? "point" : highlightedMeridian ? "meridian" : "none";
 
   return (
     <div style={{ width: "100vw", height: "100vh", background: "#1a1a2e", position: "relative" }}>
@@ -1305,10 +1475,15 @@ function TcmApp() {
       <BodyViewer3D
         atlas={atlas}
         bodyData={bodyData}
-        onReady={() => updateProgress(100)}
+        onReady={() => {
+          updateProgress(100);
+          const p = (window as any).__perf?.load;
+          if (p?._start) p.firstReady = Math.round(performance.now() - p._start);
+        }}
         onError={(msg) => console.error(msg)}
         sceneRef={sceneRef} cameraRef={cameraRef} rendererRef={rendererRef}
         showSkeleton={showSkeleton}
+        skeleton={skeletonModel}
         controlCmd={controlCmd}
         invalidateRef={invalidateRef}
         onContextChange={setGpuLost}
@@ -1319,6 +1494,8 @@ function TcmApp() {
         camera={cameraRef.current}
         canvasWidth={viewport.width}
         canvasHeight={viewport.height}
+        getCanvasRect={getCanvasRect}
+        anchorWorldOf={overlayApi.anchorWorldOf}
         leftInset={browseOpen ? 272 : 0}
         rightInset={bookOpen ? Math.round(viewport.width * bookWidth) : 0}
         pointSeq={pointSeq}
@@ -1357,6 +1534,7 @@ function TcmApp() {
         camera={cameraRef.current}
         canvasWidth={viewport.width}
         canvasHeight={viewport.height}
+        getCanvasRect={getCanvasRect}
         leftInset={browseOpen ? 272 : 0}
         rightInset={bookOpen ? Math.round(viewport.width * bookWidth) : 0}
         topInset={quiz ? 96 : (scopeRegion || aiResult ? 84 : 50)}
@@ -1385,6 +1563,7 @@ function TcmApp() {
       <MeridianScroll
         selectedId={highlightedMeridian}
         data={meridianInfo}
+        height={meridianScrollVisible ? scrollHeight : undefined}
         leftInset={browseOpen ? 284 : 56}
         bottomInset={scrollBottom}
         tracing={!!trace}
@@ -1470,7 +1649,7 @@ function TcmApp() {
 
       {/* 批量点亮提示 toast */}
       {toast && (
-        <div style={{
+        <div data-toast="" style={{
           position: "absolute", top: 12, left: "50%", transform: "translateX(-50%)",
           padding: "8px 18px", background: "rgba(20,20,36,0.92)", color: "#efb36a",
           borderRadius: 8, fontSize: 13, pointerEvents: "none", zIndex: 30,
@@ -1481,11 +1660,7 @@ function TcmApp() {
       )}
 
       {!immersive && <BottomBar
-        tool={"none" as ToolId}
-        onToolChange={() => {}}
-        selectedType={selectedType as "point" | "meridian" | "none"}
-        meridianFocused={!!highlightedMeridian}
-        onDetail={() => callouts[0] && callbacks.setCalloutMode(callouts[0].code, "expanded")}
+        onBrowse={() => setPanel("browse")}
         onQuiz={() => {
           if (quiz) { setQuiz(null); quizPoolRef.current = null; return; }
           // 先按「当前在学什么」快照出题池，再复位相机：
@@ -1498,9 +1673,7 @@ function TcmApp() {
         quizActive={!!quiz}
         onLibrary={() => linkageRef.current?.dispatch({ type: "book_requested" })}
         onAsk={() => setDialogVisible(true)}
-        onBrowseLens={(lens) => { setBrowseLens(lens); setPanel("browse"); }}
         browseOpen={browseOpen}
-        browseLens={browseLens}
       />}
 
       {/* 浏览抽屉：症状 / 部位 / 经络 / 穴位（四视角互斥，搜索跨视角） */}
@@ -1519,12 +1692,22 @@ function TcmApp() {
         guidelineDiseases={guidelines?.diseases ?? []}
         scopeGuideline={selectedGuideline}
         onSelectGuideline={(id) => {
+          stopTraceIfAny();
           const g = guidelines?.guides.find((x) => x.id === id);
           setSelectedGuideline(id);
           // 联动 3D：点亮该指南推荐的穴位（走「选中」通道，snapshot.selected 可断言）
           const codes = (g?.points ?? []).map((p) => p.code);
           setHighlightedPoints(codes);
-          if (codes.length) showToast(`指南推荐 ${codes.length} 穴已点亮`);
+          setHighlightedMeridian(null);
+          setSoloMeridian(false);
+          setShowPoints(true);
+          setAiResult(null);
+          setCallouts([]);
+          if (codes.length) {
+            showToast(`指南推荐 ${codes.length} 穴已点亮`);
+            // 推荐穴可能在背面/腿后；只高亮不取景等于没点亮
+            window.setTimeout(() => ensureCodesVisible(codes), 180);
+          }
         }}
         regions={regions}
         regionCounts={regionCounts}
@@ -1553,10 +1736,14 @@ function TcmApp() {
           border: "1px solid rgba(101,217,235,0.14)", backdropFilter: "blur(10px)",
         }}>
           <button
-            onClick={() => setShowSkeleton(!showSkeleton)}
-            title={showSkeleton ? "切回皮肤" : "切到骨骼（皮肤半透明）"}
+            onClick={() => {
+              if (showSkeleton) { setShowSkeleton(false); return; }
+              setShowSkeleton(true);
+              if (!skeletonModel) void loadSkeleton();
+            }}
+            title={showSkeleton ? "切回皮肤" : "切到骨骼（皮肤半透明；首次切换按需加载）"}
             style={viewBtn(showSkeleton)}
-          >{showSkeleton ? "骨骼" : "皮肤"}</button>
+          >{skeletonLoading ? "骨骼…" : showSkeleton ? "骨骼" : "皮肤"}</button>
           <button onClick={toggleDisplayMode} title="全屏 / 退出全屏" style={viewBtn(false)}>
             {isDomFullscreen || immersive || displayMode === "fullscreen" ? "退全屏" : "全屏"}
           </button>
@@ -1597,6 +1784,24 @@ function TcmApp() {
           <div style={statusChip("range")} data-scope-bar="">
             <span>只看：{regions?.regions.find((r) => r.id === scopeRegion)?.name ?? scopeRegion}</span>
             <button onClick={() => applyRegion(null)} style={statusClose} aria-label="清除范围过滤">×</button>
+          </div>
+        )}
+        {scopeSymptom && (
+          <div style={statusChip("symptom")} data-scope-bar="" data-scope-kind="symptom">
+            <span>症状：{scopeSymptom} · {highlightedPoints.length} 穴</span>
+            <button
+              onClick={() => { setScopeSymptom(null); setHighlightedPoints([]); }}
+              style={statusClose} aria-label="清除症状高亮"
+            >×</button>
+          </div>
+        )}
+        {scopeDisease && (
+          <div style={statusChip("disease")} data-scope-bar="" data-scope-kind="disease">
+            <span>病名：{relations?.diseases?.find((d) => d.id === scopeDisease)?.nameSimp ?? scopeDisease} · {highlightedPoints.length} 穴</span>
+            <button
+              onClick={() => { setScopeDisease(null); setHighlightedPoints([]); }}
+              style={statusClose} aria-label="清除病名高亮"
+            >×</button>
           </div>
         )}
         {aiResult && (
@@ -1657,6 +1862,7 @@ function TcmApp() {
           if (pts.length) {
             setHighlightedPoints(pts);
             linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
+            window.setTimeout(() => ensureCodesVisible(pts), 180);
           }
         }}
         onAnswerPointClick={(code) => {
@@ -1709,14 +1915,18 @@ const presetBtn: React.CSSProperties = {
   cursor: "pointer", fontSize: 12, fontFamily: "system-ui", padding: 0,
 };
 
-const statusChip = (kind: "range" | "ai"): React.CSSProperties => ({
-  display: "flex", alignItems: "center", gap: 8, pointerEvents: "auto",
-  padding: "5px 8px 5px 14px", borderRadius: 16, fontSize: 12.5, fontFamily: "system-ui",
-  background: kind === "ai" ? "rgba(120,60,96,0.88)" : "rgba(20,20,36,0.9)",
-  color: kind === "ai" ? "#ffd7e6" : "#9fe8f5",
-  border: `1px solid ${kind === "ai" ? "rgba(229,143,176,0.55)" : "rgba(101,217,235,0.3)"}`,
-  backdropFilter: "blur(10px)",
-});
+const statusChip = (kind: "range" | "ai" | "symptom" | "disease"): React.CSSProperties => {
+  const ai = kind === "ai";
+  const warm = kind === "symptom" || kind === "disease";
+  return {
+    display: "flex", alignItems: "center", gap: 8, pointerEvents: "auto",
+    padding: "5px 8px 5px 14px", borderRadius: 16, fontSize: 12.5, fontFamily: "system-ui",
+    background: ai ? "rgba(120,60,96,0.88)" : warm ? "rgba(92,62,28,0.9)" : "rgba(20,20,36,0.9)",
+    color: ai ? "#ffd7e6" : warm ? "#f4dfb8" : "#9fe8f5",
+    border: `1px solid ${ai ? "rgba(229,143,176,0.55)" : warm ? "rgba(200,168,107,0.6)" : "rgba(101,217,235,0.3)"}`,
+    backdropFilter: "blur(10px)",
+  };
+};
 const statusClose: React.CSSProperties = {
   border: "none", background: "transparent", color: "inherit", cursor: "pointer",
   fontSize: 15, lineHeight: 1, padding: "0 2px", opacity: 0.75,
