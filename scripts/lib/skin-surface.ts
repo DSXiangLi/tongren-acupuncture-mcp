@@ -1,19 +1,19 @@
 /**
  * skin-surface.ts — 皮肤网格的「最近点 + 法线」查询（构建期工具）
  *
- * 用途只有两个：`scripts/measure-skin-distance.ts`（量经络路径离皮肤多远）与
- * `scripts/snap-meridian-surface.ts`（把路径重投影回皮肤并写 normals）。
+ * 两条查询口径：
+ *   - `loadSkinSurface`：基础皮肤 `FJ2810`（5368 面），用于路径贴肤的最近点与法线；
+ *   - `loadRenderedSurface`：`body-viewer-3d.tsx` 实际合并渲染的 integumentary 全部 part
+ *     （皮肤 + 眉/发/唇/耻骨阴毛），用于「用户看到的体表」上的可见性/投影基准。
  *
  * 为什么需要：`data/models/meridian-surface.json` 来自 tcm-3d 的预投影，
  * 顶点被烘成「恒定离肤 4mm」（实测 med 0.0040 / 世界单位≈米），那是给 1px 线框防 z-fighting 用的。
  * 现在经络是有半径的管子，4mm 的空隙会变成一条看得见的「浮桥」，所以必须把顶点贴回皮肤，
  * 并把法线一起存进数据 —— 运行时按管半径沿法线把管子顶出（P + N × 0.55r），才能半埋半露地「长在」体表。
- *
- * 数据口径：皮肤面 = `atlas-simple.json` 里 `system === "integumentary"` 且 `id === "FJ2810"`（Skin，5368 面）。
- * 不含眉毛/嘴唇/头发/阴毛——它们不是体表定位基准。
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import * as T from "three";
 
 export interface SkinSurface {
   /** 三角形顶点坐标，每 9 个 float 一个三角形 */
@@ -39,29 +39,55 @@ export interface Hit {
 /** 读模型与 atlas，返回皮肤三角面（含顶点法线） */
 export function loadSkinSurface(root = process.cwd()): SkinSurface {
   const atlas = JSON.parse(readFileSync(join(root, "data/models/atlas-simple.json"), "utf-8"));
-  const buf = readFileSync(join(root, "data/models/body-simple.bin"));
-  const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+  const ab = readModelBuffer(root);
 
   const skin = (atlas.parts ?? []).find((p: any) => p.id === "FJ2810" && p.system === "integumentary");
   if (!skin) throw new Error("atlas-simple.json 里找不到皮肤面 FJ2810");
+  return extractParts(ab, [skin]);
+}
 
-  const pos = new Float32Array(ab, skin.positions, skin.vertexCount * 3);
-  // 顶点法线是 Int16 归一化（three 用 normalized attribute 解回来），这里手工 /32767
-  const nrmRaw = new Int16Array(ab, skin.normals, skin.vertexCount * 3);
-  const idx = new Uint32Array(ab, skin.indices, skin.indexCount);
+/**
+ * 读「实际渲染出来的体表」：integumentary 的全部 part（皮肤 + 眉/发/唇/阴毛）。
+ *
+ * 为什么单独要这个：`body-viewer-3d.tsx` 把所有 integumentary 合并成 `body-skin` 参与深度测试，
+ * 而 `FJ2810` 只是基础皮肤。耻骨区上方的阴毛（FJ2815）比皮肤高 3–5mm，
+ * 只投到 FJ2810 的经络/穴位会被这层「皮肤色的毛」挡住（用户看到的腹前无颜色段）。
+ */
+export function loadRenderedSurface(root = process.cwd()): SkinSurface {
+  const atlas = JSON.parse(readFileSync(join(root, "data/models/atlas-simple.json"), "utf-8"));
+  const ab = readModelBuffer(root);
+  const parts = (atlas.parts ?? []).filter((p: any) => p.system === "integumentary");
+  if (!parts.length) throw new Error("atlas-simple.json 里没有 integumentary part");
+  return extractParts(ab, parts);
+}
 
-  const triCount = skin.indexCount / 3;
+function readModelBuffer(root: string): ArrayBuffer {
+  const buf = readFileSync(join(root, "data/models/body-simple.bin"));
+  return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
+}
+
+function extractParts(ab: ArrayBuffer, parts: any[]): SkinSurface {
+  let triCount = 0;
+  for (const p of parts) triCount += p.indexCount / 3;
   const tri = new Float32Array(triCount * 9);
   const triNormals = new Float32Array(triCount * 9);
-  for (let t = 0; t < triCount; t++) {
-    for (let k = 0; k < 3; k++) {
-      const v = idx[t * 3 + k];
-      tri[t * 9 + k * 3] = pos[v * 3];
-      tri[t * 9 + k * 3 + 1] = pos[v * 3 + 1];
-      tri[t * 9 + k * 3 + 2] = pos[v * 3 + 2];
-      triNormals[t * 9 + k * 3] = nrmRaw[v * 3] / 32767;
-      triNormals[t * 9 + k * 3 + 1] = nrmRaw[v * 3 + 1] / 32767;
-      triNormals[t * 9 + k * 3 + 2] = nrmRaw[v * 3 + 2] / 32767;
+  let o = 0;
+  for (const part of parts) {
+    const pos = new Float32Array(ab, part.positions, part.vertexCount * 3);
+    // 顶点法线是 Int16 归一化（three 用 normalized attribute 解回来），这里手工 /32767
+    const nrmRaw = new Int16Array(ab, part.normals, part.vertexCount * 3);
+    const idx = new Uint32Array(ab, part.indices, part.indexCount);
+    for (let t = 0; t < part.indexCount / 3; t++) {
+      for (let k = 0; k < 3; k++) {
+        const v = idx[t * 3 + k];
+        tri[o + k * 3] = pos[v * 3];
+        tri[o + k * 3 + 1] = pos[v * 3 + 1];
+        tri[o + k * 3 + 2] = pos[v * 3 + 2];
+        triNormals[o + k * 3] = nrmRaw[v * 3] / 32767;
+        triNormals[o + k * 3 + 1] = nrmRaw[v * 3 + 1] / 32767;
+        triNormals[o + k * 3 + 2] = nrmRaw[v * 3 + 2] / 32767;
+      }
+      o += 9;
     }
   }
   return { tri, triNormals, triCount };
@@ -157,6 +183,26 @@ export function closestOnSkin(s: SkinSurface, px: number, py: number, pz: number
     }
   }
   return { d: Math.sqrt(best), x: bx, y: by, z: bz, nx: bnx, ny: bny, nz: bnz };
+}
+
+/** 皮肤三角面做成 three Mesh（射线查询用；法线用顶点法线，保持与数据一致） */
+export function skinMesh(s: SkinSurface): T.Mesh {
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(s.tri, 3));
+  g.setAttribute("normal", new T.BufferAttribute(s.triNormals, 3));
+  g.computeBoundingSphere();
+  return new T.Mesh(g, new T.MeshBasicMaterial({ side: T.DoubleSide }));
+}
+
+/** 从正前方（+Z）打一条射线，返回该 (x,y) 上最靠前的皮肤点 */
+export function frontMostOnSkin(
+  mesh: T.Mesh, raycaster: T.Raycaster, x: number, y: number,
+): { x: number; y: number; z: number; nx: number; ny: number; nz: number } | null {
+  raycaster.set(new T.Vector3(x, y, 0.6), new T.Vector3(0, 0, -1));
+  const hit = raycaster.intersectObject(mesh, false)[0];
+  if (!hit) return null;
+  const n = hit.face?.normal ?? new T.Vector3(0, 0, 1);
+  return { x: hit.point.x, y: hit.point.y, z: hit.point.z, nx: n.x, ny: n.y, nz: n.z };
 }
 
 /** 统计一列距离的 med / p90 / max */

@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 import { getDB, queryAll, queryOne, closeDB } from "./db.ts";
 import { WikiReader } from "./wiki-reader.ts";
+import { buildLocationSteps } from "./location-steps.ts";
 import { WIKI_DIR, MODELS_DIR, DATA_DIR, REGIONS_PATH } from "./paths.ts";
 
 const SERVER_FILE = fileURLToPath(import.meta.url);
@@ -307,7 +308,7 @@ export function createServer(): McpServer {
   registerAppTool(server, "query_point", {
     title: "查询穴位",
     description:
-      "一次拿全一个穴位：别名/国标条款/定位与骨度/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。默认只读取数据、不改变界面；只有当用户明确要求「看看/打开这个穴」时才传 present=true。",
+      "一次拿全一个穴位：别名/国标条款/定位与取穴步骤（体位注记 + 骨度关系）/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。默认只读取数据、不改变界面；只有当用户明确要求「看看/打开这个穴」时才传 present=true。",
     inputSchema: z.object({
       code: z.string().describe("穴位代码，如 LI4、ST36"),
       classic_limit: z.number().int().min(1).max(30).optional().describe("古籍条文最多返回几条，默认 12"),
@@ -377,6 +378,11 @@ export function createServer(): McpServer {
       location: {
         region: loc?.region ?? "",
         clause: loc?.clause ?? "",
+        source: loc?.clause ? `GB/T 12346-2021 §${loc.clause}` : "",
+        pdfPage: loc?.pdf_page ?? null,
+        postureNote: loc?.posture_note ?? "",
+        // 体位注记 + ordinal 顺序的定位关系 = 取穴步骤（确定性拼接，可逐步回源）
+        steps: buildLocationSteps(loc, locRels as any[]),
         // 结构化骨度：kind 决定该看哪个字段，直接给可读文本，省得 AI 自己拼
         relations: locRels.map((r: any) => ({
           kind: r.kind,
@@ -968,16 +974,33 @@ export function createServer(): McpServer {
         catMap.get(c.point_code)!.push(c.category);
       }
 
-      // 定位区域
-      const locRows = queryAll(db, "SELECT point_code, region, clause FROM location_facts");
-      const locMap = new Map<string, { region: string; clause: string | null }>();
-      for (const l of locRows) locMap.set(l.point_code, { region: l.region, clause: l.clause });
+      // 定位区域 + 体位注记（GB/T 12346-2021 注记，50 穴有）
+      const locRows = queryAll(
+        db,
+        "SELECT point_code, region, clause, pdf_page, posture_note FROM location_facts",
+      );
+      const locMap = new Map<string, {
+        region: string; clause: string | null; pdf_page: number | null; posture_note: string | null;
+      }>();
+      for (const l of locRows) {
+        locMap.set(l.point_code, {
+          region: l.region, clause: l.clause,
+          pdf_page: l.pdf_page ?? null, posture_note: l.posture_note ?? null,
+        });
+      }
 
       // 骨度关系（"距前正中线旁开 6 寸" 这类可读事实）
       const relRows = queryAll(
         db,
-        "SELECT point_code, kind, reference, direction, cun, space, line_names, detail FROM location_relations ORDER BY point_code, ordinal",
+        "SELECT * FROM location_relations ORDER BY point_code, ordinal",
       );
+      // 原始行按穴归组，供「取穴步骤」按 ordinal 顺序拼接
+      const rawRelMap = new Map<string, any[]>();
+      for (const r of relRows) {
+        const list = rawRelMap.get(r.point_code) ?? [];
+        list.push(r);
+        rawRelMap.set(r.point_code, list);
+      }
       const relMap = new Map<string, string[]>();
       for (const r of relRows) {
         const parts: string[] = [];
@@ -1078,6 +1101,10 @@ export function createServer(): McpServer {
           standardPage: p.standard_page ?? null,
           locationClause: loc?.clause ?? "",
           locationRelations: relMap.get(p.code) ?? [],
+          postureNote: loc?.posture_note ?? "",
+          locationSteps: loc ? buildLocationSteps(loc, rawRelMap.get(p.code) ?? []) : [],
+          locationSource: loc?.clause ? `GB/T 12346-2021 §${loc.clause}` : "",
+          locationPdfPage: loc?.pdf_page ?? null,
           indicationsModern: modernMap.get(p.code)?.text ?? "",
           indicationsModernPage: modernMap.get(p.code)?.page ?? null,
           indicationsModernSource: modernMap.get(p.code)?.source ?? "",
@@ -1222,8 +1249,9 @@ export function createServer(): McpServer {
 ## 1. 穴位（实体主表）
 - 量：${points} 个（361 标准穴 + 奇穴），别名 ${aliases} 穴
 - 查询：\`search_points\`（名/别名/拼音/编码，繁简自动归一，返回歧义提示）
-- 详情：\`query_point\`（定位、骨度、穴类、国标条款、现代主治、刺灸、多书古籍、八脉、络脉、本经病候）
-- 全集：\`data://points\`（${points} 条，~180KB，**只在需要全量遍历时读**）
+- 详情：\`query_point\`（定位、取穴步骤、骨度、穴类、国标条款、现代主治、刺灸、多书古籍、八脉、络脉、本经病候）
+- 取穴步骤：体位注记（50 穴）+ 骨度/解剖关系按源序拼接，来源 GB/T 12346-2021 条款
+- 全集：\`data://points\`（${points} 条，~200KB，**只在需要全量遍历时读**）
 
 ## 2. 古籍条文
 - 量：${classics} 条 / ${classicPoints} 穴 / 书：${books}
@@ -1237,7 +1265,8 @@ export function createServer(): McpServer {
 - 量：${combos} 方 / ${diseases} 个病名（简体检索列 disease_simp）
 - 工具：\`get_combination\`（按病名繁简皆可，或按 point_code 反查该穴出现在哪些方）
 
-## 4. 主治
+## 4. 主治与取穴
+- 取穴步骤：362 标准穴（体位注记 50 条 + 656 条定位关系，来源 GB/T 12346-2021 条款）
 - 现代主治：${modern} 条（关键词级摘录；来源以 reference 列为准，WHO 2008 只提供定位，页码为 source_id 对应页）
 - 古籍刺灸：${technique} 条（刺入/灸壮/禁忌，来源《针灸甲乙经》卷三）
 - 阅读：\`query_point\` 已包含；无需单独资源

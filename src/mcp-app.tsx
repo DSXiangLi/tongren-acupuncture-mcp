@@ -97,6 +97,8 @@ function TcmApp() {
   const [highlightedMeridian, setHighlightedMeridian] = useState<string | null>(null);
   const [showPoints, setShowPoints] = useState(true);
   const [showMeridians, setShowMeridians] = useState(true);
+  /** 用户点中的是左/右哪一侧：选中穴优先显示点击侧，避免点左出右 */
+  const [preferredSide, setPreferredSide] = useState<{ code: string; side: 1 | -1 } | null>(null);
   const [showSkeleton, setShowSkeleton] = useState(false);
   // 视图状态：独显默认关（只有「从浏览列表选经」时自动开，见 highlightMeridian）
   const [soloMeridian, setSoloMeridian] = useState(false);
@@ -692,6 +694,13 @@ function TcmApp() {
     linkageRef.current?.dispatch({ type: "point_selected", code: cur.targetCode, source: "card", mode: "expanded" });
   }, [pointDetails]);
 
+  // 选择变了（AI / 自测 / 批量 / 关闭）→ 点击侧失效，回退「最正对相机」逻辑
+  useEffect(() => {
+    if (preferredSide && (highlightedPoints.length !== 1 || highlightedPoints[0] !== preferredSide.code)) {
+      setPreferredSide(null);
+    }
+  }, [highlightedPoints, preferredSide]);
+
   // 供稳定回调读取最新 quiz / 判分函数
   const visibleCodesRef = useRef<(() => string[]) | null>(null);
   const pickableCodesRef = useRef<(() => string[]) | null>(null);
@@ -703,7 +712,7 @@ function TcmApp() {
   answerQuizRef.current = answerQuiz;
 
   // 稳定引用，避免教学覆盖层在每次渲染时被销毁重建
-  const onPointClick = useCallback((code: string) => {
+  const onPointClick = useCallback((code: string, side: 1 | -1) => {
     clickStartRef.current = performance.now();
     // 自测中点击 = 作答，不弹卡片（否则卡片上有穴名，等于给答案）
     if (quizRef.current) {
@@ -717,7 +726,8 @@ function TcmApp() {
     // 点中的穴要发光（docs/design/26 §2）：3D 自己触发的点击不再走 highlightPoint
     // （那条路会顺带 focusCamera 把镜头拉过去，点一下就飞镜头很烦），所以这里只补高亮。
     setHighlightedPoints([code]);
-    linkageRef.current?.dispatch({ type: "point_selected", code, source: "3d" });
+    setPreferredSide({ code, side });
+    linkageRef.current?.dispatch({ type: "point_selected", code, source: "3d", side });
   }, [stopTraceIfAny]);
 
   const onEmptyClick = useCallback(() => {
@@ -1055,9 +1065,9 @@ function TcmApp() {
   const meridianDataMissing = !!highlightedMeridian && !meridianInfo;
   // 底栏在窄窗口会折成两行（58px），56 会让经卷压住底栏 → 固定留 78
   const scrollBottom = immersive ? 16 : 78;
-  /** 经卷实际高度：与 meridian-scroll 同源；开卡或循行时让位（回 280px，给主体/名牌留空间） */
+  /** 经卷实际高度：与 meridian-scroll 同源；只有开穴位卡时让位（循行不缩：经卷在右侧，不压人体） */
   const scrollHeight = meridianScrollVisible
-    ? meridianScrollHeight(viewport.height, callouts.length > 0 || !!trace)
+    ? meridianScrollHeight(viewport.height, callouts.length > 0)
     : 0;
   /** 经卷宽度（右下角），卡片/名牌据此避让右侧 */
   const meridianWidth = meridianScrollVisible ? meridianScrollWidth(viewport.width) : 0;
@@ -1288,6 +1298,10 @@ function TcmApp() {
                 standardPage: p.standardPage ?? null,
                 locationClause: p.locationClause ?? "",
                 locationRelations: p.locationRelations ?? [],
+                postureNote: p.postureNote ?? "",
+                locationSteps: p.locationSteps ?? [],
+                locationSource: p.locationSource ?? "",
+                locationPdfPage: p.locationPdfPage ?? null,
                 indicationsModern: p.indicationsModern ?? "",
                 indicationsModernPage: p.indicationsModernPage ?? null,
                 indicationsModernSource: p.indicationsModernSource ?? "",
@@ -1417,6 +1431,7 @@ function TcmApp() {
     soloMeridian, invalidateRef,
     scopeCodes, aiPoints: aiPointSet, pointColors,
     trace: traceProp,
+    preferredSide,
     suppressedTagCodes: callouts.map((c) => c.code),
     onPointClick: onPointClick,
     onEmptyClick: onEmptyClick,
@@ -1516,7 +1531,9 @@ function TcmApp() {
         }}
       />
 
-      {/* DOM 名牌层：hover 穴名 / 循行当前穴 / 起·止。永远停靠在屏幕边缘 + 引线，不压穴位 */}
+      {/* DOM 名牌层：hover 穴名 / 循行当前穴 / 起·止。永远停靠在屏幕边缘 + 引线，不压穴位。
+          bottomInset 只让底部工具条：经卷在右侧，已由 rightInset 横向排除；
+          把经卷高度也算进来会整屏抬升停靠位，底部的穴名牌被钳到 356px 外。 */}
       <NameTagLayer
         tags={nameTags}
         camera={cameraRef.current}
@@ -1527,7 +1544,7 @@ function TcmApp() {
         leftInset={browseOpen ? 272 : 0}
         rightInset={overlayRightInset}
         topInset={quiz ? 96 : (scopeRegion || aiResult ? 84 : 50)}
-        bottomInset={scrollBottom + scrollHeight}
+        bottomInset={scrollBottom}
       />
 
       {meridianDataMissing && (

@@ -186,7 +186,7 @@ AI 回答的同时，把**足三里和中脘一起点亮**。它说足三里是�
 | 3D 人体模型 | BodyParts3D 4.0（CC BY 4.0），经 [tcm-3d](https://github.com/JICio/tcm-3d) 简化 | 15 系统，2234 网格，228 万三角形 |
 | 穴位 3D 坐标 | tcm-3d `teaching-points.json`（MIT） | 420 穴（362 经穴 + 58 奇穴） |
 | 穴位名称与定位 | GB/T 12346-2021《经穴名称与定位》 | 按国标条款引用 |
-| 现代主治 | WHO 2008《标准针灸穴位定位》与《Chinese Acupuncture and Moxibustion》1999（经 TARA 整理） | 361 穴，带页码（关键词级摘录） |
+| 现代主治 | WHO 2008 仅提供定位；主治关键词来自《Chinese Acupuncture and Moxibustion》1999（经 TARA 整理） | 361 穴，带页码（关键词级摘录） |
 | 古籍原文 | 中医笈成（jicheng.tw）整理本（CC0） | 6 部 52 卷 100.7 万字 |
 | 古籍条文 | 《大成》《甲乙经》《资生经》《聚英》 | 1562 条 |
 | 十二经病候 | 《灵枢集注·经脉第十》 | 12 经是动/所生病 |
@@ -276,5 +276,21 @@ npm install
 - [meridian-atlas](https://github.com/aisokua/meridian-atlas)（AGPL-3.0）：穴位国标编码与结构化定位事实
 - [中医笈成](https://jicheng.tw)（CC0）：古籍全文整理本
 - BodyParts3D 4.0（CC BY 4.0）：解剖学 3D 模型数据
-- WHO 2008《标准针灸穴位定位》：现代主治事实
+- WHO 2008《标准针灸穴位定位》：定位与骨度核对（不含主治全文）
 - GB/T 12346-2021 / GB/T 40997-2021：经穴与奇穴国标
+
+---
+
+<a id="gaps"></a>
+
+## 求数据：这些内容你有吗？
+
+项目只收能回源、可授权的数据。下面几类欢迎提供：
+
+- **完整现代主治全文**（非关键词摘录）：[TARA](https://github.com/SciCrunch/TARA-Ontology-Repository) `acupoints.csv` 的 `Indications` 列授权，或《Chinese Acupuncture and Moxibustion》1999 电子文本（WHO 2008 只有定位，不含主治全文）。
+- **穴位级经验应用**：有明确出处的临床经验、教材或名医医案，能回到具体穴 + 书页。
+- **GB/T 30233-2013《腧穴主治》**：国标全文，或逐条条款 + 页码。
+- **刺灸操作**：教材操作篇、GB/T 21709 系列、WHO 培训/实践基准中的可引用事实。
+- **神经节段**：可公开引用的神经节段表。
+
+**提供方式**：开 [Issue](https://github.com/DSXiangLi/tcm-acupuncture-app/issues)，附「来源 + 卷/篇/页或 URL + 许可/授权 + 原文片段」。不会写代码也行，文本给我，我来入库。无出处、AI 生成、未声明许可的内容不收。

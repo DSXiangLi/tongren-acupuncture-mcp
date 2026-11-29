@@ -119,14 +119,15 @@ tcm-acupuncture-app/
 │   ├── migrate-search-index.ts    # 检索列 + char_simp 单字繁简表
 │   ├── migrate-duplicates.ts      # 重复穴位登记（不删行）
 │   ├── compile-relations.ts       # 关系图编译
-│   ├── snap-meridian-surface.ts  # 经络路径贴肤（重投影到皮肤 + 写 normals）
+│   ├── snap-meridian-surface.ts  # 经络路径 + 穴位/奇穴重投影到体表（写 normals）
 │   ├── bridge-meridian-gaps.ts   # 桥接 0.03–0.12m 意外小断点（贴肤插值；大断点保留）
 │   ├── bridge-meridian-front.ts  # 前腹 0.12–0.6m 大断点：皮肤网格最短路/直线贴肤兜底
 │   ├── measure-skin-distance.ts  # 经络离肤距离复测（只读）
-│   ├── lib/skin-surface.ts       # 点到皮肤最近点/法线查询（上面两个脚本共用）
+│   ├── lib/skin-surface.ts       # 皮肤/渲染体表三角面 + 最近点/前向射线查询
 │   └── audit-data.ts              # 数据覆盖审计（38 项）
 │   ├── audit-facts.ts             # 数据事实核验（48 条断言：回源/交叉/一致/语义）
 │   ├── repair-facts.ts            # 按核验结论幂等修数据（--dry 预演）
+│   ├── audit-point-coords.ts      # 显示坐标 vs 参考坐标（覆盖/串侧/贴肤/偏移）
 │   └── audit-ui-binding.ts        # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
 ├── mcp-app.html                   # 构建产物（vite-plugin-singlefile）
 ├── vite.config.ts
@@ -144,7 +145,9 @@ npm run test:e2e     # 协议层端到端（工具/资源返回）
 npm run audit        # 数据完备度审计（覆盖率够不够）
 npm run audit:facts  # 数据事实核验（值对不对，must 失败即退出 1）
 npm run audit:ui     # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
+npm run audit:coords # 显示坐标审计（库坐标 vs 参考 / 贴肤 / 左右不串侧）
 npm run audit:layout # 数据落位合规校验
+npm run snap:meridian # 经络路径 + 穴位/奇穴重投影到当前体表（改模型/坐标后先跑这个）
 npm run bridge:gaps  # 经络小断点贴肤桥接（改 meridian-surface 后跑，再 measure:skin）
 npm run bridge:front # 前腹大断点按皮肤最短路桥接（任督/背侧支脉不处理）
 npm run migrate      # 从源数据迁移到 data/tcm.db
@@ -163,7 +166,11 @@ npm run wiki         # 从数据库生成 wiki 页面 + lint
 
 完整规范与判据：**`docs/design/22-数据分层与清理规范.md`**
 落位校验：`npm run audit:layout`（10 条断言：书目/卷、wiki 无摘录、ref 登记、脚本有效、书 id 一致、运行时不引 AGPL、README 登记、经络路径贴肤）
-经络几何：`data/models/meridian-surface.json` 顶点已贴皮肤并带 `normals`；改动后跑 `npm run measure:skin` 复核（med 应 ≈0）
+经络几何：`data/models/meridian-surface.json` 顶点已贴皮肤并带 `normals`；改动后跑 `npm run measure:skin` 复核（量渲染体表，含阴毛层；med 应 ≈0）
+显示坐标：3D 画的是 `meridian-surface.json.points` + `extra-surface.json`，不是 DB 原始坐标。
+**穴位以同经、同侧经络路径为骨架重锚**（点-线 ≤5mm），参考坐标只作种子与报告；
+定向提示：`data/models/point-normal-hints.json`（旧 tcm-3d 目标法线，只用于给投影法线定朝向）；
+`npm run audit:coords` 对表：库坐标 362/362 与 teaching-points.json 逐位一致；显示层查点-线、贴肤、左右不串侧
 
 ## 关键设计决策
 
@@ -215,6 +222,9 @@ npm run wiki         # 从数据库生成 wiki 页面 + lint
 - **改 UI 数据通路必须跑 `npm run audit:ui`**（10 条静态断言：资源↔类型↔赋值闭合、硬编码副本、计数一致）
 - **改数据必须跑 `npm run audit:facts`**（48 条事实断言，must 失败即非零退出）；
   它查的是「值对不对」，与 `npm run audit`（覆盖率够不够）分工不同
+- **改模型或穴位/经络坐标必须跑 `npm run snap:meridian` + `npm run audit:coords`**：
+  3D 显示的是贴肤投影层，换了简化模型后旧投影会脱皮/被皮肤剔除；`audit:coords` 查覆盖、
+  左右不串侧、贴体表与偏移上限
 - `clinical_guidelines` 没有「证型」列：`symptoms_signs` 是源表「症状及体征」，
   证型线索只在 `population`（「证见实证(胃火亢盛)」）。**不要把 symptoms_signs 当证型展示**
 - 指南取穴解析（`scripts/lib/guideline-parse.ts`）的模糊匹配有硬约束：≥3 字、首尾字相同、

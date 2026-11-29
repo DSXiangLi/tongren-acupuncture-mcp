@@ -16,6 +16,7 @@ import initSqlJs from "sql.js";
 import { DB_PATH, DATA_DIR, PROJECT_ROOT } from "../server/paths.ts";
 import { toSimp, pointNameKey } from "./lib/chinese.ts";
 import { readXlsx } from "./lib/xlsx.ts";
+import { buildLocationSteps, relationStepText } from "../server/location-steps.ts";
 
 type Severity = "must" | "warn" | "unverifiable";
 type Outcome = { checked: number; failures: string[]; note?: string };
@@ -404,6 +405,79 @@ check("B2", "定位", "location_relations 枚举与区间", "must", () => {
     if (approx != null && ![0, 1].includes(Number(approx))) f.push(`#${id} approximate=${approx}`);
   }
   return { checked: rows.length, failures: cap(f) };
+});
+
+check("B4", "定位", "posture_note/定位关系 → 取穴步骤逐条回源", "must", () => {
+  const srcPath = join(PROJECT_ROOT, "docs/source/meridian-atlas/lib/standard-location-facts.json");
+  if (!existsSync(srcPath)) return { checked: 0, failures: ["源文件 standard-location-facts.json 不存在"] };
+  const src = JSON.parse(readFileSync(srcPath, "utf-8")) as { points: Record<string, any> };
+  const f: string[] = [];
+
+  const facts = all("SELECT point_code,clause,pdf_page,posture_note FROM location_facts");
+  const factMap = new Map(facts.map((r) => [String(r[0]), {
+    clause: r[1] == null ? null : String(r[1]),
+    pdfPage: r[2] == null ? null : Number(r[2]),
+    postureNote: r[3] == null ? null : String(r[3]),
+  }]));
+  const relRows = all("SELECT point_code,ordinal,kind,reference,direction,cun,approximate,line_names,line_points,space,detail FROM location_relations ORDER BY point_code, ordinal");
+  const relMap = new Map<string, any[]>();
+  for (const r of relRows) {
+    const list = relMap.get(String(r[0])) ?? [];
+    list.push({
+      kind: String(r[2]), reference: r[3], direction: r[4], cun: r[5],
+      approximate: Number(r[6] ?? 0), line_names: r[7], line_points: r[8],
+      space: r[9], detail: r[10],
+    });
+    relMap.set(String(r[0]), list);
+  }
+
+  let sourcePosture = 0, dbPosture = 0;
+  for (const [code, s] of Object.entries(src.points)) {
+    if (s.postureNote) sourcePosture++;
+    const dbFact = factMap.get(code);
+    if (!dbFact) { f.push(`${code} 源有定位、DB 无`); continue; }
+    if (dbFact.postureNote) dbPosture++;
+    if ((s.postureNote ?? null) !== dbFact.postureNote) {
+      f.push(`${code} posture_note 与源不一致`);
+    }
+    if (String(s.clause ?? "") !== String(dbFact.clause ?? "")) f.push(`${code} clause 与源不一致`);
+    if (Number(s.pdfPage ?? 0) !== Number(dbFact.pdfPage ?? 0)) f.push(`${code} pdfPage 与源不一致`);
+
+    const dbRels = relMap.get(code) ?? [];
+    if (dbRels.length !== s.relations.length) {
+      f.push(`${code} 关系 ${dbRels.length} 条 ≠ 源 ${s.relations.length} 条`);
+    }
+    s.relations.forEach((r: any, i: number) => {
+      const d = dbRels[i];
+      if (!d) return;
+      const same = (a: any, b: any) => String(a ?? "") === String(b ?? "");
+      if (!same(r.kind, d.kind)) f.push(`${code} #${i} kind 与源不一致`);
+      if (!same(r.reference, d.reference)) f.push(`${code} #${i} reference 与源不一致`);
+      if (!same(r.direction, d.direction)) f.push(`${code} #${i} direction 与源不一致`);
+      if (Number(r.cun ?? 0) !== Number(d.cun ?? 0)) f.push(`${code} #${i} cun 与源不一致`);
+      if (Number(r.space ?? 0) !== Number(d.space ?? 0)) f.push(`${code} #${i} space 与源不一致`);
+      if (!same(r.detail, d.detail)) f.push(`${code} #${i} detail 与源不一致`);
+      const srcNames = r.names ?? r.line_names ?? [];
+      const srcPoints = r.pointIds ?? r.line_points ?? [];
+      const dbNames = d.line_names ? JSON.parse(d.line_names) : [];
+      const dbPoints = d.line_points ? JSON.parse(d.line_points) : [];
+      if (JSON.stringify(srcNames) !== JSON.stringify(dbNames)) f.push(`${code} #${i} line_names 与源不一致`);
+      if (JSON.stringify(srcPoints) !== JSON.stringify(dbPoints)) f.push(`${code} #${i} line_points 与源不一致`);
+      if (!relationStepText(d).trim()) f.push(`${code} #${i} 关系无法生成步骤文本（kind=${d.kind}）`);
+    });
+
+    const steps = buildLocationSteps(dbFact, dbRels);
+    const expected = (dbFact.postureNote ? 1 : 0) + dbRels.length;
+    if (steps.length !== expected) f.push(`${code} 步骤 ${steps.length} 条 ≠ 体位+关系 ${expected} 条`);
+    if (steps.some((st) => !st.text.trim())) f.push(`${code} 存在空步骤`);
+  }
+  if (sourcePosture !== 50) f.push(`源体位注记 ${sourcePosture} 条 ≠ 预期 50`);
+  if (dbPosture !== sourcePosture) f.push(`DB 体位注记 ${dbPosture} 条 ≠ 源 ${sourcePosture} 条`);
+  if (factMap.size !== Object.keys(src.points).length) f.push(`DB 定位 ${factMap.size} 条 ≠ 源 ${Object.keys(src.points).length} 条`);
+  if (relRows.length !== Object.values(src.points).reduce((n, p: any) => n + p.relations.length, 0)) {
+    f.push(`DB 关系 ${relRows.length} 条 ≠ 源关系总数`);
+  }
+  return { checked: relRows.length + facts.length, failures: cap(f), note: `${sourcePosture} 条体位注记 / ${relRows.length} 条定位关系全部可生成步骤` };
 });
 
 check("B3", "定位", "regions.json 与 points.region 双向一致", "must", () => {

@@ -109,7 +109,10 @@ const LINE = "rgba(200,168,107,0.22)";
  */
 export const MERIDIAN_SCROLL_MAX = 560;
 export const MERIDIAN_SCROLL_VH = 0.66;
-/** 打开穴位卡时经卷让位：回到旧高度，给卡片留出垂直空间（否则 66vh 会把卡挤进经卷里） */
+/**
+ * 打开穴位卡时经卷让位：回到旧高度，给卡片留出垂直空间（否则 66vh 会把卡挤进经卷里）。
+ * 只有「开卡」触发，循行/暂停/单步都不缩——经卷固定在人体右侧，本来就不压主体。
+ */
 export const MERIDIAN_SCROLL_COMPACT_MAX = 280;
 export const MERIDIAN_SCROLL_COMPACT_VH = 0.34;
 export function meridianScrollHeight(viewportHeight: number, compact = false): number {

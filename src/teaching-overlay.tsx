@@ -56,6 +56,8 @@ export interface TeachingOverlayProps {
   soloMeridian?: boolean;
   /** 区域过滤：仅显示集合内的穴位；null = 不过滤 */
   scopeCodes?: Set<string> | null;
+  /** 用户点中的是左/右哪一侧；选中穴优先显示这一侧（AI/程序化高亮无此值） */
+  preferredSide?: { code: string; side: 1 | -1 } | null;
   /** AI 回答点亮的结果（与「选中/症状高亮」分开存，颜色也不同） */
   aiPoints?: Set<string> | null;
   /** AI 通过 highlight_points 指定的逐穴颜色（如按「主穴/配穴」分色） */
@@ -221,7 +223,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     scene, camera, renderer, points, meridians,
     meridianSurfaceData, highlightedPoints, highlightedMeridian,
     showPoints, showMeridians, soloMeridian = true,
-    scopeCodes = null, aiPoints = null, pointColors = null, trace = null,
+    scopeCodes = null, aiPoints = null, pointColors = null, trace = null, preferredSide = null,
     suppressedTagCodes = [],
     invalidateRef, onPointClick, onEmptyClick,
   } = props;
@@ -241,8 +243,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   const glowGroupRef = useRef<Group | null>(null);
   const glowMapRef = useRef<Map<string, Sprite>>(new Map());
   const glowTexRef = useRef<CanvasTexture | null>(null);
-  const traceCometRef = useRef<Mesh | null>(null);
-  const traceCurveRef = useRef<CatmullRomCurve3 | null>(null);
   const applyRef = useRef<(() => void) | null>(null);
   const applyLinesRef = useRef<(() => void) | null>(null);
   const flowRootRef = useRef<Group | null>(null);
@@ -272,15 +272,15 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   /** 某个实例是否真的能被射线点中（effect 内定义；screenOf 用来避开「看见但点不中」的实例） */
   const pickAtRef = useRef<((i: number) => boolean) | null>(null);
   /** 引线锚点（effect 内定义，供卡片/名牌层每帧调用） */
-  const anchorWorldRef = useRef<((code: string) => [number, number, number] | null) | null>(null);
+  const anchorWorldRef = useRef<((code: string, side?: 1 | -1) => [number, number, number] | null) | null>(null);
 
   const stateRef = useRef({
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    soloMeridian, scopeCodes, aiPoints, pointColors, trace,
+    soloMeridian, scopeCodes, aiPoints, pointColors, trace, preferredSide,
   });
   stateRef.current = {
     highlightedPoints, highlightedMeridian, showPoints, showMeridians,
-    soloMeridian, scopeCodes, aiPoints, pointColors, trace,
+    soloMeridian, scopeCodes, aiPoints, pointColors, trace, preferredSide,
   };
 
   const invalidate = () => invalidateRef?.current?.();
@@ -435,19 +435,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     root.add(glowGroup);
     glowGroupRef.current = glowGroup;
 
-    // ---- 循行彗星：沿本经主曲线前进的光点（进度由 trace.progress 驱动）----
-    const cometGeo = new SphereGeometry(0.0075, 12, 10);
-    const cometMat = new MeshBasicMaterial({
-      color: "#f0c98a", transparent: true, opacity: 0.95,
-      blending: AdditiveBlending, depthWrite: false,
-    });
-    const comet = new Mesh(cometGeo, cometMat);
-    comet.name = "trace-comet";
-    comet.frustumCulled = false;
-    comet.visible = false;
-    root.add(comet);
-    traceCometRef.current = comet;
-
     // ---- 可见性 / 配色 ----
     const tmpV = new Vector3();
     const tmpCam = new Vector3();
@@ -502,7 +489,8 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           for (const code of s.highlightedPoints) {
             if (seen.has(code) || suppressed.has(code) || code === hoveredCode) continue;
             seen.add(code);
-            const i = bestVisibleIndex(code);
+            const ps = s.preferredSide;
+            const i = bestVisibleIndex(code, ps && ps.code === code ? ps.side : undefined);
             if (i < 0) continue;
             cand.push({ idx: i, code, sy: info[i].pos.clone().project(camera).y });
           }
@@ -528,12 +516,19 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     };
 
     /** 某穴当前「最正对相机」的可见实例下标（双侧穴/被遮挡时的兜底） */
-    const bestVisibleIndex = (code: string): number => {
+    const bestVisibleIndex = (code: string, side?: 1 | -1): number => {
       const vis = visRef.current;
       let best = -1;
       let bestScore = -Infinity;
+      let preferred = -1;
       for (let i = 0; i < info.length; i++) {
-        if (info[i].code !== code || !vis[i]) continue;
+        if (info[i].code !== code) continue;
+        if (side !== undefined && info[i].side === side) {
+          if (vis[i]) return i;
+          preferred = i;
+          continue;
+        }
+        if (!vis[i]) continue;
         tmpCam.copy(camera.position).sub(info[i].pos).normalize();
         const dot = info[i].normal.dot(tmpCam);
         // 只看法线会在「法线朝下/朝后」的穴上选错侧（合谷 LI4 实测：选中了 -x 镜像实例，
@@ -544,12 +539,13 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         const score = (onScreen ? 0 : -4) + dot - dist * 0.35;
         if (score > bestScore) { bestScore = score; best = i; }
       }
-      return best;
+      // 指定侧即使还没被 applyPointState 置 vis，也用它的世界坐标做锚点（避免卡片先锚到另一侧再跳）
+      return preferred >= 0 ? preferred : best;
     };
 
     /** 引线锚点：最正对相机的可见实例（与发光/hover 共用同一选例，避免指向背面/另一侧） */
-    const anchorWorldOf = (code: string): [number, number, number] | null => {
-      const i = bestVisibleIndex(code);
+    const anchorWorldOf = (code: string, side?: 1 | -1): [number, number, number] | null => {
+      const i = bestVisibleIndex(code, side);
       if (i < 0) return null;
       const p = info[i].pos;
       return [p.x, p.y, p.z];
@@ -576,9 +572,14 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       // 双侧穴只显示「最正对相机的那一侧」。否则左右两个镜像点同时亮，
       // 而名牌/卡片引线只能连一侧——用户会觉得「连线端点和穴位对不上」。
       const bestSel = new Map<string, { idx: number; score: number }>();
+      const pref = s.preferredSide;
       for (let i = 0; i < info.length; i++) {
         const m = info[i];
         if (!highlighted.has(m.code) && !aiSet.has(m.code)) continue;
+        if (pref && pref.code === m.code && pref.side === m.side) {
+          bestSel.set(m.code, { idx: i, score: Infinity });
+          continue;
+        }
         tmpCam.copy(camera.position).sub(m.pos).normalize();
         const dot = m.normal.dot(tmpCam);
         const dist = camera.position.distanceTo(m.pos);
@@ -701,9 +702,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       const s = stateRef.current;
       if (!meridianRootRef.current) return;
       const focusId = s.trace?.id ?? s.highlightedMeridian;
-
-      // 彗星走本经的第一条连续曲线（主支）
-      traceCurveRef.current = s.trace ? curveMapRef.current.get(s.trace.id)?.[0] ?? null : null;
 
       for (const entry of tubeEntriesRef.current) {
         const mat = entry.mesh.material as MeshBasicMaterial;
@@ -899,6 +897,26 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           if (list[i].code === code && vis[i]) return true;
         }
         return false;
+      },
+      /** 某穴当前可见的侧别（左右点击不串侧的测试钩子） */
+      visibleSides: (code: string) => {
+        const vis = visRef.current;
+        const list = infoRef.current;
+        const out: Array<1 | -1> = [];
+        for (let i = 0; i < list.length; i++) if (list[i].code === code && vis[i]) out.push(list[i].side);
+        return out;
+      },
+      /** 当前用户点中的侧别（无点击侧时为 null） */
+      selectedSide: () => stateRef.current.preferredSide ?? null,
+      /** 某穴指定侧别的屏幕坐标（测试「点左侧不串右」用；不要求当前可见） */
+      screenOfSide: (code: string, side: 1 | -1) => {
+        const rect = renderer.domElement.getBoundingClientRect();
+        for (let i = 0; i < info.length; i++) {
+          if (info[i].code !== code || info[i].side !== side) continue;
+          const v = info[i].pos.clone().project(camera);
+          return { x: rect.left + (v.x * 0.5 + 0.5) * rect.width, y: rect.top + (-v.y * 0.5 + 0.5) * rect.height, z: v.z };
+        }
+        return null;
       },
       /** 某穴当前可见的实例数（双侧穴应 ≤1：只显示最正对相机的一侧） */
       visibleInstances: (code: string) => {
@@ -1211,18 +1229,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         }
         invalidate();
       }
-      const comet = traceCometRef.current;
-      if (comet) {
-        const curve = traceCurveRef.current;
-        if (tr && curve) {
-          const p = curve.getPointAt(Math.min(0.999, Math.max(0.001, tr.progress)));
-          comet.position.copy(p);
-          comet.visible = true;
-          invalidate();
-        } else {
-          comet.visible = false;
-        }
-      }
     };
     raf = requestAnimationFrame(tick);
 
@@ -1248,15 +1254,11 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         (mesh.material as Material)?.dispose();
       });
       haloGroup.clear();
-      cometGeo.dispose();
-      cometMat.dispose();
       for (const sp of glowMapRef.current.values()) (sp.material as SpriteMaterial).dispose();
       glowMapRef.current.clear();
       glowGroup.clear();
       glowTexRef.current?.dispose();
       glowTexRef.current = null;
-      traceCometRef.current = null;
-      traceCurveRef.current = null;
       traceEndsRef.current = [];
       tagsSigRef.current = "";
       onTagsRef.current?.([]);
@@ -1284,7 +1286,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     applyRef.current?.();
     applyLinesRef.current?.();
     invalidate();
-  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, soloMeridian, scopeCodes, aiPoints, pointColors, meridians, points, meridianSurfaceData, trace]);
+  }, [highlightedPoints, highlightedMeridian, showPoints, showMeridians, soloMeridian, scopeCodes, aiPoints, pointColors, meridians, points, meridianSurfaceData, trace, preferredSide]);
 
   // ---- 批量点亮：整组脉冲；循行：新点亮的穴单穴脉冲 ----
   const prevHighlightedRef = useRef<Set<string>>(new Set());
@@ -1416,6 +1418,6 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
     /** 真实射线校验（自测出题用：排除看得见却点不中的穴） */
     isPickable: (code: string) => pickableCheckRef.current?.(code) ?? false,
     /** 引线锚点（世界坐标，最正对相机的可见实例）；卡片/名牌层每帧用它投影 */
-    anchorWorldOf: (code: string) => anchorWorldRef.current?.(code) ?? null,
+    anchorWorldOf: (code: string, side?: 1 | -1) => anchorWorldRef.current?.(code, side) ?? null,
   };
 }

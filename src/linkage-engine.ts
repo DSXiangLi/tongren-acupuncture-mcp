@@ -20,7 +20,7 @@ const MERIDIAN_NAMES: Record<string, string> = {
 export type MeridianSource = "3d" | "card" | "browse" | "relations" | "book" | "ai";
 
 export type LinkageEvent =
-  | { type: "point_selected"; code: string; source: "3d" | "card" | "book" | "ai" | "browse"; mode?: "compact" | "expanded"; keepHighlight?: boolean }
+  | { type: "point_selected"; code: string; source: "3d" | "card" | "book" | "ai" | "browse"; mode?: "compact" | "expanded"; keepHighlight?: boolean; side?: 1 | -1 }
   | { type: "meridian_selected"; id: string | null; source: MeridianSource }
   | { type: "points_selected"; codes: string[]; source: "3d" | "ai" }
   | { type: "book_requested"; pointCode?: string; meridianId?: string; book?: string }
@@ -62,7 +62,7 @@ export class LinkageEngine {
     try {
       switch (event.type) {
         case "point_selected":
-          await this.handlePointSelected(event.code, event.source, event.mode, event.keepHighlight);
+          await this.handlePointSelected(event.code, event.source, event.mode, event.keepHighlight, event.side);
           break;
         case "meridian_selected":
           await this.handleMeridianSelected(event.id, event.source);
@@ -85,7 +85,7 @@ export class LinkageEngine {
    * @param keepHighlight 保留批量高亮（如整方点亮后点单个穴看详情，不要清掉那一方）
    */
   private async handlePointSelected(
-    code: string, source: string, mode?: "compact" | "expanded", keepHighlight?: boolean,
+    code: string, source: string, mode?: "compact" | "expanded", keepHighlight?: boolean, side?: 1 | -1,
   ): Promise<void> {
     // 1. 3D highlight（3D 自身触发的点击不再重复高亮）
     if (source !== "3d" && !keepHighlight) {
@@ -108,6 +108,10 @@ export class LinkageEngine {
         standardClause: d.standardClause,
         standardPage: d.standardPage,
         locationRelations: d.locationRelations || [],
+        postureNote: d.postureNote || "",
+        locationSteps: d.locationSteps || [],
+        locationSource: d.locationSource || "",
+        locationPdfPage: d.locationPdfPage ?? null,
         indicationsModern: d.indicationsModern,
         indicationsModernPage: d.indicationsModernPage,
         // 少了这一行，卡片会退回写死的「WHO 2008」，把二手关键词摘录说成 WHO 定位标准（2026-11-26 审计发现）
@@ -120,6 +124,7 @@ export class LinkageEngine {
         keyIndications: d.keyIndications || "",
         location: d.location || d.region || "",
         position: d.position,
+        ...(side ? { side } : {}),
         mode: mode ?? "compact",
         activeTab: "basic",
       });

@@ -8,6 +8,12 @@ import { useMemo, useState } from "react";
 import { marked } from "marked";
 import type { PointRelations, ComboPoint } from "./relations.ts";
 
+export interface LocationStep {
+  n: number;
+  kind: "posture" | "locate";
+  text: string;
+}
+
 export interface PointCalloutData {
   code: string;
   name: string;
@@ -17,6 +23,8 @@ export interface PointCalloutData {
   keyIndications: string;
   location: string;
   position: [number, number, number];
+  /** 用户点击的侧别（1=+x，-1=-x）；卡片引线/锚点用它，避免点左出右 */
+  side?: 1 | -1;
   mode: "compact" | "expanded";
   activeTab: "basic" | "indications" | "classics" | "relations";
   /** 别名（甲乙经「一名X」，来自 points.aliases） */
@@ -26,6 +34,13 @@ export interface PointCalloutData {
   standardPage?: number | null;
   /** 骨度关系（距某标志几寸 / 第几肋间 / 解剖标志） */
   locationRelations?: string[];
+  /** GB/T 12346-2021 体位/操作注记（仅 50 穴有） */
+  postureNote?: string;
+  /** 取穴步骤：体位注记在前，定位关系按 ordinal 顺序 */
+  locationSteps?: LocationStep[];
+  /** 定位条款来源，如 GB/T 12346-2021 §5.2.4 */
+  locationSource?: string;
+  locationPdfPage?: number | null;
   /** 现代主治（WHO 2008，带页码） */
   indicationsModern?: string;
   indicationsModernPage?: number | null;
@@ -70,6 +85,10 @@ export interface PointDetail {
   standardPage?: number | null;
   locationClause?: string;
   locationRelations?: string[];
+  postureNote?: string;
+  locationSteps?: LocationStep[];
+  locationSource?: string;
+  locationPdfPage?: number | null;
   indicationsModern?: string;
   indicationsModernPage?: number | null;
   /** 真实来源（库内 reference 列）；不要硬编码 WHO 2008 —— 该列是关键词级二手摘录 */
@@ -233,7 +252,27 @@ export function PointCallout({ data, viewportWidth, cardWidth, pointNames, onDet
 
             <FactGroup title="定位">
               {data.location && <FactRow label="部位" value={data.location.replace(/（[^）]*GB\/T[^）]*）/g, "").trim()} />}
-              {data.locationRelations && data.locationRelations.length > 0 && (
+              {data.locationSteps && data.locationSteps.length > 0 ? (
+                <div data-location-steps="" style={{ display: "flex", gap: 8, fontSize: 12.5, lineHeight: 1.65, padding: "3px 0", borderBottom: "1px dashed rgba(184,134,11,0.18)" }}>
+                  <span style={{ flex: "0 0 44px", color: "#8b6a20" }}>取穴步骤</span>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <ol style={{ margin: 0, paddingLeft: 18, color: "#3a2e1e" }}>
+                      {data.locationSteps.map((s) => (
+                        <li key={s.n} data-location-step={s.n} data-step-kind={s.kind}>
+                          {s.kind === "posture" && <span style={{ color: "#8b2500" }}>体位：</span>}
+                          {s.text}
+                        </li>
+                      ))}
+                    </ol>
+                    {(data.locationSource || data.locationPdfPage) && (
+                      <div style={srcHint}>
+                        {data.locationSource || "GB/T 12346-2021"}
+                        {data.locationPdfPage ? `，PDF 第 ${data.locationPdfPage} 页` : ""}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : data.locationRelations && data.locationRelations.length > 0 && (
                 <FactRow label="骨度" value={data.locationRelations.slice(0, 6).join("；")} source="甲乙经/国标" />
               )}
               {data.confluent && (

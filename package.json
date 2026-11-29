@@ -19,6 +19,7 @@
     "audit:coverage": "tsx scripts/audit-coverage.ts",
     "audit:layout": "tsx scripts/audit-layout.ts",
     "audit:facts": "tsx scripts/audit-facts.ts",
+    "audit:coords": "tsx scripts/audit-point-coords.ts",
     "audit:ui": "tsx scripts/audit-ui-binding.ts",
     "snap:meridian": "tsx scripts/snap-meridian-surface.ts",
     "bridge:gaps": "tsx scripts/bridge-meridian-gaps.ts",

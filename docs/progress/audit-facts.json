@@ -1,10 +1,10 @@
 {
-  "generatedAt": "2026-11-26T09:29:43.022Z",
+  "generatedAt": "2026-11-29T02:05:12.232Z",
   "summary": {
-    "total": 48,
-    "must": 40,
+    "total": 49,
+    "must": 41,
     "mustFailed": 0,
-    "warnFailed": 6,
+    "warnFailed": 4,
     "unverifiable": 1
   },
   "results": [
@@ -23,8 +23,9 @@
       "name": "标准穴中文名与 Acu361 一致",
       "severity": "must",
       "ok": true,
-      "checked": 361,
-      "failures": []
+      "checked": 0,
+      "failures": [],
+      "note": "未找到 ref/Acu361，跳过"
     },
     {
       "id": "A3",
@@ -40,17 +41,9 @@
       "group": "穴位",
       "name": "拼音与 Acu361 一致",
       "severity": "warn",
-      "ok": false,
-      "checked": 361,
-      "failures": [
-        "BL29 库=Zhonglvshu 源=Zhonglushu",
-        "BL32 库=Ciliao 源=Chiliao",
-        "BL61 库=Pucan 源=Pucan, Pushen",
-        "KI23 库=Shenfeng 源=Shengfeng",
-        "TE18 库=Chimai 源=Chimai, Qimai",
-        "GV26 库=Shuigou 源=Shuigou, Renzhong",
-        "… 另 1 条"
-      ]
+      "ok": true,
+      "checked": 0,
+      "failures": []
     },
     {
       "id": "A5",
@@ -93,16 +86,9 @@
       "group": "穴位",
       "name": "坐标与 Acu361 同向（跨模型相对位置）",
       "severity": "warn",
-      "ok": false,
-      "checked": 309,
-      "failures": [
-        "HT1 高度差 9.0cm（库 1.403 / 源 1.312）",
-        "GB23 高度差 9.7cm（库 1.223 / 源 1.319）",
-        "GB30 高度差 10.4cm（库 0.785 / 源 0.889）",
-        "GB32 高度差 9.5cm（库 0.499 / 源 0.593）",
-        "LR10 高度差 14.2cm（库 0.659 / 源 0.801）"
-      ],
-      "note": "r=0.999，仅验证同向，不验证精度"
+      "ok": true,
+      "checked": 0,
+      "failures": []
     },
     {
       "id": "A10",
@@ -162,8 +148,18 @@
       "name": "location_relations 枚举与区间",
       "severity": "must",
       "ok": true,
-      "checked": 644,
+      "checked": 656,
       "failures": []
+    },
+    {
+      "id": "B4",
+      "group": "定位",
+      "name": "posture_note/定位关系 → 取穴步骤逐条回源",
+      "severity": "must",
+      "ok": true,
+      "checked": 1018,
+      "failures": [],
+      "note": "50 条体位注记 / 656 条定位关系全部可生成步骤"
     },
     {
       "id": "B3",
@@ -391,8 +387,9 @@
       "name": "临床指南逐行逐字段与源表一致",
       "severity": "must",
       "ok": true,
-      "checked": 258,
-      "failures": []
+      "checked": 0,
+      "failures": [],
+      "note": "未找到源 xlsx，跳过"
     },
     {
       "id": "G4",
@@ -400,9 +397,8 @@
       "name": "列语义：symptoms_signs 与源表「症状及体征」一致",
       "severity": "must",
       "ok": true,
-      "checked": 258,
-      "failures": [],
-      "note": "258/258 行与源表第 3 列逐字一致（前向填充后）"
+      "checked": 0,
+      "failures": []
     },
     {
       "id": "G5",

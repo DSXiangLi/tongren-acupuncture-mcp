@@ -12,19 +12,26 @@ export function migrateLocations(db: SqlJsDatabase): void {
     readFileSync(join(process.cwd(), "docs/source/meridian-atlas/lib/standard-location-facts.json"), "utf-8")
   );
 
-  let factCount = 0, relCount = 0;
+  let factCount = 0, relCount = 0, postureCount = 0;
 
   db.run("BEGIN TRANSACTION");
+  // 定位关系没有稳定业务主键（id 是自增），整表重建才能重跑幂等
+  db.run("DELETE FROM location_relations");
   for (const [code, fact] of Object.entries(data.points)) {
     runSQL(db, `INSERT OR REPLACE INTO location_facts
-      (point_code, region, clause, pdf_page)
-      VALUES (@point_code, @region, @clause, @pdf_page)`, {
+      (point_code, region, clause, pdf_page, posture_note)
+      VALUES (@point_code, @region, @clause, @pdf_page, @posture_note)`, {
       point_code: code, region: fact.region,
       clause: fact.clause ?? null, pdf_page: fact.pdfPage ?? null,
+      posture_note: fact.postureNote ?? null,
     });
     factCount++;
+    if (fact.postureNote) postureCount++;
 
     fact.relations.forEach((rel: any, i: number) => {
+      // 源文件 line 类型的字段名是 names / pointIds（见 standard-locations.ts），不是 line_names
+      const lineNames = rel.names ?? rel.line_names;
+      const linePoints = rel.pointIds ?? rel.line_points;
       runSQL(db, `INSERT INTO location_relations
         (point_code, ordinal, kind, reference, direction, cun, approximate,
          line_names, line_points, space, detail)
@@ -33,13 +40,13 @@ export function migrateLocations(db: SqlJsDatabase): void {
         point_code: code, ordinal: i, kind: rel.kind,
         reference: rel.reference ?? null, direction: rel.direction ?? null,
         cun: rel.cun ?? null, approximate: rel.approximate ? 1 : 0,
-        line_names: rel.line_names ? JSON.stringify(rel.line_names) : null,
-        line_points: rel.line_points ? JSON.stringify(rel.line_points) : null,
+        line_names: lineNames ? JSON.stringify(lineNames) : null,
+        line_points: linePoints ? JSON.stringify(linePoints) : null,
         space: rel.space ?? null, detail: rel.detail ?? null,
       });
       relCount++;
     });
   }
   db.run("COMMIT");
-  console.log(`[locations] Inserted ${factCount} facts + ${relCount} relations`);
+  console.log(`[locations] Inserted ${factCount} facts + ${relCount} relations (${postureCount} posture notes)`);
 }

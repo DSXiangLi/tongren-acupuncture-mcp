@@ -75,6 +75,15 @@ async function main(): Promise<void> {
   const qp = await client.callTool({ name: "query_point", arguments: { code: "LI4" } });
   const qpSc = qp.structuredContent as any;
   check("query_point LI4 → 合谷", qpSc?.name === "合谷" && qpSc?.categories?.includes("原"), qpSc?.name);
+  const li4Steps = qpSc?.location?.steps;
+  check("query_point LI4 → 取穴步骤 2 步（骨度/解剖参照）",
+    Array.isArray(li4Steps) && li4Steps.length === 2 && String(li4Steps[0]?.text).includes("第一掌骨"),
+    JSON.stringify(li4Steps));
+  const qpLi11 = await client.callTool({ name: "query_point", arguments: { code: "LI11" } });
+  const li11Loc = (qpLi11.structuredContent as any)?.location;
+  check("query_point LI11 → 体位注记（GB/T 5.2.11 在前）",
+    li11Loc?.steps?.[0]?.kind === "posture" && String(li11Loc.steps[0].text).includes("屈肘90°") && String(li11Loc.source).includes("5.2.11"),
+    JSON.stringify(li11Loc?.steps?.[0]));
 
   // 4. query_by_meridian
   const qm = await client.callTool({ name: "query_by_meridian", arguments: { meridian_id: "LU" } });

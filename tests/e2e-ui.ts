@@ -395,6 +395,81 @@ async function main(): Promise<void> {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
 
+    // ---------- 2b. 双侧穴点击：点左/右不串侧（2026-11-29） ----------
+    console.log("\n[2b] 双侧穴点击：点左/右不串侧");
+    const sideState = () => frame.evaluate(() => {
+      const t = (window as any).__tcm;
+      return {
+        selectedSide: t.selectedSide(),
+        sides: t.visibleSides("ST36"),
+        anchorL: t.anchorWorldOf("ST36", -1),
+        anchorR: t.anchorWorldOf("ST36", 1),
+        card: document.querySelector("[data-callout]")?.getAttribute("data-callout") ?? null,
+      };
+    });
+    const sideScreen = (side: 1 | -1) => frame.evaluate(
+      (s) => (window as any).__tcm.screenOfSide("ST36", s), side);
+    // 前面的 query_point 把镜头拉近到 LI4，ST36 会跑到屏幕外；先复位 + 正视
+    await page.keyboard.press("Escape");
+    await frame.locator("button", { hasText: "⟲" }).first().click({ timeout: 5000 }).catch(() => {});
+    await clickByBox('[data-view="front"]');
+    await page.waitForTimeout(800);
+    // 默认前视，ST36 双侧都应可见
+    check("双侧穴默认左右都可见", JSON.stringify((await sideState()).sides) === "[1,-1]",
+      JSON.stringify((await sideState()).sides));
+    let pSide = await sideScreen(-1);
+    check("能取到左侧实例的屏幕坐标", !!pSide, JSON.stringify(pSide));
+    if (pSide) {
+      await page.mouse.click(pSide.x, pSide.y);
+      await page.waitForTimeout(800);
+      let st = await sideState();
+      check("点左侧 → 选中侧=-1", st.selectedSide?.code === "ST36" && st.selectedSide.side === -1,
+        JSON.stringify(st.selectedSide));
+      check("点左侧 → 左侧保留、右侧隐藏", JSON.stringify(st.sides) === "[-1]", JSON.stringify(st.sides));
+      check("点左侧 → 卡片锚在左侧", st.card === "ST36" && !!st.anchorL && st.anchorL[0] < 0,
+        `card=${st.card} anchorL=${JSON.stringify(st.anchorL)}`);
+      const anchorCx = await frame.evaluate(() => {
+        const dot = Array.from(document.querySelectorAll("circle")).find((c) => c.getAttribute("r") === "3.5");
+        return dot ? Number(dot.getAttribute("cx")) : null;
+      });
+      check("卡片引线锚在点中的左侧实例（DOM）", anchorCx !== null && Math.abs(anchorCx - pSide.x) < 60,
+        `anchorCx=${anchorCx} clickX=${pSide.x}`);
+      // 旋转后不跳侧（经卷/卡片在右侧，用工具栏四机位旋转）
+      await clickByBox('[data-view="back"]');
+      await page.waitForTimeout(700);
+      st = await sideState();
+      check("旋转到背面后仍保持左侧选中", st.selectedSide?.side === -1 && JSON.stringify(st.sides) === "[-1]",
+        JSON.stringify({ sel: st.selectedSide, sides: st.sides }));
+      await clickByBox('[data-view="front"]');
+      await page.waitForTimeout(500);
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    pSide = await sideScreen(1);
+    if (pSide) {
+      await page.mouse.click(pSide.x, pSide.y);
+      await page.waitForTimeout(800);
+      const st = await sideState();
+      check("点右侧 → 选中侧=+1", st.selectedSide?.code === "ST36" && st.selectedSide.side === 1,
+        JSON.stringify(st.selectedSide));
+      check("点右侧 → 右侧保留、左侧隐藏", JSON.stringify(st.sides) === "[1]", JSON.stringify(st.sides));
+      check("点右侧 → 卡片锚在右侧", st.card === "ST36" && !!st.anchorR && st.anchorR[0] > 0,
+        `card=${st.card} anchorR=${JSON.stringify(st.anchorR)}`);
+    }
+    // 程序化高亮（AI/query_point）没有 side：回退 best-side，仍只出一侧
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(300);
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST36", present: true }));
+    await page.waitForTimeout(700);
+    const aiSide = await sideState();
+    check("程序化高亮无点击侧 → selectedSide=null", aiSide.selectedSide === null, JSON.stringify(aiSide.selectedSide));
+    check("程序化高亮仍只出一侧（不出双点）",
+      await frame.evaluate(() => (window as any).__tcm.visibleInstances("ST36")) === 1);
+    await page.keyboard.press("Escape");
+    await clickByBox('[data-callout="ST36"] button[aria-label="关闭"], [data-callout="ST36"] button:text-is("×")').catch(() => {});
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+
     await page.evaluate(() => (window as any).__host.callTool("highlight_points", { codes: ["LI4", "LI11", "ST36"] }));
     await page.waitForTimeout(600);
     const hl = await snap(frame);
@@ -875,6 +950,28 @@ async function main(): Promise<void> {
     if (await exp3.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
     check("骨度显示肋间隙（此前被丢弃的 19 条）", (await cardText(frame)).includes("肋间隙"), (await cardText(frame)).slice(0, 60));
 
+    // 取穴步骤：体位注记（GB/T 12346-2021 注记）+ 定位关系按 ordinal 顺序
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI11", present: true }));
+    await page.waitForTimeout(800);
+    const expLi11 = frame.locator('[data-callout] button:text-is("详情")').first();
+    if (await expLi11.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
+    const li11Text = await cardText(frame);
+    check("取穴步骤显示体位注记", li11Text.includes("取穴步骤") && li11Text.includes("屈肘90°"), li11Text.slice(0, 80));
+    check("取穴步骤显示定位参照", li11Text.includes("尺泽(LU5)"), "");
+    check("取穴步骤带 GB/T 条款来源", li11Text.includes("GB/T 12346-2021 §5.2.11"), "");
+    const li11Steps = await frame.locator('[data-callout] [data-location-step]').count();
+    check("取穴步骤逐条渲染（LI11=2）", li11Steps === 2, `steps=${li11Steps}`);
+    check("取穴步骤容器存在", (await frame.locator('[data-callout] [data-location-steps]').count()) === 1, "");
+    check("体位步骤带 data-step-kind 标记", (await frame.locator('[data-callout] [data-step-kind="posture"]').count()) === 1, "");
+
+    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST36", present: true }));
+    await page.waitForTimeout(800);
+    const expSt36 = frame.locator('[data-callout] button:text-is("详情")').first();
+    if (await expSt36.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
+    const st36Text = await cardText(frame);
+    check("取穴步骤含骨度分寸", st36Text.includes("从犊鼻(ST35)下3寸"), st36Text.slice(0, 80));
+    check("取穴步骤含连线参照", st36Text.includes("沿犊鼻（ST35）—解溪（ST41）连线"), "");
+
     if ((await frame.locator("[data-browse-panel]").count()) === 0) {
       await clickByBox('[data-bar="browse"]');
       await page.waitForTimeout(300);
@@ -1195,11 +1292,18 @@ async function main(): Promise<void> {
     const barText2 = await frame.evaluate(() => document.querySelector("[data-bottom-bar]")?.textContent ?? "");
     check("底栏不再有「循行」（入口移入经卷）", !barText2.includes("循行"), barText2.replace(/\s+/g, " "));
     check("经卷卷首出现「循行」按钮", (await frame.locator("[data-trace-toggle]").count()) === 1);
+    const scrollHBefore = await frame.evaluate(() =>
+      document.querySelector("[data-meridian-scroll]")?.getBoundingClientRect().height ?? 0);
     await clickByBox("[data-trace-toggle]");
     await page.waitForTimeout(800);
     const tr1 = await snap(frame);
     check("循行启动：traceId=LU 且至少点亮第 1 穴",
       tr1?.traceId === "LU" && (tr1?.selected.length ?? 0) >= 1, `trace=${tr1?.traceId} lit=${tr1?.selected.length}`);
+    const scrollHAfter = await frame.evaluate(() =>
+      document.querySelector("[data-meridian-scroll]")?.getBoundingClientRect().height ?? 0);
+    check("循行不缩经卷高度（经卷在右侧，不压人体）",
+      scrollHBefore > 0 && Math.abs(scrollHAfter - scrollHBefore) <= 1,
+      `before=${scrollHBefore} after=${scrollHAfter}`);
     await page.waitForTimeout(3800);
     const tr2 = await snap(frame);
     check("循行按穴序自动推进（3.8s 内 ≥3 穴）", (tr2?.selected.length ?? 0) >= 3, `lit=${tr2?.selected.length}`);

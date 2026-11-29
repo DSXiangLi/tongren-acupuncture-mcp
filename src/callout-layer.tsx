@@ -36,7 +36,7 @@ export interface CalloutLayerProps {
   /** 每帧读 canvas 真实矩形；返回 null 时退回 canvasWidth/Height */
   getCanvasRect?: () => { width: number; height: number } | null;
   /** 引线锚点：最正对相机的可见实例世界坐标（不用数据库原始坐标，避免指错侧） */
-  anchorWorldOf?: (code: string) => [number, number, number] | null;
+  anchorWorldOf?: (code: string, side?: 1 | -1) => [number, number, number] | null;
   /** 左侧被抽屉占用时，左停靠要避开，否则卡片会被压在面板底下 */
   leftInset?: number;
   /** 右侧被书架占用时，右停靠要避开（书架宽度可拖，必须由外部算好传进来） */
@@ -87,7 +87,7 @@ export function CalloutLayer(props: CalloutLayerProps) {
       for (const c of callouts) {
         // 锚点用「当前最正对相机的可见实例」，与发光/hover/点击同一选例；
         // 数据库原始坐标在侧视时可能指向身体另一侧（双侧穴镜像）。
-        const world = anchorWorldOf?.(c.code) ?? c.position;
+        const world = anchorWorldOf?.(c.code, c.side) ?? c.position;
         const worldPos = new Vector3(world[0], world[1], world[2]);
         const screenPos = worldPos.clone().project(camera);
 
