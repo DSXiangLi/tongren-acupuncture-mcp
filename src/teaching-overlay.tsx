@@ -492,6 +492,13 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
             const ps = s.preferredSide;
             const i = bestVisibleIndex(code, ps && ps.code === code ? ps.side : undefined);
             if (i < 0) continue;
+            // 背对相机的实例不出名牌：它的标记会被皮肤挡在身后，引线的 DOM 圆点会落在
+            // 身体轮廓上（看起来「连不到穴位」）。宁可少一张牌，也不制造指向空气的引线。
+            // 头部点更严：发/耳位于标记外侧，轮廓附近（百会、率谷、太阳、四神聪）即使
+            // 法线·视线为正也会被挡；0.5 能挡住它们，同时保留正面可见的额头/眼周/后脑穴。
+            tmpCam.copy(camera.position).sub(info[i].pos).normalize();
+            const minDot = info[i].pos.y > 1.58 ? 0.5 : -0.15;
+            if (info[i].normal.dot(tmpCam) < minDot) continue;
             cand.push({ idx: i, code, sy: info[i].pos.clone().project(camera).y });
           }
           cand.sort((a, b) => b.sy - a.sy); // 屏幕从上到下
@@ -515,9 +522,24 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       onTagsRef.current?.(tags);
     };
 
+    /**
+     * 相机所在的横向侧（+1/-1），接近正面/背面时为 0。
+     *
+     * 内侧穴（三阴交/血海/内关）的法线本来朝身体内侧；只按「法线·视线」投票，
+     * 会把另一条腿上的镜像实例判成「最正对相机」——它其实在躯干/对侧肢体后面，
+     * 标记被皮肤挡住，名牌/卡片引线就指向看不见的穴位（用户报的「连线偏一点」）。
+     * 侧视时给相机同侧的实例一个强优先项，保证锚点落在离用户最近的那一侧。
+     */
+    const lateralCameraSide = (): 1 | -1 | 0 => {
+      tmpCam.copy(camera.position).sub(BODY_CENTER);
+      if (Math.abs(tmpCam.x) <= Math.abs(tmpCam.z) * 0.8) return 0;
+      return tmpCam.x >= 0 ? 1 : -1;
+    };
+
     /** 某穴当前「最正对相机」的可见实例下标（双侧穴/被遮挡时的兜底） */
     const bestVisibleIndex = (code: string, side?: 1 | -1): number => {
       const vis = visRef.current;
+      const camSide = lateralCameraSide();
       let best = -1;
       let bestScore = -Infinity;
       let preferred = -1;
@@ -536,7 +558,9 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         const dist = camera.position.distanceTo(info[i].pos);
         tmpV.copy(info[i].pos).project(camera);
         const onScreen = tmpV.z < 1 && Math.abs(tmpV.x) <= 1.05 && Math.abs(tmpV.y) <= 1.05;
-        const score = (onScreen ? 0 : -4) + dot - dist * 0.35;
+        // 侧视时相机同侧的实例优先：2.5 足以压过内侧穴约 1.9 的法线差，又低于出屏惩罚 4
+        const sideBonus = camSide !== 0 && Math.sign(info[i].pos.x) === camSide ? 2.5 : 0;
+        const score = sideBonus + (onScreen ? 0 : -4) + dot - dist * 0.35;
         if (score > bestScore) { bestScore = score; best = i; }
       }
       // 指定侧即使还没被 applyPointState 置 vis，也用它的世界坐标做锚点（避免卡片先锚到另一侧再跳）
@@ -573,6 +597,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       // 而名牌/卡片引线只能连一侧——用户会觉得「连线端点和穴位对不上」。
       const bestSel = new Map<string, { idx: number; score: number }>();
       const pref = s.preferredSide;
+      const camSide = lateralCameraSide();
       for (let i = 0; i < info.length; i++) {
         const m = info[i];
         if (!highlighted.has(m.code) && !aiSet.has(m.code)) continue;
@@ -585,7 +610,10 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         const dist = camera.position.distanceTo(m.pos);
         tmpV.copy(m.pos).project(camera);
         const onScreen = tmpV.z < 1 && Math.abs(tmpV.x) <= 1.05 && Math.abs(tmpV.y) <= 1.05;
-        const score = (onScreen ? 0 : -4) + dot - dist * 0.35;
+        // 与 bestVisibleIndex 同一判据：侧视时相机同侧实例优先（内侧穴的法线朝内，
+        // 只看 dot 会把对侧腿上的镜像点选中，标记落在躯干后面）
+        const sideBonus = camSide !== 0 && Math.sign(m.pos.x) === camSide ? 2.5 : 0;
+        const score = sideBonus + (onScreen ? 0 : -4) + dot - dist * 0.35;
         const prev = bestSel.get(m.code);
         if (!prev || score > prev.score) bestSel.set(m.code, { idx: i, score });
       }

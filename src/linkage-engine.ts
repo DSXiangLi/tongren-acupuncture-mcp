@@ -124,7 +124,7 @@ export class LinkageEngine {
         keyIndications: d.keyIndications || "",
         location: d.location || d.region || "",
         position: d.position,
-        ...(side ? { side } : {}),
+        side: side,
         mode: mode ?? "compact",
         activeTab: "basic",
       });

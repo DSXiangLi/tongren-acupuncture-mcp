@@ -1709,6 +1709,9 @@ async function main(): Promise<void> {
         const c = document.querySelector(`[data-tag-leader="batch:${code}"] circle`) as SVGCircleElement | null;
         return {
           kind: e.getAttribute("data-tag-kind"),
+          code,
+          // 牌上的穴必须真能被射线命中：否则引线会连到被皮肤挡住的镜像点
+          pickable: code ? ((window as any).__tcm?.isPickable(code) ?? false) : false,
           dist: a ? Math.hypot(r.left + r.width / 2 - a.x, r.top + r.height / 2 - a.y) : 9999,
           anchorDist: c && a ? Math.hypot(+c.getAttribute("cx")! - a.x, +c.getAttribute("cy")! - a.y) : 9999,
           font: parseFloat(getComputedStyle(e).fontSize),
@@ -1729,6 +1732,12 @@ async function main(): Promise<void> {
       JSON.stringify(symTags.tags.slice(0, 3)));
     check("批量名牌引线端点 = 当前可见穴位（≤2px）",
       symTags.tags.every((t) => t.anchorDist <= 2), JSON.stringify(symTags.tags.slice(0, 3).map((t) => t.anchorDist)));
+    const symCam = symSnap?.camera ?? [];
+    check("症状批量取景不再自动侧视（|camX| < 0.35）",
+      Math.abs(symCam[0] ?? 99) < 0.35, `cam=${JSON.stringify(symCam)}`);
+    check("症状批量名牌只给当前可见穴（每张牌射线可点）",
+      symTags.tags.length > 0 && symTags.tags.every((t) => t.pickable),
+      JSON.stringify(symTags.tags.map((t) => ({ code: t.code, pickable: t.pickable }))));
     const instCounts = await frame.evaluate((codes: string[]) =>
       codes.map((c) => [c, (window as any).__tcm?.visibleInstances(c) ?? 99]),
       symSnap?.selected ?? []);
@@ -1777,6 +1786,46 @@ async function main(): Promise<void> {
     check("指南卡取穴数 == guideline_points", gChips === gPts, `库 ${gPts} / 卡 ${gChips}`);
     const gSnap2 = await snap(frame);
     check("选中指南 → 3D 点亮数 == 取穴数", (gSnap2?.selected.length ?? 0) === gPts, `亮 ${gSnap2?.selected.length}`);
+    // 取景必须落在正/背，不再按单侧参考坐标自动选左右：侧视会把内侧穴/中线穴送到躯干后面
+    const gCam = gSnap2?.camera ?? [];
+    check("指南取景不再自动选左右侧（|camX| < 0.35）", Math.abs(gCam[0] ?? 99) < 0.35, `cam=${JSON.stringify(gCam)}`);
+    await frame.waitForFunction(
+      () => document.querySelectorAll('[data-tag-kind="batch"]').length > 0,
+      null, { timeout: 10000 },
+    ).catch(() => {});
+    const gTagCheck = await frame.evaluate(() => {
+      const els = [...document.querySelectorAll('[data-tag-kind="batch"]')];
+      return els.map((e) => {
+        const code = e.getAttribute("data-tag-code") ?? "";
+        const key = e.getAttribute("data-name-tag") ?? "";
+        const c = document.querySelector(`[data-tag-leader="${key}"] circle`) as SVGCircleElement | null;
+        const a = (window as any).__tcm?.anchorOf(code) as { x: number; y: number } | null;
+        return {
+          code,
+          pickable: (window as any).__tcm?.isPickable(code) ?? false,
+          dist: c && a ? Math.hypot(+c.getAttribute("cx")! - a.x, +c.getAttribute("cy")! - a.y) : 9999,
+        };
+      });
+    });
+    check("指南批量名牌只给当前可见穴（每张牌射线可点）",
+      gTagCheck.length > 0 && gTagCheck.every((t) => t.pickable), JSON.stringify(gTagCheck));
+    check("指南名牌引线端点 == anchorOf（≤2px）",
+      gTagCheck.every((t) => t.dist <= 2), JSON.stringify(gTagCheck.map((t) => t.dist)));
+    // 手动转右侧机位：所有双侧高亮穴必须选相机同侧实例（-x 侧的旧行为会把引线连到对侧腿）
+    await clickByBox('[data-view="right"]');
+    await page.waitForTimeout(1000);
+    const rightSide = await frame.evaluate((codes: string[]) => codes.map((c) => ({
+      c,
+      sides: (window as any).__tcm?.visibleSides(c) ?? [],
+      anchor: (window as any).__tcm?.anchorOf(c),
+      sidePlus: (window as any).__tcm?.screenOfSide(c, 1),
+    })), gSnap2?.selected ?? []);
+    check("右侧机位下高亮穴选相机同侧实例（不跳到对侧）",
+      rightSide.every((r) => r.sides.length === 1 && r.sides[0] === 1
+        && r.anchor && r.sidePlus && Math.hypot(r.anchor.x - r.sidePlus.x, r.anchor.y - r.sidePlus.y) <= 2),
+      JSON.stringify(rightSide.map((r) => ({ c: r.c, sides: r.sides }))));
+    await clickByBox('[data-view="front"]');
+    await page.waitForTimeout(500);
     await page.keyboard.press("Escape");
     await page.waitForTimeout(500);
 

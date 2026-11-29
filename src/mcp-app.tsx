@@ -260,10 +260,31 @@ function TcmApp() {
    *
    * 症状/病名/指南的穴位可能分布在背面、腿后或手臂外侧；只高亮不取景，
    * 用户看到的仍是「原来的机位 + 几个看不到的点」。这里按包围盒给一次 frame：
-   * 前后左右由坐标主轴决定，距离由包围球半径 / tan(fov/2) 推。
+   * 只选正/背（z 主轴），距离由包围球半径 / tan(fov/2) 推。
    */
   const frameCodes = useCallback((codes: string[]) => {
-    const pts = codes.map((c) => pointDetails.get(c)?.position).filter(Boolean) as Array<[number, number, number]>;
+    // 取景坐标必须用「显示坐标」（meridian-surface / extra-surface），不能用 DB 的参考种子：
+    // DB 里 366 个双侧穴的 pos_x 全部 > 0（参考坐标只存 +x 一侧），拿它算包围盒会让每组
+    // 的质心永远偏 +x，自动取景于是总选右侧机位；侧视下内侧穴（三阴交/血海/内关）落在
+    // 另一条腿后面，标记被皮肤挡住，名牌引线就指向看不见的点 —— 用户报的「连线对不上」。
+    const shown = new Map<string, Array<[number, number, number]>>();
+    for (const p of meridianSurface?.points ?? []) {
+      const pos = p?.target?.position;
+      if (!pos) continue;
+      const code = String(p.key).split(":")[0];
+      const list = shown.get(code) ?? [];
+      list.push([pos[0], pos[1], pos[2]]);
+      shown.set(code, list);
+    }
+    const pts: Array<[number, number, number]> = [];
+    for (const c of codes) {
+      const list = shown.get(c);
+      if (list?.length) pts.push(...list);
+      else {
+        const p = pointDetails.get(c)?.position;
+        if (p) pts.push(p);
+      }
+    }
     if (pts.length === 0) return;
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
     let sx = 0, sy = 0, sz = 0;
@@ -277,12 +298,12 @@ function TcmApp() {
     const cx = sx / n, cy = sy / n, cz = sz / n;
     const spreadX = maxX - minX, spreadY = maxY - minY, spreadZ = maxZ - minZ;
     const radius = Math.max(0.18, Math.hypot(spreadX / 2, spreadY / 2, spreadZ / 2) + 0.12);
-    // 主轴决定机位：背面（z<0）看背，侧面（|x|>|z|）看侧，其余看正
-    const view: "front" | "back" | "left" | "right" =
-      Math.abs(cz) > Math.abs(cx) ? (cz < 0 ? "back" : "front") : (cx > 0 ? "right" : "left");
-    const dist = Math.min(2.6, Math.max(0.6, (radius / Math.tan(Math.PI / 8)) * 1.15));
+    // 只分正/背，不自动选左右：双侧点已按两侧显示坐标纳入包围盒，质心回到中线；
+    // 自动侧视会把内侧穴/前正中线穴送到躯干背面，正是引线错位的来源。左右交给用户转。
+    const view: "front" | "back" = cz < -0.02 ? "back" : "front";
+    const dist = Math.min(2.6, Math.max(0.7, (radius / Math.tan(Math.PI / 8)) * 1.15));
     sendControl("frame", [cx, cy, cz], view, dist);
-  }, [pointDetails]);
+  }, [pointDetails, meridianSurface]);
 
   // 区域过滤：把「区域 id」翻译成「穴位 code 集合」交给覆盖层
   // 必须与列表口径一致：重复登记项（EX-HN3 印堂）不在 3D 里，若算进来，chip/列表/3D 三处数字会不同
@@ -824,6 +845,8 @@ function TcmApp() {
         meridianName: MERIDIAN_NAMES[data.meridianId || ""] || data.meridianName || "",
         categories: data.categories || [], keyIndications: data.keyIndications || "",
         location: data.location || "", position: data.position || [0, 0, 0],
+        // 点击侧显式落位：卡片引线用 anchorWorldOf(code, side) 选同侧实例
+        side: data.side,
         pointIndex: seq?.index ?? null, pointTotal: seq?.total,
         mode: data.mode || "compact", activeTab: data.activeTab || "basic",
         relations: rel,
