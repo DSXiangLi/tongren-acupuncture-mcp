@@ -23,6 +23,8 @@ export interface NameTagLayerProps {
   canvasHeight: number;
   /** 每帧读 canvas 真实矩形；返回 null 时退回 canvasWidth/Height */
   getCanvasRect?: () => { width: number; height: number } | null;
+  /** 批量/循行名牌：每帧取当前最正对相机的可见实例，避免相机移动后引线还指着另一侧 */
+  anchorWorldOf?: (code: string) => [number, number, number] | null;
   leftInset?: number;
   rightInset?: number;
   topInset?: number;
@@ -73,7 +75,7 @@ function tagWidth(label: string, m: Metrics): number {
 
 export function NameTagLayer(props: NameTagLayerProps) {
   const {
-    tags, camera, canvasWidth, canvasHeight, getCanvasRect,
+    tags, camera, canvasWidth, canvasHeight, getCanvasRect, anchorWorldOf,
     leftInset = 0, rightInset = 0, topInset = 12, bottomInset = 12,
   } = props;
   const [, force] = useState(0);
@@ -105,9 +107,16 @@ export function NameTagLayer(props: NameTagLayerProps) {
           ay: (-v.y * 0.5 + 0.5) * h0,
           behind: v.z >= 1,
         };
-      }).sort((a, b) => a.ay - b.ay);
+      }).sort((a, b) => {
+        // 起/止先落位并固定；当前穴后放、遇到起止时自己让开。
+        // 否则当前穴每走一步都把「起/止」推来推去，看起来就是「起止在奇怪地动」。
+        const ae = kindOf(a.t) === "end" ? 0 : 1;
+        const be = kindOf(b.t) === "end" ? 0 : 1;
+        return ae - be || a.ay - b.ay;
+      });
 
-      const taken = new Map<string, Array<[number, number]>>(); // dock → 已占用的 [y0, y1]
+      // 所有名牌的矩形（x0,x1,y0,y1）：跨左右两侧也要查重，避免「当前穴」与「止」只差 0.5px 相撞
+      const used: Array<[number, number, number, number]> = [];
       for (const it of items) {
         const kind = kindOf(it.t);
         const m = METRICS[kind];
@@ -118,22 +127,21 @@ export function NameTagLayer(props: NameTagLayerProps) {
           leftInset, rightInset, topInset, bottomInset, gap: m.gap,
         });
         let ny = y;
-        const side = dock === -1 ? "L" : "R";
-        const used = taken.get(side) ?? [];
         const fits = (v: number) => v >= topInset && v + m.h <= h0 - bottomInset;
-        for (let guard = 0; guard < 12; guard++) {
-          const clash = used.find(([y0, y1]) => ny < y1 + TAG_GAP && ny + m.h > y0 - TAG_GAP);
+        for (let guard = 0; guard < 16; guard++) {
+          const clash = used.find(([x0, x1, y0, y1]) =>
+            x < x1 + TAG_GAP && x + w > x0 - TAG_GAP
+            && ny < y1 + TAG_GAP && ny + m.h > y0 - TAG_GAP);
           if (!clash) break;
           // 不要只会往下推：推到屏幕底再 clamp，会让名牌离锚点 500px。
           // 同时尝试「冲突块上方 / 下方」，取离原位置更近且不出界的一个。
-          const options = [clash[1] + TAG_GAP, clash[0] - TAG_GAP - m.h].filter(fits);
+          const options = [clash[3] + TAG_GAP, clash[2] - TAG_GAP - m.h].filter(fits);
           if (options.length === 0) break;
           options.sort((a, b) => Math.abs(a - y) - Math.abs(b - y));
           ny = options[0];
         }
         ny = Math.max(topInset, Math.min(h0 - m.h - bottomInset, ny));
-        used.push([ny, ny + m.h]);
-        taken.set(side, used);
+        used.push([x, x + w, ny, ny + m.h]);
 
         const visible = !it.behind
           && it.ax > -0.25 * w0 && it.ax < 1.25 * w0
@@ -158,7 +166,7 @@ export function NameTagLayer(props: NameTagLayerProps) {
     };
     update();
     return () => { active = false; cancelAnimationFrame(rafRef.current); };
-  }, [tags, camera, canvasWidth, canvasHeight, getCanvasRect, leftInset, rightInset, topInset, bottomInset]);
+  }, [tags, camera, canvasWidth, canvasHeight, getCanvasRect, anchorWorldOf, leftInset, rightInset, topInset, bottomInset]);
 
   if (tags.length === 0) return null;
 

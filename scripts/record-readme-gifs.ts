@@ -407,7 +407,7 @@ clip("02-book", "古籍联动", 1200, async (page, frame) => {
 });
 
 // ---- 3. 点穴认穴：足三里 → 卡 → 转背面 → 转回 → 详情 ----
-clip("03-point", "点穴认穴", 960, async (page, frame) => {
+clip("03-point", "点穴认穴", 1200, async (page, frame) => {
   if (!(await clickPoint(page, frame, "ST36"))) throw new Error("足三里 ST36 点不中");
   await page.waitForTimeout(800);
   await view(page, frame, "back");
@@ -450,13 +450,19 @@ clip("04-ask", "AI 对话驱动", 1200, async (page, frame) => {
 // ---- 5. 经络展示：底栏「经络」→ 选胃经 → 整条亮 → 经络卡 → 循行 ----
 // 旧版这里用 __host.callTool("trace_meridian") 由宿主下发，画面里根本没有「用户选经络」
 // 这个动作，README 却写「点一下经络线」（3D 经线其实不可点）。改成真实路径。
-clip("05-meridian", "经络展示", 960, async (page, frame) => {
-  await clickSel(page, frame, '[data-bar="meridian"]');
-  await page.waitForTimeout(700);
+clip("05-meridian", "经络展示", 1200, async (page, frame) => {
+  // 底栏已收敛为「浏览」；经络视角在抽屉顶部
+  await clickSel(page, frame, '[data-bar="browse"]');
+  await page.waitForTimeout(500);
+  await clickSel(page, frame, '[data-lens="meridian"]');
+  await page.waitForTimeout(500);
+  await clickSel(page, frame, '[data-mercat="jing"]');
+  await page.waitForTimeout(400);
   await clickSel(page, frame, '[data-meridian="ST"]');
   await page.waitForTimeout(1400);
   await clickSel(page, frame, "[data-trace-toggle]");
-  await page.waitForTimeout(2600);
+  // 停留看经络卡 + 循行当前穴；起止固定，不再互相推挤
+  await page.waitForTimeout(3000);
   const st5 = await snap(frame);
   if ((st5 as any)?.focusedMeridian !== "ST") {
     throw new Error(`选胃经后 3D 没聚焦（focusedMeridian=${(st5 as any)?.focusedMeridian}）`);
@@ -523,7 +529,7 @@ clip("08-read", "古籍阅读与 AI 注释", 1200, async (page, frame) => {
   await page.waitForTimeout(1400);
   // 选中正文一段（真实 Range，视觉上与用户拖选一致）
   await frame.evaluate(() => {
-    const root = document.querySelector("[data-book-drawer] .md");
+    const root = document.querySelector("[data-book-drawer] .book-reader");
     const p = root?.querySelector("p");
     if (!p || !p.firstChild) return;
     const len = Math.min(18, p.firstChild.textContent?.length ?? 0);
@@ -558,7 +564,7 @@ clip("08-read", "古籍阅读与 AI 注释", 1200, async (page, frame) => {
 });
 
 // ---- 9. 自测：出题 → 点对 → 下一题，连对 3 题 ----
-clip("09-quiz", "自测模式", 960, async (page, frame) => {
+clip("09-quiz", "自测模式", 1200, async (page, frame) => {
   await clickSel(page, frame, '[data-bar="quiz"]');
   await page.waitForTimeout(1300);
   for (let round = 0; round < 3; round++) {

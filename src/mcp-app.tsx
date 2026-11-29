@@ -23,7 +23,7 @@ import { LinkageEngine, type LinkageCallbacks } from "./linkage-engine.ts";
 import { BookDrawer, type BookMeta, type VolumeData } from "./book-drawer.tsx";
 import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx";
 import { GuidelineCard, type GuidelineItem } from "./guideline-card.tsx";
-import { MeridianScroll, meridianScrollHeight, type MeridianInfoData } from "./meridian-scroll.tsx";
+import { MeridianScroll, meridianScrollHeight, meridianScrollWidth, type MeridianInfoData } from "./meridian-scroll.tsx";
 import { QuizBar, type QuizState } from "./quiz-bar.tsx";
 import { PRESS_CSS } from "./press.tsx";
 import { NameTagLayer } from "./name-tag-layer.tsx";
@@ -253,12 +253,6 @@ function TcmApp() {
     setControlCmd({ action, target, view, distance, nonce: Date.now() });
   };
 
-  /** 3D 覆盖层的只读 API（screenOf / anchorWorldOf）；覆盖层创建后赋值 */
-  const overlayApiRef = useRef<{
-    screenOf?: (code: string) => { x: number; y: number; z: number } | null;
-    anchorWorldOf?: (code: string) => [number, number, number] | null;
-  } | null>(null);
-
   /**
    * 把一组穴放进画面。
    *
@@ -287,19 +281,6 @@ function TcmApp() {
     const dist = Math.min(2.6, Math.max(0.6, (radius / Math.tan(Math.PI / 8)) * 1.15));
     sendControl("frame", [cx, cy, cz], view, dist);
   }, [pointDetails]);
-
-  /** 当前屏内可见的高亮穴不足一半时，才自动取景（不打断用户已经调好的视角） */
-  const ensureCodesVisible = useCallback((codes: string[]) => {
-    if (codes.length < 2) return;
-    const api = overlayApiRef.current;
-    const w = window.innerWidth, h = window.innerHeight;
-    let onScreen = 0;
-    for (const c of codes) {
-      const p = api?.screenOf?.(c);
-      if (p && p.x > 24 && p.x < w - 24 && p.y > 70 && p.y < h - 100) onScreen++;
-    }
-    if (onScreen < Math.ceil(codes.length * 0.5)) frameCodes(codes);
-  }, [frameCodes]);
 
   // 区域过滤：把「区域 id」翻译成「穴位 code 集合」交给覆盖层
   // 必须与列表口径一致：重复登记项（EX-HN3 印堂）不在 3D 里，若算进来，chip/列表/3D 三处数字会不同
@@ -409,8 +390,8 @@ function TcmApp() {
     setAiResult(null);
     setCallouts([]);
     showToast(`${symptom} · ${pts.length} 穴`);
-    // 等一帧让高亮生效再判断是否取景（背面/肢体后侧的穴只高亮是看不见的）
-    window.setTimeout(() => ensureCodesVisible(pts), 180);
+    // 选症状就取景：不要等「屏内不足一半」的判定，headless/弱机上判定会因主线程阻塞错过时机
+    frameCodes(pts);
   };
 
   /** 古籍病名：高亮该方全部穴位，并把出处放进 toast（学中医必须知道这条从哪来） */
@@ -428,7 +409,7 @@ function TcmApp() {
     setAiResult(null);
     setCallouts([]);
     showToast(`${d.nameSimp} · ${pts.length} 穴　${d.sourceName ?? ""}`);
-    window.setTimeout(() => ensureCodesVisible(pts), 180);
+    frameCodes(pts);
   };
 
   // ---- 循行：按穴序依次点亮 ----
@@ -836,7 +817,8 @@ function TcmApp() {
         pointIndex: seq?.index ?? null, pointTotal: seq?.total,
         mode: data.mode || "compact", activeTab: data.activeTab || "basic",
         relations: rel,
-        screenX: 0, screenY: 0, anchorX: 0, anchorY: 0, visible: true, opacity: 1,
+        // 先不可见：CalloutLayer 第一帧算完位置再打开，否则卡片会先在左上角 (0,0) 闪一下
+        screenX: 0, screenY: 0, anchorX: 0, anchorY: 0, visible: false, opacity: 1,
       }]);
     },
     closeCallout: (code) => setCallouts((prev) => prev.filter((c) => c.code !== code)),
@@ -1077,6 +1059,13 @@ function TcmApp() {
   const scrollHeight = meridianScrollVisible
     ? meridianScrollHeight(viewport.height, callouts.length > 0 || !!trace)
     : 0;
+  /** 经卷宽度（右下角），卡片/名牌据此避让右侧 */
+  const meridianWidth = meridianScrollVisible ? meridianScrollWidth(viewport.width) : 0;
+  /** 浮层右侧避让：书架优先（更宽），其次经卷 */
+  const overlayRightInset = Math.max(
+    bookOpen ? Math.round(viewport.width * bookWidth) : 0,
+    meridianWidth ? meridianWidth + 12 : 0,
+  );
 
 
   useEffect(() => {
@@ -1436,7 +1425,6 @@ function TcmApp() {
   visibleCodesRef.current = overlayApi.getVisibleCodes;
   pickableCodesRef.current = overlayApi.getPickableCodes;
   pickableCodeRef.current = overlayApi.isPickable;
-  overlayApiRef.current = overlayApi;
 
   if (error) return <div style={{ padding: 20, color: "#ff6b6b" }}>错误: {error.message}</div>;
   if (!app) return <div style={{ color: "#65d9eb", padding: 20 }}>Connecting...</div>;
@@ -1497,7 +1485,7 @@ function TcmApp() {
         getCanvasRect={getCanvasRect}
         anchorWorldOf={overlayApi.anchorWorldOf}
         leftInset={browseOpen ? 272 : 0}
-        rightInset={bookOpen ? Math.round(viewport.width * bookWidth) : 0}
+        rightInset={overlayRightInset}
         pointSeq={pointSeq}
         onNav={gotoAdjacentPoint}
         topInset={quiz ? 96 : (scopeRegion || aiResult ? 84 : 50)}
@@ -1535,8 +1523,9 @@ function TcmApp() {
         canvasWidth={viewport.width}
         canvasHeight={viewport.height}
         getCanvasRect={getCanvasRect}
+        anchorWorldOf={overlayApi.anchorWorldOf}
         leftInset={browseOpen ? 272 : 0}
-        rightInset={bookOpen ? Math.round(viewport.width * bookWidth) : 0}
+        rightInset={overlayRightInset}
         topInset={quiz ? 96 : (scopeRegion || aiResult ? 84 : 50)}
         bottomInset={scrollBottom + scrollHeight}
       />
@@ -1564,6 +1553,7 @@ function TcmApp() {
         selectedId={highlightedMeridian}
         data={meridianInfo}
         height={meridianScrollVisible ? scrollHeight : undefined}
+        width={meridianScrollVisible ? meridianWidth : undefined}
         leftInset={browseOpen ? 284 : 56}
         bottomInset={scrollBottom}
         tracing={!!trace}
@@ -1705,8 +1695,7 @@ function TcmApp() {
           setCallouts([]);
           if (codes.length) {
             showToast(`指南推荐 ${codes.length} 穴已点亮`);
-            // 推荐穴可能在背面/腿后；只高亮不取景等于没点亮
-            window.setTimeout(() => ensureCodesVisible(codes), 180);
+            frameCodes(codes);
           }
         }}
         regions={regions}
@@ -1862,7 +1851,7 @@ function TcmApp() {
           if (pts.length) {
             setHighlightedPoints(pts);
             linkageRef.current?.dispatch({ type: "points_selected", codes: pts, source: "ai" });
-            window.setTimeout(() => ensureCodesVisible(pts), 180);
+            frameCodes(pts);
           }
         }}
         onAnswerPointClick={(code) => {

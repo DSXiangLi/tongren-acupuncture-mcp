@@ -94,8 +94,8 @@ const GLOW_HOVER = 0.0118;
 const GLOW_SELECTED = 0.0141;
 const GLOW_TRACE = 0.0169;
 
-/** 默认显示的经线：只画十二正经；任督二脉在聚焦/循行时才出现 */
-const DEFAULT_LINE_IDS = new Set(["LU", "LI", "ST", "SP", "HT", "SI", "BL", "KI", "PC", "TE", "GB", "LR"]);
+/** 默认显示的经线：十二正经 + 任督二脉（用户反馈「任督没有连线」——默认就画） */
+const DEFAULT_LINE_IDS = new Set(["LU", "LI", "ST", "SP", "HT", "SI", "BL", "KI", "PC", "TE", "GB", "LR", "CV", "GV"]);
 
 /** 模型大致中心（缺失法线时的兜底朝向用） */
 const BODY_CENTER = new Vector3(0, 0.95, 0);
@@ -269,6 +269,8 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
   const skinDistRef = useRef<{ med: number; p90: number; max: number } | null | undefined>(undefined);
   /** 真实射线可点校验（effect 内定义，供出题逻辑调用） */
   const pickableCheckRef = useRef<((code: string) => boolean) | null>(null);
+  /** 某个实例是否真的能被射线点中（effect 内定义；screenOf 用来避开「看见但点不中」的实例） */
+  const pickAtRef = useRef<((i: number) => boolean) | null>(null);
   /** 引线锚点（effect 内定义，供卡片/名牌层每帧调用） */
   const anchorWorldRef = useRef<((code: string) => [number, number, number] | null) | null>(null);
 
@@ -571,6 +573,22 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       const bpActive = !s.trace && bp.codes.size > 0 && pulseNow - bp.start < 650;
       const bpK = bpActive ? 1 + 0.35 * Math.sin(Math.PI * ((pulseNow - bp.start) / 650)) : 1;
 
+      // 双侧穴只显示「最正对相机的那一侧」。否则左右两个镜像点同时亮，
+      // 而名牌/卡片引线只能连一侧——用户会觉得「连线端点和穴位对不上」。
+      const bestSel = new Map<string, { idx: number; score: number }>();
+      for (let i = 0; i < info.length; i++) {
+        const m = info[i];
+        if (!highlighted.has(m.code) && !aiSet.has(m.code)) continue;
+        tmpCam.copy(camera.position).sub(m.pos).normalize();
+        const dot = m.normal.dot(tmpCam);
+        const dist = camera.position.distanceTo(m.pos);
+        tmpV.copy(m.pos).project(camera);
+        const onScreen = tmpV.z < 1 && Math.abs(tmpV.x) <= 1.05 && Math.abs(tmpV.y) <= 1.05;
+        const score = (onScreen ? 0 : -4) + dot - dist * 0.35;
+        const prev = bestSel.get(m.code);
+        if (!prev || score > prev.score) bestSel.set(m.code, { idx: i, score });
+      }
+
       for (let i = 0; i < info.length; i++) {
         const m = info[i];
         const isSelected = highlighted.has(m.code);
@@ -592,11 +610,12 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
           facing = dot > -0.35;
         }
 
-        // 选中的穴永远显示：被 scope 藏掉会出现「卡片在、引线指向空气」
-        // AI 结果的穴允许绕过朝向剔除，但**不能绕过 scope**。
-        // 选中的穴永远显示：绕过 solo 与 scope。
-        // 否则「循行/选经过后切症状」时会留下 solo，被选中的批量穴全部被藏，只剩 hover 名牌。
-        const shown = s.showPoints && (isSelected || (!hiddenBySolo && !hiddenByScope && (facing || aiSet.has(m.code))));
+        // 选中/AI 的穴：只显示 bestSel 那一侧（绕过 solo/scope/朝向），避免两个镜像点 + 一条引线。
+        // 普通穴：按朝向剔除；solo/scope 照常生效。
+        const isSelLike = isSelected || aiSet.has(m.code);
+        const best = isSelLike ? bestSel.get(m.code) : undefined;
+        const isBestSide = !best || best.idx === i;
+        const shown = s.showPoints && (isSelLike ? isBestSide : (!hiddenBySolo && !hiddenByScope && facing));
         vis[i] = shown ? 1 : 0;
 
         // 循行当前穴：脉冲一次（1.9 → 1.4，320ms），让「刚走到」看得见
@@ -832,6 +851,8 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
             : (s.trace?.currentCode ? GLOW_TRACE : GLOW_SELECTED),
           /** 当前要显示的 DOM 名牌（hover / 循行当前穴 / 起止） */
           nameTags: lastTagsRef.current.map((t) => t.key),
+          /** 名牌用的世界坐标（诊断：与 anchorWorldOf 不一致说明实例选错/未刷新） */
+          nameTagWorld: lastTagsRef.current.map((t) => ({ key: t.key, code: t.code, pos: t.position.map((n) => +n.toFixed(3)) })),
           hoverTag: hovered >= 0 ? "hover" : (s.trace?.currentCode ? "trace-current" : null),
           /** 当前可见的经线 id（默认应只有十二正经） */
           visiblePathIds: Array.from(new Set(
@@ -879,6 +900,14 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
         }
         return false;
       },
+      /** 某穴当前可见的实例数（双侧穴应 ≤1：只显示最正对相机的一侧） */
+      visibleInstances: (code: string) => {
+        const vis = visRef.current;
+        const list = infoRef.current;
+        let n = 0;
+        for (let i = 0; i < list.length; i++) if (list[i].code === code && vis[i]) n++;
+        return n;
+      },
       /** 当前可见的穴位总数（按实例） */
       visibleCount: () => {
         const vis = visRef.current;
@@ -892,17 +921,19 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
        * 看得见但点不中，自测抽到它就成了死题（实测 CV4、GV20）。
        */
       isPickable: (code: string) => pickableCheckRef.current?.(code) ?? false,
-      /** 某穴（当前最正对相机的可见实例）在屏幕上的像素坐标，供测试点击用；不可见返回 null */
+      /** 某穴在屏幕上的像素坐标；优先返回「真的点得中」的实例（看见但点不中会让自测死题） */
       screenOf: (code: string) => {
-        const i = bestVisibleIndex(code);
-        if (i < 0) return null;
-        const v = info[i].pos.clone().project(camera);
         const rect = renderer.domElement.getBoundingClientRect();
-        return {
-          x: rect.left + (v.x * 0.5 + 0.5) * rect.width,
-          y: rect.top + (-v.y * 0.5 + 0.5) * rect.height,
-          z: v.z,
+        const toScreen = (i: number) => {
+          const v = info[i].pos.clone().project(camera);
+          return { x: rect.left + (v.x * 0.5 + 0.5) * rect.width, y: rect.top + (-v.y * 0.5 + 0.5) * rect.height, z: v.z };
         };
+        for (let i = 0; i < info.length; i++) {
+          if (info[i].code !== code || !visRef.current[i]) continue;
+          if (pickAtRef.current?.(i)) return toScreen(i);
+        }
+        const i = bestVisibleIndex(code);
+        return i < 0 ? null : toScreen(i);
       },
       /**
        * 某穴「当前最正对相机的可见实例」的世界坐标。
@@ -974,6 +1005,18 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       return false;
     };
     pickableCheckRef.current = isPickableNow;
+
+    /** 单个实例的真实射线可点性（screenOf 优先选它） */
+    const isInstancePickable = (i: number): boolean => {
+      const m = infoRef.current[i];
+      if (!m) return false;
+      const v = m.pos.clone().project(camera);
+      pointer.set(v.x, v.y);
+      raycaster.setFromCamera(pointer, camera);
+      const id = pickInstance();
+      return id >= 0 && infoRef.current[id]?.code === m.code;
+    };
+    pickAtRef.current = isInstancePickable;
 
     /**
      * hover 快路径：只打 InstancedMesh（785 个球）。
@@ -1221,6 +1264,7 @@ export function useTeachingOverlay(props: TeachingOverlayProps) {
       tubeEntriesRef.current = [];
       curveMapRef.current = new Map();
       pickableCheckRef.current = null;
+      pickAtRef.current = null;
       anchorWorldRef.current = null;
       applyRef.current = null;
       applyLinesRef.current = null;

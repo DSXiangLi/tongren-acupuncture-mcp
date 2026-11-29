@@ -423,8 +423,8 @@ async function main(): Promise<void> {
     const lu = await snap(frame);
     check("trace_meridian 聚焦肺经", lu?.focusedMeridian === "LU", `focused=${lu?.focusedMeridian}`);
     check("工具/AI 聚焦经络时不自动独显（只有浏览里选经才筛选）", lu?.soloMeridian === false, `solo=${lu?.soloMeridian}`);
-    check("默认只画十二正经（不含任督二脉）",
-      lu?.visiblePathIds.length === 12 && !lu.visiblePathIds.includes("CV") && !lu.visiblePathIds.includes("GV"),
+    check("默认画十二正经 + 任督二脉",
+      lu?.visiblePathIds.length === 14 && lu.visiblePathIds.includes("CV") && lu.visiblePathIds.includes("GV"),
       `paths=${lu?.visiblePathIds.join(",")}`);
     check("底栏不再有「独显」按钮（选经即筛选，已自动化）",
       (await frame.locator('button:text-is("独显")').count()) === 0);
@@ -1049,10 +1049,14 @@ async function main(): Promise<void> {
       if (!el) return null;
       const r = el.getBoundingClientRect();
       const bar = document.querySelector("[data-bottom-bar]")?.getBoundingClientRect();
-      return { h: r.height, bottom: r.bottom, barTop: bar?.top ?? innerHeight, vh: innerHeight };
+      return { h: r.height, bottom: r.bottom, barTop: bar?.top ?? innerHeight, vh: innerHeight,
+        left: r.left, right: r.right, w: r.width, vw: innerWidth };
     });
     check("经卷高度约 2×（≥ min(520, 60vh)）且不压底栏",
       !!scrollGeo && scrollGeo.h >= Math.min(520, scrollGeo.vh * 0.6) && scrollGeo.bottom <= scrollGeo.barTop + 1,
+      JSON.stringify(scrollGeo));
+    check("经卷收窄到右下角（宽 ≤600、左边缘不压人体中心）",
+      !!scrollGeo && scrollGeo.w <= 600 && scrollGeo.left >= scrollGeo.vw * 0.45 && scrollGeo.right >= scrollGeo.vw - 20,
       JSON.stringify(scrollGeo));
     check("图层开关移到右上视图组（穴标 / 经线）",
       (await frame.locator('[data-layer="points"]').count()) === 1
@@ -1598,9 +1602,11 @@ async function main(): Promise<void> {
         const r = e.getBoundingClientRect();
         const code = e.getAttribute("data-tag-code") ?? "";
         const a = (window as any).__tcm?.anchorOf(code) as { x: number; y: number } | null;
+        const c = document.querySelector(`[data-tag-leader="batch:${code}"] circle`) as SVGCircleElement | null;
         return {
           kind: e.getAttribute("data-tag-kind"),
           dist: a ? Math.hypot(r.left + r.width / 2 - a.x, r.top + r.height / 2 - a.y) : 9999,
+          anchorDist: c && a ? Math.hypot(+c.getAttribute("cx")! - a.x, +c.getAttribute("cy")! - a.y) : 9999,
           font: parseFloat(getComputedStyle(e).fontSize),
           h: r.height,
         };
@@ -1617,6 +1623,13 @@ async function main(): Promise<void> {
     check("批量名牌靠近穴位（中心距 ≤120px）且可读（≥13.5px / ≥28px）",
       symTags.tags.every((t) => t.dist <= 120) && symTags.tags.every((t) => t.font >= 13.5 && t.h >= 28),
       JSON.stringify(symTags.tags.slice(0, 3)));
+    check("批量名牌引线端点 = 当前可见穴位（≤2px）",
+      symTags.tags.every((t) => t.anchorDist <= 2), JSON.stringify(symTags.tags.slice(0, 3).map((t) => t.anchorDist)));
+    const instCounts = await frame.evaluate((codes: string[]) =>
+      codes.map((c) => [c, (window as any).__tcm?.visibleInstances(c) ?? 99]),
+      symSnap?.selected ?? []);
+    check("双侧高亮只显示最正对相机的一侧（每穴可见实例 ≤1）",
+      instCounts.every(([, n]) => Number(n) <= 1), JSON.stringify(instCounts));
     check("症状高亮至少一半在屏幕安全区（自动取景生效）",
       symTags.onScreen >= Math.ceil((symSnap?.selected.length ?? 0) * 0.5),
       `onScreen=${symTags.onScreen}/${symSnap?.selected.length}`);

@@ -121,6 +121,7 @@ tcm-acupuncture-app/
 │   ├── compile-relations.ts       # 关系图编译
 │   ├── snap-meridian-surface.ts  # 经络路径贴肤（重投影到皮肤 + 写 normals）
 │   ├── bridge-meridian-gaps.ts   # 桥接 0.03–0.12m 意外小断点（贴肤插值；大断点保留）
+│   ├── bridge-meridian-front.ts  # 前腹 0.12–0.6m 大断点：皮肤网格最短路/直线贴肤兜底
 │   ├── measure-skin-distance.ts  # 经络离肤距离复测（只读）
 │   ├── lib/skin-surface.ts       # 点到皮肤最近点/法线查询（上面两个脚本共用）
 │   └── audit-data.ts              # 数据覆盖审计（38 项）
@@ -145,6 +146,7 @@ npm run audit:facts  # 数据事实核验（值对不对，must 失败即退出 
 npm run audit:ui     # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
 npm run audit:layout # 数据落位合规校验
 npm run bridge:gaps  # 经络小断点贴肤桥接（改 meridian-surface 后跑，再 measure:skin）
+npm run bridge:front # 前腹大断点按皮肤最短路桥接（任督/背侧支脉不处理）
 npm run migrate      # 从源数据迁移到 data/tcm.db
 npm run wiki         # 从数据库生成 wiki 页面 + lint
 ```

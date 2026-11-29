@@ -89,7 +89,10 @@ export interface MeridianScrollProps {
   onClose: () => void;
   onSelectPoint: (code: string) => void;
   onSelectMeridian: (id: string) => void;
-  leftInset: number;
+  /** 兼容旧调用；经卷现在固定在右下角 */
+  leftInset?: number;
+  /** 经卷实际宽度（px）：与 mcp-app 的卡片避让同源 */
+  width?: number;
   bottomInset: number;
 }
 
@@ -114,6 +117,10 @@ export function meridianScrollHeight(viewportHeight: number, compact = false): n
   const vh = compact ? MERIDIAN_SCROLL_COMPACT_VH : MERIDIAN_SCROLL_VH;
   return Math.min(max, Math.round(viewportHeight * vh));
 }
+/** 经卷宽度：从「横跨整屏」收窄到右下角，给人体模型让出中间/左侧 */
+export function meridianScrollWidth(viewportWidth: number): number {
+  return Math.min(560, Math.round(viewportWidth * 0.46));
+}
 
 /** 把「是動則病…是主X所生病者…」切成两段；切不开就整段显示，不硬编 */
 function splitChannel(text: string): { movement: string; generated: string } {
@@ -127,7 +134,7 @@ function splitChannel(text: string): { movement: string; generated: string } {
 
 export function MeridianScroll(props: MeridianScrollProps) {
   const {
-    selectedId, data, height, tracing, paused, traceStep, traceTotal, onToggleTrace,
+    selectedId, data, height, width, tracing, paused, traceStep, traceTotal, onToggleTrace,
     onStep, onStop, onClose, onSelectPoint, onSelectMeridian, leftInset, bottomInset,
   } = props;
   // 单列分区：默认开「是动」与「穴序」，长病候与络脉默认收起
@@ -166,7 +173,8 @@ export function MeridianScroll(props: MeridianScrollProps) {
       data-meridian-id={selectedId}
       data-tracing={tracing ? "1" : "0"}
       style={{
-        position: "absolute", left: leftInset, right: 12, bottom: bottomInset,
+        position: "absolute", right: 12, bottom: bottomInset,
+        width: width ?? meridianScrollWidth(typeof window !== "undefined" ? window.innerWidth : 1280),
         height: height ?? "min(560px, 66vh)", display: "flex", flexDirection: "column",
         background: "linear-gradient(180deg, rgba(30,28,23,0.97), rgba(21,20,17,0.98))",
         border: "1px solid rgba(200,168,107,0.3)", borderRadius: 12,
@@ -177,7 +185,7 @@ export function MeridianScroll(props: MeridianScrollProps) {
       {/* 卷首 */}
       <div style={{
         display: "flex", alignItems: "center", gap: 10, padding: "9px 12px 9px 14px",
-        borderBottom: `1px solid ${LINE}`, flexShrink: 0,
+        borderBottom: `1px solid ${LINE}`, flexShrink: 0, flexWrap: "wrap",
       }}>
         <span style={{ fontFamily: SERIF, fontSize: 17, color: SEAL, letterSpacing: 1.5, whiteSpace: "nowrap" }}>
           {mer?.name ?? vessel?.name}
