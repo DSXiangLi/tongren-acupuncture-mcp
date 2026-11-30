@@ -34,6 +34,20 @@ const APP_HTML_PATH = join(
 );
 const APP_BUILD_ID = existsSync(APP_HTML_PATH) ? String(Math.floor(statSync(APP_HTML_PATH).mtimeMs)) : "dev";
 const APP_URI = `ui://tcm-acupuncture/mcp-app.html?v=${APP_BUILD_ID}`;
+
+/**
+ * 宿主挂载 App 视图的唯一开关：CallToolResult._meta.ui.resourceUri。
+ *
+ * 2026-11-30 实测（合谷提问）：只给 tools/list 的 meta 不够，宿主仍按普通数据工具处理；
+ * 而 query_point(present=true) 当时只有 tools/list 的 `_meta: {}`、返回体也没带 ui meta，
+ * 于是前端 applyToolInput 的 point_selected 派发无人接收——界面不会出现，学生什么也看不到。
+ *
+ * 用法分两类：
+ *   展示型（open_acupuncture_app / highlight_points / trace_meridian / open_book /
+ *          answer_question / start_quiz / write_analysis_cards）→ 返回体恒带；
+ *   查询型（search_points / query_* / get_*）→ 默认不带，只有 present=true 时带。
+ */
+const UI_META = { ui: { resourceUri: APP_URI } };
 const WIKI_ROOT = WIKI_DIR;
 
 // === 数据路径（模块级，供 body/wiki 预读缓存复用，避免每次连接重建 server 时重复读盘） ===
@@ -215,7 +229,7 @@ export function createServer(): McpServer {
       initial_view: z.enum(["front", "back", "side"]).default("front"),
       initial_points: z.array(z.string()).optional(),
     }),
-    _meta: { ui: { resourceUri: APP_URI } },
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     return {
       content: [{ type: "text", text: "App opened" }],
@@ -226,7 +240,7 @@ export function createServer(): McpServer {
       },
       // 关键：WorkBuddy 接入文档要求 CallToolResult 里也带 _meta.ui.resourceUri，
       // 宿主据此在工具调用时渲染 widget（仅有 tools/list 里的定义 meta 不够）。
-      _meta: { ui: { resourceUri: APP_URI } },
+      _meta: UI_META,
     };
   });
 
@@ -234,7 +248,7 @@ export function createServer(): McpServer {
   registerAppTool(server, "search_points", {
     title: "查找穴位",
     description:
-      "按编码/穴名/别名/拼音查找穴位（繁简自动归一）。这是其它所有穴位工具的前置：拿到 code 再用 query_point 取详情。歧义会全部返回并标注原因。",
+      "按编码/穴名/别名/拼音查找穴位（繁简自动归一）。这是其它所有穴位工具的前置：拿到 code 再用 query_point 取详情。歧义会全部返回并标注原因。只读查询，不改变界面。",
     inputSchema: z.object({
       q: z.string().describe("查询词：编码(LI4)、穴名(合谷)、别名(虎口)、拼音(hegu)，可为繁体(陽陵泉)"),
       limit: z.number().int().min(1).max(30).optional().describe("最多返回数，默认 8"),
@@ -308,11 +322,11 @@ export function createServer(): McpServer {
   registerAppTool(server, "query_point", {
     title: "查询穴位",
     description:
-      "一次拿全一个穴位：别名/国标条款/定位与取穴步骤（体位注记 + 骨度关系）/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。默认只读取数据、不改变界面；只有当用户明确要求「看看/打开这个穴」时才传 present=true。",
+      "一次拿全一个穴位：别名/国标条款/定位与取穴步骤（体位注记 + 骨度关系）/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。默认只读、不碰界面；学生说「看看/打开/指给我看」时传 present=true——它会把 3D 视图挂载出来并选中该穴（视图已开则只切换选中）。",
     inputSchema: z.object({
       code: z.string().describe("穴位代码，如 LI4、ST36"),
       classic_limit: z.number().int().min(1).max(30).optional().describe("古籍条文最多返回几条，默认 12"),
-      present: z.boolean().default(false).describe("是否在界面上打开该穴的卡片。默认 false（只读查询，不打扰用户）"),
+      present: z.boolean().default(false).describe("true = 展示：挂载 3D 视图并选中该穴（没开就开，开着就切）；false = 只读查询，不碰界面"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
@@ -435,16 +449,18 @@ export function createServer(): McpServer {
     return {
       content: [{ type: "text", text: bits.join("；") }],
       structuredContent: result,
+      // 展示请求才挂载视图；只读查询保持 _meta 为空，避免「AI 内部查 5 个穴 → 界面闪 5 次」
+      ...(args.present === true ? { _meta: UI_META } : {}),
     };
   });
 
   // === query_by_meridian ===
   registerAppTool(server, "query_by_meridian", {
     title: "按经络查询",
-    description: "查询某经的全部穴位 + 经络信息 + 循行原文（《灵枢·经脉》）+ 病候（是动/所生病）。默认只读、不改变界面；用户要求「打开这条经」时才传 present=true。",
+    description: "查询某经的全部穴位 + 经络信息 + 循行原文（《灵枢·经脉》）+ 病候（是动/所生病）。默认只读、不碰界面；学生说「打开这条经」时传 present=true——会挂载 3D 视图并切到该经（已开则只切换）。",
     inputSchema: z.object({
       meridian_id: z.string().describe("经络代码，如 LU、LI、ST"),
-      present: z.boolean().default(false).describe("是否在界面上打开该经络卡。默认 false（只读查询）"),
+      present: z.boolean().default(false).describe("true = 展示：挂载 3D 视图并切到该经；false = 只读查询"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
@@ -471,13 +487,14 @@ export function createServer(): McpServer {
           : null,
         channel: channel ? { text: channel.text, book: channel.book, chapter: channel.chapter } : null,
       },
+      ...(args.present === true ? { _meta: UI_META } : {}),
     };
   });
 
   // === query_by_category ===
   registerAppTool(server, "query_by_category", {
     title: "按穴类查询",
-    description: "查询某穴类（井/荥/输/经/合/原/络）的所有穴位。",
+    description: "查询某穴类（井/荥/输/经/合/原/络）的所有穴位。只读查询，不改变界面（要看请用 highlight_points）。",
     inputSchema: z.object({
       category: z.string().describe("穴类名称，如 井、荥、输、经、合、原、络"),
     }),
@@ -500,7 +517,7 @@ export function createServer(): McpServer {
   registerAppTool(server, "query_by_region", {
     title: "按区域查询",
     description:
-      "查询某身体区域的穴位（用手背/前胸/腰骶这类分区名，不是 arm/chest 这类脏值）。返回该区穴位与归经。",
+      "查询某身体区域的穴位（用手背/前胸/腰骶这类分区名，不是 arm/chest 这类脏值）。返回该区穴位与归经。只读查询，不改变界面（要看请用 highlight_points）。",
     inputSchema: z.object({
       region: z.string().describe("区域名称，如 手背、前胸、腰骶、头面"),
     }),
@@ -553,7 +570,7 @@ export function createServer(): McpServer {
   registerAppTool(server, "get_classic_text", {
     title: "查询古籍记载",
     description:
-      "获取某穴位在多部古籍中的记载（书/卷/篇/原文）。数据源为 point_classics（大成·甲乙经·资生经·聚英），不再只认《大成》锚点。",
+      "获取某穴位在多部古籍中的记载（书/卷/篇/原文）。数据源为 point_classics（大成·甲乙经·资生经·聚英），不再只认《大成》锚点。只读查询，不改变界面（要读整卷用 open_book）。",
     inputSchema: z.object({
       point_code: z.string().describe("穴位代码，如 LI4"),
       classic_id: z.string().optional().describe("书名或 ID 过滤，如 针灸甲乙经"),
@@ -606,7 +623,7 @@ export function createServer(): McpServer {
   registerAppTool(server, "open_book", {
     title: "打开古籍",
     description:
-      "打开古籍阅读器：可指定书目与卷（原文，繁体原样）。书目与卷目先读 data://books。",
+      "打开古籍阅读器：可指定书目与卷（原文，繁体原样）。书目与卷目先读 data://books。这是展示型工具：会挂载 3D App 视图并拉出古籍抽屉，不只是返回数据。",
     inputSchema: z.object({
       book_id: z.string().optional().describe("书目 ID，如 zhenjiu_dajeng / zhenjiu_jiaji / lingshu"),
       classic_id: z.string().optional().describe("兼容旧参数，等同 book_id"),
@@ -614,7 +631,7 @@ export function createServer(): McpServer {
       anchor: z.string().optional().describe("穴位锚点，如 LI4"),
       highlight_terms: z.array(z.string()).optional().describe("要在正文里标黄的词"),
     }),
-    _meta: {},
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     const bookId = args.book_id ?? args.classic_id ?? "";
     // 新阅读器只认 data/books/manifest.json 里的书；其余旧 id 退回 wiki 摘录页
@@ -632,6 +649,7 @@ export function createServer(): McpServer {
           source: "data://book/{bookId}/{vol}", anchor: args.anchor,
           highlight_terms: args.highlight_terms ?? [],
         },
+        _meta: UI_META,
       };
     }
 
@@ -639,33 +657,35 @@ export function createServer(): McpServer {
     return {
       content: [{ type: "text", text: `未找到书目 ${bookId}；可用：${ids}` }],
       structuredContent: { book_id: bookId, error: "book_not_found", available: manifest.books.map((b: any) => ({ id: b.id, name: b.name })) },
+      _meta: UI_META,
     };
   });
 
   // === highlight_points ===
   registerAppTool(server, "highlight_points", {
     title: "批量点亮穴位",
-    description: "在3D模型上批量点亮指定穴位。",
+    description: "在 3D 模型上批量点亮指定穴位（展示型：会挂载/驱动 App 视图）。主穴与配穴可用 colors 分组上色。",
     inputSchema: z.object({
       codes: z.array(z.string()).describe("穴位代码列表"),
       colors: z.record(z.string(), z.string()).optional().describe("穴位代码到颜色的映射"),
     }),
-    _meta: {},
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     return {
       content: [{ type: "text", text: `点亮 ${args.codes.length} 个穴位` }],
       structuredContent: { highlighted: args.codes, colors: args.colors ?? {} },
+      _meta: UI_META,
     };
   });
 
   // === trace_meridian ===
   registerAppTool(server, "trace_meridian", {
     title: "经络循行动画",
-    description: "在3D模型上播放经络循行动画。",
+    description: "在 3D 模型上播放经络循行动画（展示型：会挂载/驱动 App 视图）。",
     inputSchema: z.object({
       meridian_id: z.string().describe("经络代码"),
     }),
-    _meta: {},
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
     const meridian = queryOne(db, "SELECT * FROM meridians WHERE id = ?", [args.meridian_id]);
@@ -675,6 +695,7 @@ export function createServer(): McpServer {
     return {
       content: [{ type: "text", text: `播放 ${meridian?.name ?? args.meridian_id} 循行动画` }],
       structuredContent: { meridian_id: args.meridian_id, route: points },
+      _meta: UI_META,
     };
   });
 
@@ -683,7 +704,7 @@ export function createServer(): McpServer {
   registerAppTool(server, "query_guideline", {
     title: "查询临床指南",
     description:
-      "按病名或穴位查现代循证针灸临床指南（28 部 / 258 条）：推荐取穴、操作方法（含灸法/针法细节）、疗程、注意事项、GRADE 推荐等级与证据说明。与古籍配穴（get_combination）互补：那个是古代病名，这个是现代病名 + 证据分级。",
+      "按病名或穴位查现代循证针灸临床指南（28 部 / 258 条）：推荐取穴、操作方法（含灸法/针法细节）、疗程、注意事项、GRADE 推荐等级与证据说明。与古籍配穴（get_combination）互补：那个是古代病名，这个是现代病名 + 证据分级。只读查询，不改变界面。",
     inputSchema: z.object({
       disease: z.string().optional().describe("病名关键词，如 腰痛、膝骨关节炎、过敏性鼻炎"),
       point_code: z.string().optional().describe("穴位代码，如 ST36（查该穴出现在哪些指南）"),
@@ -748,7 +769,7 @@ export function createServer(): McpServer {
   registerAppTool(server, "get_combination", {
     title: "查询配穴方案",
     description:
-      "按病名（繁简皆可，如 中风/中風）或按穴位编码反查配穴方案。返回病名、证型、出处（书·卷·篇·条目号）与穴位角色。",
+      "按病名（繁简皆可，如 中风/中風）或按穴位编码反查配穴方案。返回病名、证型、出处（书·卷·篇·条目号）与穴位角色。只读查询，不改变界面（要看请用 highlight_points）。",
     inputSchema: z.object({
       disease: z.string().optional().describe("病名，如 中风、消渴；与 point_code 至少给一个"),
       point_code: z.string().optional().describe("按穴位反查：该穴出现在哪些配穴方案里，如 LI4"),
@@ -812,7 +833,7 @@ export function createServer(): McpServer {
   // === write_analysis_cards ===
   registerAppTool(server, "write_analysis_cards", {
     title: "写入分析卡片",
-    description: "AI 分析结果写入卡片。",
+    description: "AI 分析结果写入卡片（展示型：会挂载/驱动 App 视图）。",
     inputSchema: z.object({
       analysis_type: z.string(),
       cards: z.array(z.object({
@@ -820,11 +841,12 @@ export function createServer(): McpServer {
         content: z.string(),
       })),
     }),
-    _meta: {},
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     return {
       content: [{ type: "text", text: `写入 ${args.cards.length} 张分析卡片` }],
       structuredContent: { written: true, count: args.cards.length },
+      _meta: UI_META,
     };
   });
 
@@ -1397,7 +1419,7 @@ export function createServer(): McpServer {
 
   registerAppTool(server, "answer_question", {
     title: "回答学生提问",
-    description: "回答中医针灸学习问题，返回答案文字及涉及穴位/经络/古籍的结构化字段，供 App 在 3D 模型上联动点亮。",
+    description: "回答中医针灸学习问题，返回答案文字及涉及穴位/经络/古籍的结构化字段，供 App 在 3D 模型上联动点亮（展示型：会挂载/驱动 App 视图）。",
     inputSchema: z.object({
       question: z.string().describe("学生的问题，如 头痛应该按哪个穴位"),
       answer: z.string().describe("完整回答文字（含配穴思路、原理、古籍依据）"),
@@ -1406,7 +1428,7 @@ export function createServer(): McpServer {
       classic_id: z.string().optional().describe("答案引用的古籍ID，如 zhenjiu_dajeng"),
       principle: z.string().optional().describe("答案涉及的配穴原理名称，如 四关穴"),
     }),
-    _meta: {},
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     return {
       content: [{ type: "text", text: args.answer ?? "已回答" }],
@@ -1418,20 +1440,21 @@ export function createServer(): McpServer {
         classic_id: args.classic_id ?? null,
         principle: args.principle ?? null,
       },
+      _meta: UI_META,
     };
   });
 
   registerAppTool(server, "start_quiz", {
     title: "自测模式",
     description:
-      "生成针灸自测题目，随机出题供用户在 3D 模型上作答。可按刚学的经络（meridian_id）或刚看过的穴位（codes）限定题池，实现「学完哪条经就测哪条经」。",
+      "生成针灸自测题目，随机出题供用户在 3D 模型上作答。可按刚学的经络（meridian_id）或刚看过的穴位（codes）限定题池，实现「学完哪条经就测哪条经」。（展示型：会挂载/驱动 App 视图）",
     inputSchema: z.object({
       topic: z.string().describe("主题：meridian（归经）/ category（穴类）/ location（3D 定位）"),
       difficulty: z.enum(["easy", "medium", "hard"]).default("easy"),
       meridian_id: z.string().optional().describe("限定经络代码（如 LU）：只从该经出题，用于「测这条经」"),
       codes: z.array(z.string()).optional().describe("限定穴位池（如刚看过的几个穴）；优先级高于 meridian_id"),
     }),
-    _meta: {},
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
     const topic = args.topic || "meridian";
@@ -1527,6 +1550,7 @@ export function createServer(): McpServer {
     return {
       content: [{ type: "text", text: question.question }],
       structuredContent: { quiz: question, difficulty },
+      _meta: UI_META,
     };
   });
 

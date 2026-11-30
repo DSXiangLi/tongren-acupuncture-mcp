@@ -14,7 +14,7 @@
 
 1. 学生说"合谷在哪" / "手背疼"
 2. AI 调 `search_points(q="合谷")` → 拿到 code
-3. AI 调 `query_point(code="LI4", present=true)` → App 打开卡片 + 3D 聚焦
+3. AI 调 `query_point(code="LI4", present=true)` → 挂载 3D 视图（没开就开）+ 打开卡片 + 聚焦
 4. AI 口述：
    - 定位（从 `location.clause` 或 `locationRelations`）
    - 主治（从 `indicationsModern` 或 `keyIndications`）
@@ -24,7 +24,7 @@
 
 ### 界面联动
 
-- `query_point(present=true)` → `ontoolinput` 的 `point_selected` → 卡片打开 + 3D 高亮 + 相机聚焦
+- `query_point(present=true)` → 返回体带 `_meta.ui.resourceUri`（宿主挂载视图）→ `ontoolinput` 的 `point_selected` → 卡片打开 + 3D 高亮 + 相机聚焦
 - 如果古籍抽屉已打开，自动滚动到该穴条文
 
 ### 收束标志

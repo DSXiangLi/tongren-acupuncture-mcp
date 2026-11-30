@@ -39,7 +39,7 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "合谷在哪" / "我想学合谷" / 身上某处不舒服 |
-| AI 行为 | `search_points` → `query_point(present=true)` → 口述定位+主治+刺灸 → 建议"看同经下一穴"或"测一下" |
+| AI 行为 | `search_points` → `query_point(present=true)`（挂载视图 + 选中该穴）→ 口述定位+主治+刺灸 → 建议"看同经下一穴"或"测一下" |
 | 收束标志 | 学生知道穴在哪、治什么、凭什么（古籍/国标） |
 
 ### 场景 B：学一条经
@@ -47,7 +47,7 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "我想学肺经" / "肺经怎么走" |
-| AI 行为 | `query_by_meridian(present=true)` → `trace_meridian` → 口述循行+病候 → `start_quiz(topic="meridian", meridian_id="LU")` 出 3 题 → 答错揭晓 |
+| AI 行为 | `query_by_meridian(present=true)`（挂载视图 + 切到该经）→ `trace_meridian` → 口述循行+病候 → `start_quiz(topic="meridian", meridian_id="LU")` 出 3 题 → 答错揭晓 |
 | 收束标志 | 学生能按走向说出穴位序列、知道是动/所生病 |
 
 ### 场景 C：从病找穴
@@ -83,16 +83,25 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此�
 
 ## 工具调用规范（读与展示分离）
 
-规则：查询工具只读，不主动改变界面；需要展示时由 `present` 或 UI 工具显式触发。
-- `query_point` / `query_by_meridian` 默认 `present=false`（只读查询，不碰 UI）
-- 只有学生明确要求"看看/打开"时才 `present=true`
-- `highlight_points` / `trace_meridian` 是纯 UI 工具，直接改变界面
+规则：查询工具只读；需要给学生看的时候由 `present=true` 或展示型工具触发。
+
+**`present=true` 的完整含义是「展示」**：宿主据此挂载 3D 视图（没开就开）并选中该穴/该经
+（已开则只切换选中）。它不只要求视图已存在——2026-11-30 之前只带 `_meta: {}` 时，
+`present=true` 只会派发一个无人接收的 `point_selected`，学生什么也看不到。
+
+- **查询型**（只读，返回数据给 AI 自己用，不碰界面）：`search_points`、`query_by_category`、
+  `query_by_region`、`get_classic_text`、`get_combination`、`query_guideline`
+- **查询 + 可选展示**：`query_point` / `query_by_meridian` 默认 `present=false`；
+  学生说"看看/打开/指给我看"时传 `present=true`
+- **展示型**（调用即挂载/驱动视图，不用传 present）：`open_acupuncture_app`、
+  `highlight_points`、`trace_meridian`、`open_book`、`answer_question`、`start_quiz`、
+  `write_analysis_cards`
 - `answer_question` 是 AI 回答回填工具，把结构化字段（points/meridians）联动到 3D
 - `start_quiz` 用 `topic`（meridian / category / location）选题型，用 `meridian_id` 或 `codes` 限定题池。
   **「学完哪条经就测哪条经」必须传 `meridian_id`**；不传就是全库随机，不是当前上下文
 - `query_by_category` / `query_by_region`：按穴类 / 身体部位取穴（同类穴对比、只看某个部位）
-- `get_classic_text` / `open_book`：按穴取多书条文 / 打开整卷原文（古籍精读）
-- `open_acupuncture_app`：宿主打开 App（通常由 UI 触发，AI 少用）
+- `get_classic_text` / `open_book`：按穴取多书条文（只读）/ 打开整卷原文（拉出阅读器）
+- `open_acupuncture_app`：打开或聚焦 App 本体（学生说"打开模型"时用；其它展示型工具也能把它带出来）
 - `write_analysis_cards`：AI 分析卡片（非教学主路径）
 
 ## 怎么改教学行为

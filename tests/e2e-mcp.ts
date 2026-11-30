@@ -58,6 +58,18 @@ async function main(): Promise<void> {
   check("open_acupuncture_app tool definition carries _meta.ui.resourceUri",
     !!toolUri && UI_URI_RE.test(toolUri) && toolUri.includes("?v="), toolUri ?? "missing");
 
+  // 展示型工具的 tools/list 声明也必须带（否则宿主不知道它「能」渲染 UI）
+  for (const t of ["highlight_points", "trace_meridian", "open_book", "answer_question", "start_quiz", "write_analysis_cards"]) {
+    const def = tools.tools.find((x) => x.name === t) as any;
+    check(`tool ${t} 声明 _meta.ui.resourceUri`, UI_URI_RE.test(String(def?._meta?.ui?.resourceUri ?? "")),
+      def?._meta?.ui?.resourceUri ?? "missing");
+  }
+  // 查询型工具不该声明（否则每次 AI 内部查数据都要挂界面）
+  for (const t of ["search_points", "get_classic_text", "get_combination", "query_guideline"]) {
+    const def = tools.tools.find((x) => x.name === t) as any;
+    check(`tool ${t} 不声明 _meta.ui.resourceUri`, !def?._meta?.ui?.resourceUri);
+  }
+
   // 2. 资源注册
   const resources = await client.listResources();
   check("ui resource registered",
@@ -70,6 +82,24 @@ async function main(): Promise<void> {
   const callUri = oaaMeta?.ui?.resourceUri as string | undefined;
   check("open_acupuncture_app CallToolResult carries _meta.ui.resourceUri",
     !!callUri && UI_URI_RE.test(callUri), callUri ?? "missing");
+
+  // 2c. 展示/查询分流（2026-11-30）：能不能看见界面，取决于返回体有没有 ui meta
+  const qpHidden = await client.callTool({ name: "query_point", arguments: { code: "LI4", present: false } }) as any;
+  check("query_point(present=false) 不带 ui meta（只读，不挂界面）",
+    !qpHidden?._meta?.ui?.resourceUri, qpHidden?._meta?.ui?.resourceUri ?? "none");
+  const qpShown = await client.callTool({ name: "query_point", arguments: { code: "LI4", present: true } }) as any;
+  check("query_point(present=true) 带 ui meta（挂载视图并选中该穴）",
+    UI_URI_RE.test(String(qpShown?._meta?.ui?.resourceUri ?? "")), qpShown?._meta?.ui?.resourceUri ?? "missing");
+  const qmHidden = await client.callTool({ name: "query_by_meridian", arguments: { meridian_id: "LU" } }) as any;
+  check("query_by_meridian(present=false) 不带 ui meta", !qmHidden?._meta?.ui?.resourceUri);
+  const qmShown = await client.callTool({ name: "query_by_meridian", arguments: { meridian_id: "LU", present: true } }) as any;
+  check("query_by_meridian(present=true) 带 ui meta",
+    UI_URI_RE.test(String(qmShown?._meta?.ui?.resourceUri ?? "")));
+  const hl = await client.callTool({ name: "highlight_points", arguments: { codes: ["LI4"] } }) as any;
+  check("highlight_points 返回体带 ui meta（展示型恒带）",
+    UI_URI_RE.test(String(hl?._meta?.ui?.resourceUri ?? "")));
+  const sp = await client.callTool({ name: "search_points", arguments: { q: "合谷" } }) as any;
+  check("search_points 返回体不带 ui meta（查询型）", !sp?._meta?.ui?.resourceUri);
 
   // 3. query_point
   const qp = await client.callTool({ name: "query_point", arguments: { code: "LI4" } });

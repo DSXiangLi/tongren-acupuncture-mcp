@@ -37,21 +37,38 @@ View (App) ←PostMessage→ Host (AppBridge) ←MCP Client→ Server
 
 | 工具 | 输入 | 输出 | 用途 / UI 行为 |
 |---|---|---|---|
-| `open_acupuncture_app` | initial_view, initial_points | app_ready | 打开 App |
-| `search_points` | q, limit | matches[] | 按编码/穴名/别名/拼音查穴（繁简归一，歧义标注） |
-| `query_point` | code, classic_limit, present | point 全维度 | 查穴详情；`present=true` 才开卡 |
-| `query_by_meridian` | meridian_id, present | meridian + points + course + channel | 按经查穴/循行/病候；`present=true` 才开经络卡 |
-| `query_by_category` | category | points[] | 按穴类查穴 |
-| `query_by_region` | region | points[] + availableRegions | 按身体区域查穴 |
-| `get_classic_text` | point_code, classic_id, limit | entries[] | 按穴取多书古籍条文 |
-| `open_book` | book_id/classic_id, volume, anchor, highlight_terms | book + volume | 打开古籍阅读器 |
-| `query_guideline` | disease, point_code, limit | guides[] | 现代循证临床指南 |
-| `get_combination` | disease, point_code, limit | combinations[] | 古方配穴方案 |
-| `highlight_points` | codes, colors? | highlighted | 3D 批量点亮 |
-| `trace_meridian` | meridian_id | route | 经络循行动画 |
-| `write_analysis_cards` | analysis_type, cards[] | written | 写入 AI 分析卡片 |
-| `answer_question` | question, answer, points, meridians, classic_id, principle | 结构化回答 | AI 回答回填 + 3D 联动 |
-| `start_quiz` | topic（meridian/category/location）, difficulty, meridian_id?, codes? | quiz | 自测；可按经络或穴位池限定题池 |
+| `open_acupuncture_app` | initial_view, initial_points | app_ready | 打开 App（展示型） |
+| `search_points` | q, limit | matches[] | 按编码/穴名/别名/拼音查穴（繁简归一，歧义标注；只读） |
+| `query_point` | code, classic_limit, present | point 全维度 | 查穴详情；`present=true` 挂载视图并选中该穴 |
+| `query_by_meridian` | meridian_id, present | meridian + points + course + channel | 按经查穴/循行/病候；`present=true` 挂载视图并切到该经 |
+| `query_by_category` | category | points[] | 按穴类查穴（只读） |
+| `query_by_region` | region | points[] + availableRegions | 按身体区域查穴（只读） |
+| `get_classic_text` | point_code, classic_id, limit | entries[] | 按穴取多书古籍条文（只读） |
+| `open_book` | book_id/classic_id, volume, anchor, highlight_terms | book + volume | 打开古籍阅读器（展示型） |
+| `query_guideline` | disease, point_code, limit | guides[] | 现代循证临床指南（只读） |
+| `get_combination` | disease, point_code, limit | combinations[] | 古方配穴方案（只读） |
+| `highlight_points` | codes, colors? | highlighted | 3D 批量点亮（展示型） |
+| `trace_meridian` | meridian_id | route | 经络循行动画（展示型） |
+| `write_analysis_cards` | analysis_type, cards[] | written | 写入 AI 分析卡片（展示型） |
+| `answer_question` | question, answer, points, meridians, classic_id, principle | 结构化回答 | AI 回答回填 + 3D 联动（展示型） |
+| `start_quiz` | topic（meridian/category/location）, difficulty, meridian_id?, codes? | quiz | 自测；可按经络或穴位池限定题池（展示型） |
+
+### 展示型 vs 查询型：谁带 `_meta.ui.resourceUri`
+
+宿主只按 **CallToolResult 里的 `_meta.ui.resourceUri`** 决定「这次调用要不要挂 App 视图」；
+tools/list 里声明同一个 `_meta` 只是必要条件，不充分（2026-11-30 实测确认）。因此分两类：
+
+| 类型 | 工具 | 返回体 |
+|---|---|---|
+| 展示型 | `open_acupuncture_app`、`highlight_points`、`trace_meridian`、`open_book`、`answer_question`、`start_quiz`、`write_analysis_cards` | 恒带 `_meta: UI_META` |
+| 查询型 | `search_points`、`query_by_category`、`query_by_region`、`get_classic_text`、`get_combination`、`query_guideline` | 不带（纯数据，避免界面乱跳） |
+| 查询 + 可选展示 | `query_point`、`query_by_meridian` | 仅 `present=true` 时带 |
+
+`UI_META` 是 `server/server.ts` 里的单一常量（`{ ui: { resourceUri: APP_URI } }`），不要再手写对象字面量。
+
+**2026-11-30 事故记录**：`query_point` 之前只有 tools/list 的 `_meta: {}`，返回体也不带 ui meta，
+学生说「指给我看」时前端 `applyToolInput` 派发的 `point_selected` 无人接收，界面根本不出现——
+AI 却在回答里说「已打开」。判据：**能不能看到，取决于返回体有没有 ui meta，不取决于参数里有没有 present**。
 
 ### App-only 工具
 
@@ -108,11 +125,11 @@ export function createServer(db: Database, wiki: WikiReader): McpServer {
       initial_points: z.array(z.string()).optional(),
     }),
     outputSchema: z.object({ app_ready: z.boolean() }),
-    _meta: { ui: { resourceUri: APP_URI } },
+    _meta: UI_META,
   }, async ({ initial_points }) => ({
     content: [{ type:"text", text:"App opened" }],
     structuredContent: { app_ready: true, initial_points: initial_points || [] },
-    _meta: { viewUUID: crypto.randomUUID() },
+    _meta: UI_META,
   }));
 
   // ... 其他 17 个工具
