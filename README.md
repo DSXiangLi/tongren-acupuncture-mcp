@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="media/logo.png" width="112" alt="铜人 · TongRen">
+
 # 铜人 · TongRen · 3D 针灸穴位学习 MCP App
 
 ### 把 3D 针灸铜人和五百年前的古籍，装进 AI 对话框
