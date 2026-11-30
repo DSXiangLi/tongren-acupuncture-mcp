@@ -1,25 +1,20 @@
 ---
 name: tcm-guided-learning
 description: >-
-  中医针灸穴位 MCP App 的引导式学习技能。当用户要设计或修改教学交互逻辑、创建学习场景、
-  修复学习流程问题、改进 AI 教学行为、调整教学提示词或工具描述时，必须使用本技能。本技能把"3D 字典"
-  变成"学习工具"——让 AI 主动引导学生走完认穴→学经→从病找穴→复习的完整闭环。触发词：
-  引导式学习、教学行为、学习场景、认穴、学经、从病找穴、复习测验、学习流程、交互审计、
-  教学技能、学习闭环、针灸学习、教学提示词、工具描述。
+  中医针灸穴位 MCP App 的引导式学习技能。当用户要设计或修改教学交互、创建学习场景、
+  修复学习流程、改进 AI 教学行为、调整教学提示词或工具描述时使用。触发词：
+  引导式学习、教学行为、学习场景、认穴、学经、从病找穴、复习测验、学习流程、
+  交互审计、教学技能、针灸学习、教学提示词、工具描述。
 ---
 
 # TCM 引导式学习技能
 
 本技能面向 AI agent（开发者侧），用于设计和管理 MCP App 的教学行为。
 
-## 解决什么问题
+## 定位
 
-`docs/design/24-学习流程交互审计.md` 的结论：当前 App 是一本很好的"3D 字典"，不是"学习工具"。
-字典的交互是"查—看—关"，学习工具的交互是"看—练—错—改—记住"。
-
-问题不在数据——420 穴 / 1570 条古籍 / 149 方 / 258 条指南全在库里。
-问题在 AI 不知道怎么把数据组织成教学行为：学生选中合谷后该引导看什么、学完一条经怎么收束、
-答错了怎么解释。
+把 App 从「3D 字典」变成学习工具：AI 按「认穴 → 学经 → 从病找穴 → 复习」组织教学，
+而不是一次性倒出数据。库内现有 420 穴 / 1562 条古籍 / 149 方 / 258 条指南。
 
 ## 教学行为从哪来（不做提示词注入）
 
@@ -52,15 +47,15 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "我想学肺经" / "肺经怎么走" |
-| AI 行为 | `query_by_meridian(present=true)` → `trace_meridian` → 口述循行+病候 → `start_quiz(topic=meridian)` 出 3 题 → 答错揭晓 |
+| AI 行为 | `query_by_meridian(present=true)` → `trace_meridian` → 口述循行+病候 → `start_quiz(topic="meridian", meridian_id="LU")` 出 3 题 → 答错揭晓 |
 | 收束标志 | 学生能按走向说出穴位序列、知道是动/所生病 |
 
 ### 场景 C：从病找穴
 
 | | |
 |---|---|
-| 学生意图 | "失眠该扎哪" / "头痛取什么穴" |
-| AI 行为 | 先问证型 → `get_combination` 查古方 → `query_guideline` 查现代证据 → `highlight_points` 批量点亮 → 口述配穴原理 |
+| 学生意图 | "腰痛该扎哪" / "头痛取什么穴" |
+| AI 行为 | 先问辨证 → `get_combination` 查古方 → `query_guideline` 查现代证据 → `highlight_points` 批量点亮 → 口述配穴原理 |
 | 收束标志 | 学生记住一组穴和它的出处（古籍+现代指南） |
 
 ### 场景 D：复习
@@ -68,7 +63,7 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "考考我" / "复习一下" |
-| AI 行为 | 根据上下文选池 → `start_quiz` → 答错后 `query_point(present=true)` 揭晓+解释 → 口述"为什么是这个穴" |
+| AI 行为 | 根据上下文选池 → `start_quiz(topic=..., meridian_id=当前经 / codes=刚看过的穴)` → 答错后 `query_point(present=true)` 揭晓+解释 → 口述"为什么是这个穴" |
 | 收束标志 | 答对率提升、错题被纠正 |
 
 详细交互设计见 `references/learning-scenarios.md`。
@@ -84,31 +79,21 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此�
 | 浏览范围 | `scopeCodes` / `scopeSymptom` | 知道学生在看哪类穴/哪个病 |
 | 自测进度 | `quizState` | 知道学生答了几题、错了哪些 |
 
-上下文应在状态变化时 debounce 推送（审计 I12 的修法），不是只在发送时推一次。
+上下文应在状态变化时 debounce 约 250ms 推送，不要只在发送时推一次。
 
 ## 工具调用规范（读与展示分离）
 
-审计文档 I4 的核心问题：查询工具直接改 UI，AI 思考时界面乱跳。
-
-规则：
+规则：查询工具只读，不主动改变界面；需要展示时由 `present` 或 UI 工具显式触发。
 - `query_point` / `query_by_meridian` 默认 `present=false`（只读查询，不碰 UI）
 - 只有学生明确要求"看看/打开"时才 `present=true`
 - `highlight_points` / `trace_meridian` 是纯 UI 工具，直接改变界面
 - `answer_question` 是 AI 回答回填工具，把结构化字段（points/meridians）联动到 3D
-
-## P0 交互修复
-
-审计文档 I1–I18 有 18 个问题，其中 P0 项必须先落地才能让教学行为有效：
-
-| ID | 问题 | 影响哪个场景 |
-|---|---|---|
-| I1 | 卡片无上下穴导航 | 场景 A：学生看完一个穴无法接着看下一个 |
-| I2 | 自测池固定 30 穴 | 场景 D：学完肺经无法只测肺经 |
-| I3 | 答错无纠正 | 场景 D：答错后无法揭晓 |
-| I4 | 查询工具直接改 UI | 全部：AI 内部查询时界面乱跳 |
-| I9 | start_quiz 前端不消费 | 场景 D：AI 出题后界面不动 |
-
-完整的函数级修复方案见 `references/p0-fixes.md`。
+- `start_quiz` 用 `topic`（meridian / category / location）选题型，用 `meridian_id` 或 `codes` 限定题池。
+  **「学完哪条经就测哪条经」必须传 `meridian_id`**；不传就是全库随机，不是当前上下文
+- `query_by_category` / `query_by_region`：按穴类 / 身体部位取穴（同类穴对比、只看某个部位）
+- `get_classic_text` / `open_book`：按穴取多书条文 / 打开整卷原文（古籍精读）
+- `open_acupuncture_app`：宿主打开 App（通常由 UI 触发，AI 少用）
+- `write_analysis_cards`：AI 分析卡片（非教学主路径）
 
 ## 怎么改教学行为
 
@@ -123,4 +108,3 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此�
 |---|---|
 | `references/teaching-prompt.md` | 想给客户端贴自定义指令时（可选文案，非服务端注入） |
 | `references/learning-scenarios.md` | 设计新学习场景或改现有场景时 |
-| `references/p0-fixes.md` | 修复 P0 交互问题时 |

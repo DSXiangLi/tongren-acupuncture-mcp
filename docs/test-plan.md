@@ -73,6 +73,10 @@
 - [ ] load_book_markdown(zhenjiu_dajeng/vol6.md) → content
 - [ ] load_all_points → 413 穴
 - [ ] start_quiz(meridian) → 题目
+- [ ] start_quiz(meridian, meridian_id=LU) → 题目点属于 LU
+- [ ] start_quiz(category) → 单选穴类（兼类穴不参与）
+- [ ] start_quiz(location) → 3D 定位题
+- [ ] start_quiz(codes=[LI4,LI11]) → 题目点限定在该池
 
 ### L2.4 App HTML 资源
 - [ ] resources/read(ui://tcm-acupuncture/mcp-app.html) 返回 HTML

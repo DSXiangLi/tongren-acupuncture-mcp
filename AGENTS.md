@@ -198,7 +198,7 @@ npm run wiki         # 从数据库生成 wiki 页面 + lint
 | 穴位国标编码 | meridian-atlas `lib/national-standard.json` | 事实（不受 AGPL 约束） |
 | 结构化定位 | meridian-atlas `lib/standard-location-facts.json` | 事实 |
 | 现代主治 | WHO 2008（经 meridian-atlas `point-reference.json`，361 条带页码） | 事实引用 |
-| 古籍条文 | 笈成《针灸大成/甲乙经/资生经/聚英》**1570 条** | CC0 |
+| 古籍条文 | 笈成《针灸大成/甲乙经/资生经/聚英》**1562 条** | CC0 |
 | 古籍全文 | 同上 **6 部 52 卷 100.7 万字**（按卷切分，繁体原样） | CC0 |
 | 经脉病候 | 《灵枢集注·经脉第十》12 经（是动/所生病原文） | CC0 |
 | 络脉/奇经 | meridian-atlas `lib/luo-data.ts` + `vessel-points.ts`（15 条 / 6 脉 54 穴） | 事实 |

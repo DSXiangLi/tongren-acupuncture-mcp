@@ -1,6 +1,6 @@
 /**
  * server.ts — MCP Server 工具/资源注册
- * 注册 18 个 AI 可见工具 + 4 个 app-only 工具 + App HTML 资源
+ * 注册 15 个 AI 可见工具 + App HTML / data:// 资源
  */
 import { registerAppResource, registerAppTool, RESOURCE_MIME_TYPE } from "@modelcontextprotocol/ext-apps/server";
 import { McpServer, ResourceTemplate, type CallToolResult, type ReadResourceResult } from "@modelcontextprotocol/server";
@@ -1423,10 +1423,13 @@ export function createServer(): McpServer {
 
   registerAppTool(server, "start_quiz", {
     title: "自测模式",
-    description: "生成针灸自测题目，随机出题供用户在 3D 模型上作答。",
+    description:
+      "生成针灸自测题目，随机出题供用户在 3D 模型上作答。可按刚学的经络（meridian_id）或刚看过的穴位（codes）限定题池，实现「学完哪条经就测哪条经」。",
     inputSchema: z.object({
-      topic: z.string().describe("主题：meridian / category / location"),
+      topic: z.string().describe("主题：meridian（归经）/ category（穴类）/ location（3D 定位）"),
       difficulty: z.enum(["easy", "medium", "hard"]).default("easy"),
+      meridian_id: z.string().optional().describe("限定经络代码（如 LU）：只从该经出题，用于「测这条经」"),
+      codes: z.array(z.string()).optional().describe("限定穴位池（如刚看过的几个穴）；优先级高于 meridian_id"),
     }),
     _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
@@ -1434,56 +1437,87 @@ export function createServer(): McpServer {
     const topic = args.topic || "meridian";
     const difficulty = args.difficulty || "easy";
 
+    // 题池限定：codes > meridian_id > 全库；限定了却取不到时回退全库，
+    // 避免 AI 传了过期 code 就完全出不了题。
+    const codes: string[] = Array.isArray(args.codes)
+      ? args.codes.filter((c: unknown): c is string => typeof c === "string" && c.length > 0)
+      : [];
+    const meridianId = typeof args.meridian_id === "string" ? args.meridian_id : "";
+    const scoped = codes.length > 0 || !!meridianId;
+    const scope = codes.length
+      ? { sql: ` AND p.code IN (${codes.map(() => "?").join(",")})`, params: codes as any[] }
+      : meridianId
+        ? { sql: " AND p.meridian_id = ?", params: [meridianId] as any[] }
+        : { sql: "", params: [] as any[] };
+    const pick = (base: string): any[] => {
+      const attempt = (s: { sql: string; params: any[] }) =>
+        queryAll(db, `${base}${s.sql} ORDER BY RANDOM() LIMIT 1`, s.params);
+      const first = attempt(scope);
+      return first.length || !scoped ? first : attempt({ sql: "", params: [] });
+    };
+
     let question: any = null;
     if (topic === "meridian") {
-      const meridians = queryAll(db, "SELECT id, name FROM meridians ORDER BY RANDOM() LIMIT 1");
-      if (meridians.length > 0) {
-        const m = meridians[0];
-        const points = queryAll(db,
-          "SELECT code, name FROM points WHERE meridian_id = ? AND catalog = 'standard' ORDER BY RANDOM() LIMIT 1", [m.id]);
-        if (points.length > 0) {
-          // Get 3 wrong options from other meridians
-          const wrongOptions = queryAll(db,
-            "SELECT id as code, name FROM meridians WHERE id != ? ORDER BY RANDOM() LIMIT 3", [m.id]);
-          const options = [m.id, ...wrongOptions.map((w: any) => w.code)];
-          // Shuffle
-          options.sort(() => Math.random() - 0.5);
-          question = {
-            type: "meridian",
-            question: `穴位「${points[0].name}（${points[0].code}）」属于哪条经络？`,
-            point_code: points[0].code,
-            point_name: points[0].name,
-            correct_answer: m.id,
-            correct_name: m.name,
-            options: options.map((code: string) => {
-              const mer = queryOne(db, "SELECT name FROM meridians WHERE id = ?", [code]);
-              return { code, name: mer?.name ?? code };
-            }),
-          };
-        }
+      const points = pick(
+        "SELECT p.code, p.name, p.meridian_id FROM points p WHERE p.catalog = 'standard'");
+      if (points.length > 0) {
+        const p = points[0];
+        const m = queryOne(db, "SELECT id, name FROM meridians WHERE id = ?", [p.meridian_id]);
+        // 3 个干扰项取自其它经络
+        const wrongOptions = queryAll(db,
+          "SELECT id as code, name FROM meridians WHERE id != ? ORDER BY RANDOM() LIMIT 3", [p.meridian_id]);
+        const options = [p.meridian_id, ...wrongOptions.map((w: any) => w.code)];
+        options.sort(() => Math.random() - 0.5);
+        question = {
+          type: "meridian",
+          question: `穴位「${p.name}（${p.code}）」属于哪条经络？`,
+          point_code: p.code,
+          point_name: p.name,
+          correct_answer: p.meridian_id,
+          correct_name: m?.name ?? p.meridian_id,
+          options: options.map((code: string) => {
+            const mer = queryOne(db, "SELECT name FROM meridians WHERE id = ?", [code]);
+            return { code, name: mer?.name ?? code };
+          }),
+        };
       }
     } else if (topic === "category") {
-      const cats = queryAll(db, "SELECT DISTINCT category FROM point_categories ORDER BY RANDOM() LIMIT 1");
-      if (cats.length > 0) {
-        const cat = cats[0].category;
-        const points = queryAll(db,
-          `SELECT p.code, p.name, p.meridian_id FROM points p
-           JOIN point_categories c ON p.code = c.point_code
-           WHERE c.category = ? ORDER BY RANDOM() LIMIT 1`, [cat]);
-        if (points.length > 0) {
-          question = {
-            type: "category",
-            question: `穴位「${points[0].name}（${points[0].code}）」属于哪个穴类？`,
-            point_code: points[0].code,
-            point_name: points[0].name,
-            correct_answer: cat,
-            correct_name: cat,
-            // 选项必须来自库内实际存在过的类（不能写死，否则新增「郄/募/俞」时答案不在选项里）
-            options: (queryAll(db, "SELECT DISTINCT category FROM point_categories").map((r: any) => String(r.category)) as string[])
-              .sort(() => Math.random() - 0.5)
-              .map((c) => ({ code: c, name: c })),
-          };
-        }
+      // 只选「单一穴类」的穴位：兼类穴（如 LR3 同属原/输）会让另一个正确类别被判错
+      const points = pick(
+        `SELECT p.code, p.name, c.category FROM points p
+         JOIN point_categories c ON p.code = c.point_code
+         WHERE p.catalog = 'standard'
+           AND (SELECT COUNT(*) FROM point_categories c2 WHERE c2.point_code = p.code) = 1`);
+      if (points.length > 0) {
+        const p = points[0];
+        question = {
+          type: "category",
+          question: `穴位「${p.name}（${p.code}）」属于哪个穴类？`,
+          point_code: p.code,
+          point_name: p.name,
+          correct_answer: p.category,
+          correct_name: p.category,
+          // 选项必须来自库内实际存在过的类（不能写死，否则新增「郄/募/俞」时答案不在选项里）
+          options: (queryAll(db, "SELECT DISTINCT category FROM point_categories").map((r: any) => String(r.category)) as string[])
+            .sort(() => Math.random() - 0.5)
+            .map((c) => ({ code: c, name: c })),
+        };
+      }
+    } else if (topic === "location") {
+      // location 题不给选项：前端让用户在 3D 模型上点位置（QuizState 的默认题型）
+      const points = pick(
+        "SELECT p.code, p.name FROM points p WHERE p.catalog = 'standard'");
+      if (points.length > 0) {
+        const p = points[0];
+        question = {
+          type: "location",
+          question: `请在 3D 模型上点出「${p.name}（${p.code}）」的位置`,
+          point_code: p.code,
+          point_name: p.name,
+          correct_answer: p.code,
+          correct_name: p.name,
+          options: [],
+        };
       }
     }
 

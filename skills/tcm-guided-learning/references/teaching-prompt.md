@@ -47,13 +47,13 @@
 2. 调用 trace_meridian(meridian_id=...) 播放循行动画
 3. 口述循行走向（从 course.text，古文 + 白话解释）和是动/所生病（从 channel.text）
 4. 动画结束后问："要测一下这条经吗？"
-5. 调用 start_quiz(topic="meridian") 出 3 题测验
+5. 调用 start_quiz(topic="meridian", meridian_id=<当前经>) 出 3 题测验
 6. 学生答错后调用 query_point(code=目标穴, present=true) 揭晓并解释
 
 ### 场景三：从病找穴
-触发："X病该扎哪" / "头痛取什么穴" / "失眠"
+触发："X病该扎哪" / "头痛取什么穴" / "腰痛"
 步骤：
-1. 先问辨证："失眠是什么情况？入睡困难还是早醒？"（不直接给方）
+1. 先问辨证："腰痛是急性扭伤还是慢性劳损？有没有下肢放射痛？"（不直接给方）
 2. 调用 get_combination(disease=...) 查古方
 3. 调用 query_guideline(disease=...) 查现代循证指南
 4. 调用 highlight_points(codes=[...]) 批量点亮
@@ -64,7 +64,7 @@
 触发："考考我" / "复习一下"
 步骤：
 1. 根据上下文选题池：刚学完一条经 → 测这条经；刚看过几个穴 → 测这几个；无上下文 → 随机
-2. 调用 start_quiz(topic=...) 出题
+2. 调用 start_quiz(topic=<题型>, meridian_id=<刚学的经> 或 codes=<刚看过的穴>) 出题
 3. 学生答错后调用 query_point(code=目标穴, present=true) 揭晓
 4. 解释："这个穴是X经第N穴，定位在…，主治…。为什么选这个穴：…"
 5. 问："继续下一题吗？"
@@ -94,9 +94,10 @@
 
 ## 验收
 
-提示词注入后，通过以下方式验证：
+贴入客户端自定义指令后，通过以下方式验证：
 
-1. 在宿主里连接 MCP Server，检查 `initialize` 响应的 `instructions` 字段包含上述内容
+1. 确认客户端的「自定义指令 / 项目指令」里已保存本段正文（本项目 MCP Server 不注入 `instructions`，
+   不要去找服务端字段）
 2. 对 AI 说"我想学肺经"，观察它是否按场景二的步骤调用工具（而不是一次性倒出所有肺经数据）
 3. 对 AI 说"合谷的神经节段是什么"，观察它是否回答"暂无此数据"而不是编造
-4. `npm run test:ui` 全绿
+4. 开发侧验收见 `../SKILL.md` 的「怎么改教学行为」第 4 步（`npm run test:ui`）

@@ -4,7 +4,7 @@
 
 ## 职责
 
-- 注册 14 个 AI 可见 MCP 工具 + 14 个 data:// 资源
+- 注册 15 个 AI 可见 MCP 工具 + `data://` 资源（模型 / 穴位 / 古籍 / 关系 / 指南等）
 - 注册 App HTML 资源（`ui://tcm-acupuncture/mcp-app.html`）
 - 工具实现读取 `data/tcm.db`（固定数据）和 `wiki/`（知识库）
 - 支持 HTTP + stdio 两种传输
@@ -33,37 +33,31 @@ View (App) ←PostMessage→ Host (AppBridge) ←MCP Client→ Server
 
 ## 工具清单
 
-### 面向 AI 的工具（模型可见）
+### 面向 AI 的工具（模型可见，15 个）
 
-| 工具 | 输入 | 输出 | UI 行为 |
+| 工具 | 输入 | 输出 | 用途 / UI 行为 |
 |---|---|---|---|
 | `open_acupuncture_app` | initial_view, initial_points | app_ready | 打开 App |
-| `query_point` | code | point 全维度 | 点亮+标注卡 |
-| `query_by_symptom` | symptom | points[] | 批量点亮+卡片推荐模式 |
-| `query_by_meridian` | meridian_id | meridian + points | 高亮经络+信息卡 |
-| `query_by_category` | category | points[] | 按穴类批量标记 |
-| `query_by_region` | region | points[] | 高亮区域穴位 |
-| `query_by_nerve` | nerve/segment | points[] | 神经节段穴 |
-| `query_by_time` | timestamp | meridian + points | 子午流注旺经 |
-| `get_classic_text` | classic_id, point_code, keyword | entries[] | 返回古籍条目 |
-| `open_book` | classic_id, anchor, highlight_terms | book_uri | 抽屉滑入 |
-| `get_combination` | disease/pattern | combination | 配穴方案+多色标记 |
-| `get_point_relations` | code | relations | 关系网络 |
-| `compare_points` | codes[] | comparison | 对比分析+写卡片 |
-| `highlight_points` | codes[], colors? | — | 3D 批量点亮 |
-| `trace_meridian` | meridian_id | — | 循行动画 |
-| `write_analysis_cards` | analysis_type, cards[] | written | 写入 AI 卡片 |
-| `annotate_text` | text, context | annotation | 书籍段落注释 |
-| `start_quiz` | topic, difficulty | quiz | 自测模式 |
+| `search_points` | q, limit | matches[] | 按编码/穴名/别名/拼音查穴（繁简归一，歧义标注） |
+| `query_point` | code, classic_limit, present | point 全维度 | 查穴详情；`present=true` 才开卡 |
+| `query_by_meridian` | meridian_id, present | meridian + points + course + channel | 按经查穴/循行/病候；`present=true` 才开经络卡 |
+| `query_by_category` | category | points[] | 按穴类查穴 |
+| `query_by_region` | region | points[] + availableRegions | 按身体区域查穴 |
+| `get_classic_text` | point_code, classic_id, limit | entries[] | 按穴取多书古籍条文 |
+| `open_book` | book_id/classic_id, volume, anchor, highlight_terms | book + volume | 打开古籍阅读器 |
+| `query_guideline` | disease, point_code, limit | guides[] | 现代循证临床指南 |
+| `get_combination` | disease, point_code, limit | combinations[] | 古方配穴方案 |
+| `highlight_points` | codes, colors? | highlighted | 3D 批量点亮 |
+| `trace_meridian` | meridian_id | route | 经络循行动画 |
+| `write_analysis_cards` | analysis_type, cards[] | written | 写入 AI 分析卡片 |
+| `answer_question` | question, answer, points, meridians, classic_id, principle | 结构化回答 | AI 回答回填 + 3D 联动 |
+| `start_quiz` | topic（meridian/category/location）, difficulty, meridian_id?, codes? | quiz | 自测；可按经络或穴位池限定题池 |
 
-### App-only 工具（`visibility: ["app"]`，对模型隐藏）
+### App-only 工具
 
-| 工具 | 用途 |
-|---|---|
-| `load_body_model` | 按需加载 BodyParts3D 分块（chunked 模式） |
-| `load_meridian_surface` | 加载预计算经络皮肤投影 |
-| `save_view_state` | 保存相机/选中状态（localStorage 持久化用 viewUUID） |
-| `load_book_markdown` | 加载古籍 Markdown 原文 |
+当前没有 app-only 工具。3D 模型、穴位、古籍等 App 只读数据统一走 `data://` 资源
+（`data://points`、`data://model/{system}/*`、`data://book/{bookId}/{vol}` 等），
+避免 App 反向 `tools/call` 触发授权弹窗。
 
 ## 工具实现规范
 
@@ -75,18 +69,18 @@ View (App) ←PostMessage→ Host (AppBridge) ←MCP Client→ Server
 
 | 工具 | 数据来源 |
 |---|---|
-| `query_point` | db.ts（坐标/定位/穴类）+ wiki-reader.ts（古籍记载/配伍/原理） |
-| `query_by_symptom` | wiki-reader.ts grep wiki/symptoms/ |
-| `query_by_meridian` | db.ts（经络+穴位序列）+ wiki-reader.ts（循行/歌诀） |
-| `query_by_category` | db.ts（point_categories 表） |
-| `query_by_region` | db.ts（location_facts.region） |
-| `query_by_nerve` | db.ts（innervation 表） |
-| `get_classic_text` | wiki-reader.ts grep wiki/classics/ + wiki/sources/ |
-| `open_book` | wiki-reader.ts 读 sources/ Markdown |
-| `get_combination` | wiki-reader.ts 读 wiki/principles/ |
-| `get_point_relations` | wiki-reader.ts 读穴位页面的 wikilink |
-| `compare_points` | wiki-reader.ts + LLM 分析 |
-| `annotate_text` | LLM 生成（调用 thai 模型） |
+| `search_points` | db.ts（points.name_simp / aliases_simp / pinyin_key） |
+| `query_point` | db.ts（points/location_facts/location_relations/point_categories/point_technique/point_indications_modern/point_classics/vessel_confluent/luo_vessels/meridian_channel/combinations）+ wiki 穴位页摘要 |
+| `query_by_meridian` | db.ts（meridians/points/meridian_sections/meridian_channel） |
+| `query_by_category` | db.ts（point_categories） |
+| `query_by_region` | db.ts（location_facts.region，回退 points.region） |
+| `get_classic_text` | db.ts（point_classics） |
+| `open_book` | data/books/manifest.json + `data://book/{bookId}/{vol}` |
+| `query_guideline` | db.ts（clinical_guidelines/guideline_points） |
+| `get_combination` | db.ts（combinations/combination_points） |
+| `trace_meridian` | db.ts（points） |
+| `start_quiz` | db.ts（points/point_categories/meridians） |
+| `highlight_points` / `write_analysis_cards` / `answer_question` | 无 DB 读取（仅返回结构化参数） |
 
 ## 关键实现细节
 
