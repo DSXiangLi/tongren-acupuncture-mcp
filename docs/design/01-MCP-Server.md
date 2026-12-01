@@ -52,7 +52,7 @@ View (App) ←PostMessage→ Host (AppBridge) ←MCP Client→ Server
 | `trace_meridian` | meridian_id | route | 经络循行动画（展示型） |
 | `write_analysis_cards` | analysis_type, cards[] | written | 写入 AI 分析卡片（展示型） |
 | `answer_question` | question, answer, points, meridians, classic_id, principle | 结构化回答 | AI 回答回填 + 3D 联动（展示型） |
-| `start_quiz` | topic（meridian/category/location）, difficulty, meridian_id?, codes? | quiz | 自测；可按经络或穴位池限定题池（展示型） |
+| `start_quiz` | topic（meridian/category/location）, difficulty, meridian_id?, codes? | quiz | 自测；**一次只出 1 题**，续题由 App 按题型 + 题目穴所属经络继续（展示型） |
 
 ### 查询型 vs 展示型：谁带 `_meta.ui.resourceUri`
 

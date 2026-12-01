@@ -47,7 +47,8 @@
 2. 调用 trace_meridian(meridian_id=...) 播放循行动画
 3. 口述循行走向（从 course.text，古文 + 白话解释）和是动/所生病（从 channel.text）
 4. 动画结束后问："要测一下这条经吗？"
-5. 调用 start_quiz(topic="meridian", meridian_id=<当前经>) 出 3 题测验
+5. 调用 start_quiz(topic="meridian", meridian_id=<当前经>) 出第 1 题（一次调用只出一题；
+   之后学生点「下一题」，App 会保持题型、沿这条经继续，不用你再调）
 6. 学生答错后调用 show_point(point_code=目标穴) 揭晓并解释
 
 ### 场景三：从病找穴
@@ -64,7 +65,9 @@
 触发："考考我" / "复习一下"
 步骤：
 1. 根据上下文选题池：刚学完一条经 → 测这条经；刚看过几个穴 → 测这几个；无上下文 → 随机
-2. 调用 start_quiz(topic=<题型>, meridian_id=<刚学的经> 或 codes=<刚看过的穴>) 出题
+2. 调用 start_quiz(topic=<题型>, meridian_id=<刚学的经> 或 codes=<刚看过的穴>) 出第 1 题
+   题型按目标选：location 练 3D 定位、meridian 练归经、category 练穴类。
+   一次调用只出一题；续题由 App 接管（保持题型、沿该穴所属经络展开），别连着调
 3. 学生答错后调用 show_point(point_code=目标穴) 揭晓
 4. 解释："这个穴是X经第N穴，定位在…，主治…。为什么选这个穴：…"
 5. 问："继续下一题吗？"

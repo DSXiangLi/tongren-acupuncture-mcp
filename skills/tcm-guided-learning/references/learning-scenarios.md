@@ -52,8 +52,9 @@
    - 是动/所生病（从 `channel.text`）
    - 络脉（从 `luo`，如有）
 5. 动画结束后 AI 说："肺经 11 个穴，要测一下吗？"
-6. AI 调 `start_quiz(topic="meridian", meridian_id="LU")` → App 出题（题池锁定肺经）
-7. 学生答错 → AI 调 `show_point(point_code=target)` → App 揭晓 + AI 解释
+6. AI 调 `start_quiz(topic="meridian", meridian_id="LU")` → App 出**第 1 题**（题池锁定肺经）；
+   学生点「下一题」时 App 自己沿肺经继续出题，AI 不需要每答一题就再调一次
+7. 学生答错 → 答题条有「看这个穴」可直接揭晓；AI 也可调 `show_point(point_code=target)` 讲解
 
 ### 界面联动
 
@@ -118,16 +119,18 @@
    - 如果刚学完一条经 → 测这条经
    - 如果刚看过几个穴 → 测这几个穴
    - 如果无上下文 → 随机出题
-3. AI 调 `start_quiz(topic=<题型>, meridian_id=<当前经> 或 codes=<刚看过的穴>)` → App 出题
-4. 学生答错 → AI 调 `show_point(point_code=target)` → App 揭晓
+3. AI 调 `start_quiz(topic=<题型>, meridian_id=<当前经> 或 codes=<刚看过的穴>)` → App 出**第 1 题**
+   题型按目标选：`location` 练 3D 定位、`meridian` 练归经、`category` 练穴类（五输/原/络/郄）
+4. 学生答错 → 答题条「看这个穴」揭晓；AI 也可调 `show_point(point_code=target)` 补充讲解
 5. AI 解释："这个穴是 X 经第 N 穴，定位在…，主治…。为什么选这个穴：…"
-6. AI 说："继续下一题吗？"
+6. 学生点「下一题」→ App 保持题型、沿该穴所属经络继续出题（AI 不必逐题调用）
 
 ### 界面联动
 
-- `start_quiz` → 自测模式
-- 答错后 `show_point(point_code)` → 揭晓卡片
-- 自测池绑定上下文：AI 入口传 `meridian_id` / `codes`；UI 入口用 `buildQuizPool`
+- `start_quiz` → 自测模式（答题条三种题型可切换：定位 / 归经 / 穴类）
+- 答错后 `show_point(point_code)` / 「看这个穴」→ 揭晓卡片
+- 自测池绑定上下文：AI 入口传 `meridian_id` / `codes`（App 记下题点，后续按该穴所属经络展开）；
+  UI 入口用 `buildQuizPool`
 
 ### 收束标志
 

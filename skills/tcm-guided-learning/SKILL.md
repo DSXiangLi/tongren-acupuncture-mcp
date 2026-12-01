@@ -47,7 +47,7 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "我想学肺经" / "肺经怎么走" |
-| AI 行为 | `query_by_meridian`（取数据）→ `trace_meridian`（挂载视图 + 切到该经 + 循行动画）→ 口述循行+病候 → `start_quiz(topic="meridian", meridian_id="LU")` 出 3 题 → 答错揭晓 |
+| AI 行为 | `query_by_meridian`（取数据）→ `trace_meridian`（挂载视图 + 切到该经 + 循行动画）→ 口述循行+病候 → `start_quiz(topic="meridian", meridian_id="LU")` 出**第 1 题**（一次调用只出一题；学生点「下一题」由 App 沿同一条经继续，不必每答一题就重新调用）→ 答错揭晓 |
 | 收束标志 | 学生能按走向说出穴位序列、知道是动/所生病 |
 
 ### 场景 C：从病找穴
@@ -63,7 +63,7 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "考考我" / "复习一下" |
-| AI 行为 | 根据上下文选池 → `start_quiz(topic=..., meridian_id=当前经 / codes=刚看过的穴)` → 答错后 `show_point(point_code=目标穴)` 揭晓+解释 → 口述"为什么是这个穴" |
+| AI 行为 | 根据上下文选池 → `start_quiz(topic=..., meridian_id=当前经 / codes=刚看过的穴)` 出**第 1 题** → 后续「下一题」由 App 保持同一题型、按题目穴所属经络继续（一次调用 = 一题，别连着调）→ 答错后 `show_point(point_code=目标穴)` 揭晓+解释 → 口述"为什么是这个穴" |
 | 收束标志 | 答对率提升、错题被纠正 |
 
 详细交互设计见 `references/learning-scenarios.md`。
@@ -77,9 +77,9 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此�
 | 选中穴位 code | `linkage-engine` point_selected | 知道学生在看哪个穴，回答时聚焦 |
 | 当前经络 id | 经络卡 / 浏览面板 | 判断学生在学哪条经，自测出该经的题 |
 | 浏览范围 | `scopeCodes` / `scopeSymptom` | 知道学生在看哪类穴/哪个病 |
-| 自测进度 | `quizState` | 知道学生答了几题、错了哪些 |
+| 自测进度 | 上下文文本「自测中：已答 N 题，答对 M。」 | 知道学生答了几题、错得多不多（题目与题型不在上下文里，别猜） |
 
-上下文应在状态变化时 debounce 约 250ms 推送，不要只在发送时推一次。
+上下文在状态变化时 debounce 约 250ms 推送，不要只在发送时推一次（当前实现是**对话浮层打开时**才推）。
 
 ## 工具调用规范（读与展示分离）
 
@@ -102,6 +102,9 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此�
 - `answer_question` 是 AI 回答回填工具，把结构化字段（points/meridians）联动到 3D
 - `start_quiz` 用 `topic`（meridian / category / location）选题型，用 `meridian_id` 或 `codes` 限定题池。
   **「学完哪条经就测哪条经」必须传 `meridian_id`**；不传就是全库随机，不是当前上下文。
+  题型按训练目标选：练手上有位置感用 `location`（在 3D 上点）、练归经记忆用 `meridian`、
+  练穴类（五输/原/络/郄…）用 `category`。**一次调用只出 1 题**：学生点「下一题」时
+  App 会保持同一题型、沿题目穴所属经络继续出题，不需要你再调一次工具。
   学生也能在答题条上直接切定位 / 归经 / 穴类（本地出题，不经过 AI）——出题后别再假定只有定位题
 - `query_by_category` / `query_by_region`：按穴类 / 身体部位取穴（同类穴对比、只看某个部位）
 - `get_classic_text` / `open_book`：按穴取多书条文（只读）/ 打开整卷原文（拉出阅读器）

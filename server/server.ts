@@ -1482,7 +1482,7 @@ export function createServer(): McpServer {
   registerAppTool(server, "start_quiz", {
     title: "自测模式",
     description:
-      "生成针灸自测题目，随机出题供用户在 3D 模型上作答。可按刚学的经络（meridian_id）或刚看过的穴位（codes）限定题池，实现「学完哪条经就测哪条经」。（展示型：会挂载/驱动 App 视图）",
+      "出一题针灸自测（一次只出一题：学生点「下一题」由 App 保持题型、沿题目穴所属经络继续，不必逐题调用）。topic 选题型：location=在 3D 模型上点穴位位置、meridian=选该穴所属经络、category=选该穴所属穴类。可用刚学的经络（meridian_id）或刚看过的穴位（codes）限定题池，实现「学完哪条经就测哪条经」。（展示型：会挂载/驱动 App 视图）",
     inputSchema: z.object({
       topic: z.string().describe("主题：meridian（归经）/ category（穴类）/ location（3D 定位）"),
       difficulty: z.enum(["easy", "medium", "hard"]).default("easy"),
