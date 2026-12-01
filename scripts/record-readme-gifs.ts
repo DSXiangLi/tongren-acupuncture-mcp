@@ -32,7 +32,7 @@
  *   npx tsx scripts/record-readme-gifs.ts --no-cursor     # 不画演示光标
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, rmSync, statSync, readdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdirSync, rmSync, statSync, readdirSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -65,9 +65,118 @@ const GIF_FPS = 10;
 /** 一次静止最多停这么久。动作段（帧间隔 < 该值）不受影响，保证「动的那部分是真速度」 */
 const MAX_HOLD = 0.9;
 
+/**
+ * 演示遮挡贴图（小黄鸭短裤）。
+ *
+ * 首选 duck-sprite.png：从宣传片成片 outputs/小铜人漫游身体/final/full_v5.mp4 里抠出来的
+ * 那一张。build_v5.py 用 live(..., "assets/duck/front_clean.png", rect) 把它贴在裆部，
+ * 但原始 PNG 从未入库，只能从成片反推（scripts/extract-duck-sprite.py）。
+ * 用同一张图，README 的 GIF 和宣传片的观感才一致。
+ *
+ * 回退 duck-shorts.png：scripts/gen-duck-shorts.ts 手绘的 SVG 版（带鸭脸徽章），
+ * 成片不在仓库里时也能录。
+ */
+const DUCK_PNG = (() => {
+  const shot = join(ROOT, "media", "assets", "duck-sprite.png");
+  return existsSync(shot) ? shot : join(ROOT, "media", "assets", "duck-shorts.png");
+})();
+
+/** PNG 尺寸直接读 IHDR（宽高在 16..24 字节），不为了一张图引图像库 */
+function pngSize(p: string): { w: number; h: number } {
+  const b = readFileSync(p);
+  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+}
+
+/**
+ * 把「小黄鸭短裤」贴在骨盆位置（录制专用注入层，不进产品代码）。
+ *
+ * 定位不写死像素：GIF 里镜头会转、会切机位、会拉近，固定坐标必然错位。这里用 3D 自己
+ * 的投影接口 __tcm.screenOfSide()：
+ *   · 位置：CV2 曲骨（骨盆下沿中点）→ CV4 关元（脐下三寸），取中点
+ *   · 尺寸：曲骨→关元 = 3 寸，实测屏幕约 31px（人体身高约 750px）。短裤要盖住约 34cm 的
+ *     胯宽 = 13.6 寸 ≈ 4.4 × 这段距离；高度按贴图自身比例（不拉伸）
+ *   · 全部基于「同一张屏幕上的投影」，所以镜位/远近变化时自动跟着缩放
+ * 层叠：插进 3D 容器内、canvas 之后，所以压住人体、不压卡片/名牌。
+ */
+function duckScript(): string {
+  if (!existsSync(DUCK_PNG)) throw new Error(`缺少遮挡贴图：${DUCK_PNG}（先跑 scripts/extract-duck-sprite.py 或 npx tsx scripts/gen-duck-shorts.ts）`);
+  const b64 = readFileSync(DUCK_PNG).toString("base64");
+  const { w: spriteW, h: spriteH } = pngSize(DUCK_PNG);
+  const ratio = +(spriteH / spriteW).toFixed(4);
+  return `(() => {
+  if (window.__rec_duck_init) return;
+  window.__rec_duck_init = 1;
+  const SRC = 'data:image/png;base64,${b64}';
+  const RATIO = ${ratio};   // 贴图高/宽，按原比例缩放，不拉伸
+  const ID = '__rec_duck';
+  let el = null;
+  let last = null;
+  const pick = (t, code) => {
+    for (const s of [1, -1, 0]) {
+      const p = t.screenOfSide(code, s);
+      if (p && isFinite(p.x) && isFinite(p.y)) return p;
+    }
+    return null;
+  };
+  const tick = () => {
+    const t = window.__tcm;
+    if (!t || typeof t.screenOfSide !== 'function') return;
+    const canvas = document.querySelector('canvas');
+    const host = canvas && canvas.parentElement;
+    if (!host) return;
+    // 3D 组件重挂载（如切视角/开抽屉）会把我们的节点一起丢掉——节点还在内存里但已脱离文档，
+    // 继续写 style 是写到一个看不见的元素上。发现失联就重建。
+    if (el && !el.isConnected) { el = null; last = null; }
+    const a = pick(t, 'CV2');   // 曲骨
+    const b = pick(t, 'CV4');   // 关元
+    // 取不到就保持上一次的位置，不要隐藏：3D 重建的那一两百毫秒里 info 还是空的，
+    // 一 hide 再等下一次 tick 恢复，正好会被 screencast 录进一个「短裤消失」的瞬间。
+    if (!a || !b) return;
+    if (!el) {
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      el = document.createElement('img');
+      el.id = ID; el.src = SRC; el.alt = '';
+      el.style.cssText = 'position:absolute;left:0;top:0;pointer-events:none;z-index:0;transform-origin:50% 50%;';
+      host.appendChild(el);
+    } else if (el.parentElement !== host) {
+      host.appendChild(el);
+    }
+    const r = host.getBoundingClientRect();
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 2) return;
+    const w = d * 4.4;
+    const h = w * RATIO;
+    const cx = a.x + dx * 0.5 - r.left;
+    const cy = a.y + dy * 0.5 - r.top;
+    // 骨盆中心已经滑出画面（相机贴近手臂/小腿特写）：没有可遮的地方，
+    // 也不要留半条黄边在画面边上。要求中心必须落在画布里才显示。
+    const off = cx < 0 || cy < 0 || cx > r.width || cy > r.height;
+    if (off) {
+      if (el) el.style.display = 'none';
+      last = null;
+      window.__duckBox = { x: cx, y: cy, w: w, h: h, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: false };
+      return;
+    }
+    // 状态每 tick 都刷新（自检靠 at 判断「还活着」）
+    window.__duckBox = { x: cx, y: cy, w: w, h: h, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: true };
+    // 但相机静止时不要每 100ms 重排一次：位移/缩放没变就不写样式（写样式会拖慢 3D 的 rAF）
+    if (last && Math.abs(last.x - cx) < 0.6 && Math.abs(last.y - cy) < 0.6 && Math.abs(last.w - w) < 0.6) return;
+    last = { x: cx, y: cy, w: w };
+    el.style.display = 'block';
+    el.style.width = w + 'px';
+    el.style.height = h + 'px';
+    el.style.transform = 'translate(' + (cx - w / 2) + 'px,' + (cy - h / 2) + 'px)';
+  };
+  setInterval(tick, 100);
+})();`;
+}
+
 const argv = process.argv.slice(2);
 const NO_BUILD = argv.includes("--no-build");
 const NO_CURSOR = argv.includes("--no-cursor");
+/** 调试时才关：遮挡层是给平台审核用的，公开素材默认全开 */
+const NO_DUCK = argv.includes("--no-duck");
 const ONLY = (() => {
   const i = argv.indexOf("--only");
   if (i < 0) return null;
@@ -283,14 +392,20 @@ type Clip = {
   width: 1200 | 960;
   /** app = 单 App 预览宿主（聚焦某功能）；demo = 对话演示宿主（能看到 AI 调工具） */
   host?: "app" | "demo";
+  /**
+   * 单次静止的停留上限（秒），默认 MAX_HOLD(0.9)。
+   * 只影响「这一帧画面要显示多久」，不新增帧，所以不涨体积。
+   * 用于需要读字的段落（卡片内容、tab 正文）。
+   */
+  maxHold?: number;
   /** 返回需要快进的区间（通常只有「模型加载」） */
   fn: (page: Page, frame: Frame) => Promise<FastRange[] | void>;
 };
 const clips: Clip[] = [];
 const clip = (
   id: string, title: string, width: Clip["width"],
-  fn: Clip["fn"], host: Clip["host"] = "app",
-) => clips.push({ id, title, width, host, fn });
+  fn: Clip["fn"], host: Clip["host"] = "app", maxHold?: number,
+) => clips.push({ id, title, width, host, maxHold, fn });
 
 /** 在演示宿主里真实打字提问（不是 fill，观众要看到字符一个个落下去） */
 async function askDemo(page: Page, q: string) {
@@ -406,19 +521,88 @@ clip("02-book", "古籍联动", 1200, async (page, frame) => {
   }
 });
 
-// ---- 3. 点穴认穴：足三里 → 卡 → 转背面 → 转回 → 详情 ----
-clip("03-point", "点穴认穴", 1200, async (page, frame) => {
+/**
+ * 卡片当前激活的 tab：tab 按钮没有 data 属性，只能按样式判断。
+ * 激活态：文字色 seal(#8b2500 → rgb(139, 37, 0)) + 底边 gold(#b8860b) 实线；
+ * 非激活态文字是 #6b5c44、底边 transparent。两个条件一起用，避免别的按钮误匹配。
+ */
+async function activeTabOf(frame: Frame, code: string): Promise<string | null> {
+  return frame.evaluate((c: string) => {
+    const card = document.querySelector(`[data-callout="${c}"]`);
+    if (!card) return null;
+    const names = new Set(["详情", "主治", "古籍", "关系"]);
+    const btns = [...card.querySelectorAll("button")].filter((b) => names.has((b.textContent ?? "").trim()));
+    const a = btns.find((b) => {
+      const s = getComputedStyle(b);
+      return s.color === "rgb(139, 37, 0)" && s.borderBottomStyle === "solid" && s.borderBottomWidth === "2px";
+    });
+    return a ? (a.textContent ?? "").trim() : null;
+  }, code).catch(() => null);
+}
+
+// ---- 3. 点穴认穴：足三里 → 卡浮出 → 展开 → 四个 tab 逐个切 ----
+// README 的「01 · 找到它」讲的就是「点开卡片，归经/穴类/主治/古籍/配穴都在里面」，
+// 旧版只录到展开就停了，观众看不到卡片里到底有什么。现在把 basic → 主治 → 古籍 → 关系
+// 四个 tab 的真实切换都录进去，每个 tab 都断言「激活态 + 内容关键字」，不是只点不验。
+clip("03-point", "点穴认穴与卡片四 tab", 1200, async (page, frame) => {
   if (!(await clickPoint(page, frame, "ST36"))) throw new Error("足三里 ST36 点不中");
   await page.waitForTimeout(800);
+
+  // 遮挡层自检：没贴上去就说明整段素材不能发（露点风险），直接失败
+  const duck = await frame.evaluate(() => (window as any).__duckBox ?? null).catch(() => null);
+  if (!duck) throw new Error("小黄鸭短裤遮挡层没生效（__duckBox 为空）");
+  console.log(`  · 遮挡 ${duck.w.toFixed(0)}×${duck.h.toFixed(0)} @ ${duck.x.toFixed(0)},${duck.y.toFixed(0)} · canvas ${duck.canvasW}×${duck.canvasH}`);
+  // 卡片是跟着穴位走的浮层：转一下再转回来，让观众看到它不是钉在屏幕上的固定窗口
   await view(page, frame, "back");
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(500);
   await view(page, frame, "front");
   await page.waitForTimeout(500);
+
   await clickSel(page, frame, '[data-callout="ST36"] button:text-is("详情")');
   await page.waitForTimeout(900);
   const m = await frame.locator('[data-callout="ST36"]').getAttribute("data-callout-mode").catch(() => null);
-  if (m !== "expanded") throw new Error(`03 结束态不是展开卡（mode=${m}）`);
-});
+  if (m !== "expanded") throw new Error(`03 展开卡失败（mode=${m}）`);
+
+  const cardText = () => frame.evaluate(() => document.querySelector('[data-callout="ST36"]')?.textContent ?? "");
+  const assertTab = async (label: string, mustHave: string[], mustNot: string[] = []) => {
+    const at = await activeTabOf(frame, "ST36");
+    if (at !== label) throw new Error(`点「${label}」后卡片停在「${at}」`);
+    const t = await cardText();
+    for (const k of mustHave) if (!t.includes(k)) throw new Error(`「${label}」tab 内容里没有「${k}」`);
+    for (const k of mustNot) if (t.includes(k)) throw new Error(`「${label}」tab 里不该出现「${k}」`);
+  };
+
+  // basic（展开即默认页）：身份 + 定位
+  await assertTab("详情", ["身份", "定位", "足阳明胃经"]);
+  await page.waitForTimeout(1400);
+
+  // 主治：现代主治 + 古籍主治
+  await clickSel(page, frame, '[data-callout="ST36"] button:text-is("主治")');
+  await page.waitForTimeout(1500);
+  await assertTab("主治", ["现代主治", "古籍主治"], ["身份"]);
+
+  // 古籍：按书分组的多部条文（内容高于卡片，滚一下看到下一条）
+  await clickSel(page, frame, '[data-callout="ST36"] button:text-is("古籍")');
+  await page.waitForTimeout(1500);
+  await assertTab("古籍", ["《针灸大成》", "打开《针灸大成》原文"], ["现代主治"]);
+  const cb = await rectOf(frame, '[data-callout="ST36"]');
+  if (cb) {
+    await page.mouse.move(cb.x + cb.w / 2, cb.y + cb.h * 0.6);
+    await page.mouse.wheel(0, 190);
+    await page.waitForTimeout(900);
+  }
+
+  // 关系：配伍 / 主治 / 归经 / 原理
+  await clickSel(page, frame, '[data-callout="ST36"] button:text-is("关系")');
+  await page.waitForTimeout(1500);
+  await assertTab("关系", ["配伍", "归经"], ["现代主治"]);
+  // 关系页内容比卡片高，继续滚到「主治 / 原理」（真实滚轮）
+  if (cb) {
+    await page.mouse.move(cb.x + cb.w / 2, cb.y + cb.h * 0.6);
+    await page.mouse.wheel(0, 220);
+    await page.waitForTimeout(1100);
+  }
+}, "app", 2.0);
 
 // ---- 4. AI 对话：问足三里为什么治胃 → 足三里+中脘同时亮 ----
 clip("04-ask", "AI 对话驱动", 1200, async (page, frame) => {
@@ -591,7 +775,7 @@ clip("09-quiz", "自测模式", 1200, async (page, frame) => {
 /** 需要快进的区间（相对录制起点，毫秒）。只用于「模型加载」这类静止等待，并按 factor 明确记录 */
 type FastRange = { from: number; to: number; factor: number };
 
-function toGif(dir: string, times: number[], outGif: string, width: number, fast: FastRange[] = []): void {
+function toGif(dir: string, times: number[], outGif: string, width: number, fast: FastRange[] = [], maxHold = MAX_HOLD): void {
   const files = readdirSync(dir).filter((f) => f.endsWith(".jpg")).sort();
   if (!files.length) throw new Error("没有录到任何帧");
   const list = join(dir, "list.txt");
@@ -620,8 +804,8 @@ function toGif(dir: string, times: number[], outGif: string, width: number, fast
       ents.push({ file: fs2[i], dur: d });
     }
   }
-  // 限长：一次静止最多停 MAX_HOLD，动作段（< MAX_HOLD）原样
-  for (const e of ents) e.dur = Math.min(e.dur, MAX_HOLD);
+  // 限长：一次静止最多停 maxHold（默认 MAX_HOLD），动作段（< maxHold）原样
+  for (const e of ents) e.dur = Math.min(e.dur, maxHold);
 
   const lines: string[] = [];
   for (const e of ents) lines.push(`file '${pathOf(e.file)}'`, `duration ${e.dur.toFixed(3)}`);
@@ -700,6 +884,8 @@ async function main(): Promise<void> {
       const isDemo = c.host === "demo";
       const ctx = await browser.newContext({ viewport: VIEW, deviceScaleFactor: CAPTURE.dsf });
       if (!NO_CURSOR) await ctx.addInitScript(CURSOR_SCRIPT);
+      // 遮挡层要覆盖到 demo 段里 iframe 内的 App：addInitScript 对每个新建 frame 都生效
+      if (!NO_DUCK) await ctx.addInitScript(duckScript());
       const page = await ctx.newPage();
       const framesDir = join(RAW_DIR, runId, c.id);
       mkdirSync(framesDir, { recursive: true });
@@ -749,8 +935,29 @@ async function main(): Promise<void> {
           await cdp.detach().catch(() => {});
         }
 
+        // 遮挡自检：每段都要确认「小黄鸭短裤」此刻真的贴在骨盆上。
+        // 没有这行，遮挡层挂掉时录出来的还是一堆能发的片子，只有人工看才发现露了。
+        if (!NO_DUCK) {
+          const f = appFrame ?? await findAppFrame(page, 5000).catch(() => null);
+          const diag = f
+            ? await f.evaluate(() => ({
+                hasTcm: !!(window as any).__tcm,
+                hasCanvas: !!document.querySelector("canvas"),
+                hasImg: !!document.getElementById("__rec_duck"),
+                box: (window as any).__duckBox ?? null,
+              })).catch(() => null)
+            : null;
+          const st = diag?.box ?? null;
+          if (!NO_DUCK && diag) console.log(`  · 遮挡诊断 tcm=${diag.hasTcm} canvas=${diag.hasCanvas} img=${diag.hasImg}`);
+          // 只看「有没有值」不够：鸭子可能在最后几帧失联（3D 重建）却还留着旧值。
+          // 要求最近 800ms 内真的更新过。
+          const fresh = st && Date.now() - st.at < 800;
+          if (fresh) console.log(`  · 遮挡 ${st.w.toFixed(0)}×${st.h.toFixed(0)} @ ${st.x.toFixed(0)},${st.y.toFixed(0)} · ${st.visible ? "画面内" : "骨盆不在画面（无可遮）"}`);
+          else console.log("  ⚠ 遮挡层失联（本段可能露出，别直接发布）");
+        }
+
         const gif = join(OUT_DIR, `${c.id}.gif`);
-        toGif(framesDir, times, gif, c.width, fast);
+        toGif(framesDir, times, gif, c.width, fast, c.maxHold ?? MAX_HOLD);
         const secs = times.length > 1 ? ((times[times.length - 1] - times[0]) / 1000).toFixed(1) : "0";
         done.push({ id: c.id, size: gifSize(gif), secs, frames: times.length });
         console.log(`  ✓ ${c.width}px · ${gifSize(gif)} · ${secs}s · ${times.length} 帧`);

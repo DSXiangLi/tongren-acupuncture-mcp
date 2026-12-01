@@ -137,6 +137,16 @@
 - [ ] 调用 trace_meridian 工具 → 经络线高亮
 - [ ] 调用 query_point 工具 → 标注卡浮出
 
+### L4.7b 自测三种题型（本地出题，不依赖 AI）
+- [ ] 底栏「自测」→ 答题条出现三个题型键（定位 / 归经 / 穴类）
+- [ ] 切「归经」→ data-quiz-kind=meridian，4 个选项互不重复，选项含该穴 DB 真实归经
+- [ ] 切「穴类」→ data-quiz-kind=category，选项数 == 库内 point_categories 种数
+- [ ] 穴类题只抽单一穴类的穴（兼类穴的两类都算对，会误判）
+- [ ] 选择题选对 → 「答对了」，成绩 1/1
+- [ ] 「下一题」保持当前题型（不退回定位题）
+- [ ] 切回「定位」→ 无选项、data-quiz-kind=location
+- [ ] AI 调 start_quiz(topic=meridian) 时，tool-input 不再被误判成 trace_meridian（不凭空播循行动画）
+
 ### L4.8 响应式
 - [ ] 桌面分辨率（1920×1080）布局正确
 - [ ] 平板分辨率（768×1024）布局适配

@@ -351,15 +351,17 @@ async function main(): Promise<void> {
     check("点空白清空选中与经络聚焦", (cleared?.selected.length ?? 1) === 0 && !cleared?.focusedMeridian);
 
     // ---------- 3. 真实宿主工具调用 ----------
-    console.log("\n[3] 宿主 callTool：query_point / highlight_points / trace_meridian");
-    // 查询 ≠ 展示：AI 为了回答内部查穴位时，界面不该弹卡、不该飞相机
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4" }));
+    console.log("\n[3] 宿主 callTool：query_point / show_point / highlight_points / trace_meridian");
+    // 查询 ≠ 展示：纯查询工具定义里没有 ui resourceUri，宿主不该为它开视图
+    // （2026-12-01 事故：query_point 带 present 参数 + ui meta → 查一次弹一个窗口）
+    const plain = await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4" }));
     await page.waitForTimeout(500);
-    check("query_point 默认只读、不弹卡（present 未传）", (await cardCount(frame)) === 0);
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4", present: true }));
+    check("query_point 不挂视图（mounted=false）", plain?.mounted === false, `mounted=${plain?.mounted}`);
+    check("query_point 不弹卡", (await cardCount(frame)) === 0);
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI4" }));
     await page.waitForTimeout(600);
     let t = await bodyText(frame);
-    check("query_point LI4 → 弹出合谷卡", (await cardText(frame)).includes("合谷") && (await cardText(frame)).includes("LI4"));
+    check("show_point LI4 → 弹出合谷卡", (await cardText(frame)).includes("合谷") && (await cardText(frame)).includes("LI4"));
 
     // 卡片四 tab：详情 / 主治 / 古籍 / 关系（AI 分析、神经已删）
       await clickCard('[data-callout] button:text-is("详情")');
@@ -459,7 +461,7 @@ async function main(): Promise<void> {
     // 程序化高亮（AI/query_point）没有 side：回退 best-side，仍只出一侧
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST36", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "ST36" }));
     await page.waitForTimeout(700);
     const aiSide = await sideState();
     check("程序化高亮无点击侧 → selectedSide=null", aiSide.selectedSide === null, JSON.stringify(aiSide.selectedSide));
@@ -629,7 +631,7 @@ async function main(): Promise<void> {
     check("选「手」→ 手部穴位可见（PC8）", pc8 === true);
 
     // 范围内选中的穴不能被过滤藏掉：否则会出现「卡片在、引线指向空气」
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LU1", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LU1" }));
     await page.waitForTimeout(900);
     check("范围外被选中的穴仍然可见（绕过 scope）", await isVisible(frame, "LU1"));
     check("卡片仍指向该穴", (await cardText(frame)).includes("LU1"));
@@ -806,6 +808,40 @@ async function main(): Promise<void> {
     }
     check("点错穴位 → 提示点到了哪个穴", /点到了.+（[A-Z]/.test(wrongLine), wrongLine || "没有出现提示");
 
+    // 题型切换：本地也要能出归经/穴类选择题
+    // （回归 2026-12-01：原来只有 AI 调 start_quiz 才有选择题，自己点「自测」永远定位题）
+    await clickByBox('[data-quiz-kind-btn="meridian"]');
+    await page.waitForTimeout(500);
+    const kindMer = await frame.locator("[data-quiz-kind]").getAttribute("data-quiz-kind");
+    const merOpts = await frame.locator("[data-quiz-option]").evaluateAll((els) => els.map((e) => e.getAttribute("data-quiz-option")));
+    check("切「归经」→ 题型 meridian", kindMer === "meridian", String(kindMer));
+    check("本地归经题 4 个选项且互不重复", merOpts.length === 4 && new Set(merOpts).size === 4, merOpts.join("/"));
+    check("归经题题干点明「属于哪条经络」", (await bodyText(frame)).includes("属于哪条经络"));
+
+    await clickByBox('[data-quiz-kind-btn="category"]');
+    await page.waitForTimeout(500);
+    const kindCat = await frame.locator("[data-quiz-kind]").getAttribute("data-quiz-kind");
+    const catOptN = await frame.locator("[data-quiz-option]").count();
+    check("切「穴类」→ 题型 category", kindCat === "category", String(kindCat));
+    check("本地穴类题有选项（≥4 类）", catOptN >= 4, `opts=${catOptN}`);
+
+    // 回归：原来「下一题」固定走本地定位出题，选择题答完就退化成定位题
+    const catOpt0 = await frame.locator("[data-quiz-option]").first().getAttribute("data-quiz-option");
+    await clickByBox(`[data-quiz-option="${catOpt0}"]`);
+    await page.waitForTimeout(400);
+    await frame.locator("button", { hasText: "下一题" }).first().click();
+    await page.waitForTimeout(500);
+    const kindNext = await frame.locator("[data-quiz-kind]").getAttribute("data-quiz-kind");
+    const nextOptN = await frame.locator("[data-quiz-option]").count();
+    check("「下一题」保持穴类题型（不退回定位题）",
+      kindNext === "category" && nextOptN >= 4, `kind=${kindNext} opts=${nextOptN}`);
+
+    await clickByBox('[data-quiz-kind-btn="location"]');
+    await page.waitForTimeout(500);
+    check("切回「定位」→ 无选项、题型 location",
+      (await frame.locator("[data-quiz-kind]").getAttribute("data-quiz-kind")) === "location"
+      && (await frame.locator("[data-quiz-options]").count()) === 0);
+
     await frame.locator("button", { hasText: "结束" }).first().click();
     await page.waitForTimeout(400);
     check("「结束」退出自测", (await frame.locator("[data-quiz-target]").count()) === 0);
@@ -846,7 +882,7 @@ async function main(): Promise<void> {
 
     // ---------- 8. 卡片头部不被视图组压住 ----------
     console.log("\n[8] 卡片与视图控件不冲突");
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI4" }));
     await page.waitForTimeout(700);
     await clickCard("[data-callout] button:text-is(\"详情\")");
     await page.waitForTimeout(600);
@@ -857,7 +893,7 @@ async function main(): Promise<void> {
     check("点卡片 × 能关闭（未被右上按钮压住）", (await cardCount(frame)) === 0);
 
     // 名字不再用 3D sprite：单选穴时名字只在卡片里（名牌只服务 hover / 循行），因此不会重复
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI15", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI15" }));
     await page.waitForTimeout(800);
     const dupTags = await frame.evaluate(() =>
       [...document.querySelectorAll("[data-name-tag]")].filter((d) => d.getAttribute("data-tag-label") === "肩髃").length);
@@ -892,7 +928,7 @@ async function main(): Promise<void> {
     check("清除后 AI 高亮也消失", ((await snap(frame))?.aiSelected.length ?? -1) === 0);
 
     // 9b. 从穴位卡「古籍」跳原文：必须切到该条所在的书+卷，否则用户看到空页
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST36", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "ST36" }));
     await page.waitForTimeout(800);
     const expSt = frame.locator('[data-callout="ST36"] button:text-is("详情")').first();
     if (await expSt.count()) { await clickByBox('[data-callout="ST36"] button:text-is("详情")'); await page.waitForTimeout(300); }
@@ -919,7 +955,7 @@ async function main(): Promise<void> {
 
     // ---------- 10. 数据接线（U1-U4） ----------
     console.log("\n[10] 数据接线：刺灸 / 配穴语义 / 骨度 / 奇穴");
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "GV20", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "GV20" }));
     await page.waitForTimeout(800);
     const expand = frame.locator('[data-callout] button:text-is("详情")').first();
     if (await expand.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
@@ -927,7 +963,7 @@ async function main(): Promise<void> {
     let wiringText = await cardText(frame);
     check("详情显示古籍刺灸（刺入/灸）", /刺入|灸三/.test(wiringText), wiringText.slice(0, 80));
 
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI4" }));
     await page.waitForTimeout(800);
     const exp2 = frame.locator('[data-callout] button:text-is("详情")').first();
     if (await exp2.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
@@ -944,14 +980,14 @@ async function main(): Promise<void> {
       check("展开后出现「收起」", (await cardText(frame)).includes("收起"));
     }
 
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST14", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "ST14" }));
     await page.waitForTimeout(800);
     const exp3 = frame.locator('[data-callout] button:text-is("详情")').first();
     if (await exp3.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
     check("骨度显示肋间隙（此前被丢弃的 19 条）", (await cardText(frame)).includes("肋间隙"), (await cardText(frame)).slice(0, 60));
 
     // 取穴步骤：体位注记（GB/T 12346-2021 注记）+ 定位关系按 ordinal 顺序
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI11", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI11" }));
     await page.waitForTimeout(800);
     const expLi11 = frame.locator('[data-callout] button:text-is("详情")').first();
     if (await expLi11.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
@@ -964,7 +1000,7 @@ async function main(): Promise<void> {
     check("取穴步骤容器存在", (await frame.locator('[data-callout] [data-location-steps]').count()) === 1, "");
     check("体位步骤带 data-step-kind 标记", (await frame.locator('[data-callout] [data-step-kind="posture"]').count()) === 1, "");
 
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST36", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "ST36" }));
     await page.waitForTimeout(800);
     const expSt36 = frame.locator('[data-callout] button:text-is("详情")').first();
     if (await expSt36.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
@@ -986,7 +1022,7 @@ async function main(): Promise<void> {
     console.log("\n[11] 八脉·络脉 / 古籍病名 / 重复穴位");
 
     // U6：络穴 LU7 同时有「八脉 通任脉」与「络脉」
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LU7", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LU7" }));
     await page.waitForTimeout(800);
     const lu7Detail = frame.locator('[data-callout] button:text-is("详情")').first();
     if (await lu7Detail.count()) { await clickByBox('[data-callout] button:text-is("详情")'); await page.waitForTimeout(300); }
@@ -1236,7 +1272,7 @@ async function main(): Promise<void> {
       new Set(sampled.map(([, v]) => v)).size >= 3 && sampled.every(([, v]) => v !== "#4e958b"),
       JSON.stringify(sampled));
 
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI4" }));
     await page.waitForTimeout(900);
     const selSnap = await snap(frame);
     check("选中穴发光而不是白圈（晕数 = 1）", (selSnap?.rings ?? 0) === 1, `rings=${selSnap?.rings}`);
@@ -1262,7 +1298,7 @@ async function main(): Promise<void> {
     const overlapAt = async (w: number, h: number) => {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(1000);
-      await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "ST25", present: true }));
+      await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "ST25" }));
       await page.waitForTimeout(800);
       if (await frame.locator('[data-callout] button:text-is("详情")').count()) {
         await clickByBox('[data-callout] button:text-is("详情")');
@@ -1483,7 +1519,7 @@ async function main(): Promise<void> {
     console.log("\n[16] 学习流程：就这个问 / 多轮回答 / 整方点亮");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI4" }));
     await page.waitForTimeout(700);
     await clickByBox('[data-callout="LI4"] button:text-is("详情")');
     await page.waitForTimeout(300);
@@ -1511,7 +1547,7 @@ async function main(): Promise<void> {
     await page.waitForTimeout(400);
 
     // 整方点亮：一方里的穴要同时在 3D 出现
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI4" }));
     await page.waitForTimeout(600);
     if (await frame.locator('[data-callout="LI4"] button:text-is("详情")').count()) {
       await clickByBox('[data-callout="LI4"] button:text-is("详情")');
@@ -1543,7 +1579,7 @@ async function main(): Promise<void> {
     await page.waitForTimeout(400);
 
     // ---- 17.1 穴位卡：序号 / 主治 / 来源 ----
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI4" }));
     await page.waitForTimeout(800);
     const liIdx = dbOne("SELECT point_index FROM points WHERE code='LI4'");
     const liTotal = dbOne("SELECT COUNT(*) FROM points WHERE meridian_id='LI' AND catalog='standard'");
@@ -1603,7 +1639,7 @@ async function main(): Promise<void> {
     await page.waitForTimeout(400);
 
     // ---- 17.4 上/下一穴：目标 == 本经 point_index ± 1 ----
-    await page.evaluate(() => (window as any).__host.callTool("query_point", { code: "LI4", present: true }));
+    await page.evaluate(() => (window as any).__host.callTool("show_point", { point_code: "LI4" }));
     await page.waitForTimeout(700);
     const nextCode = String(dbOne(`SELECT code FROM points WHERE meridian_id='LI' AND catalog='standard' AND point_index=${Number(liIdx) + 1}`));
     await clickCard("[data-nav-next]");
@@ -1832,6 +1868,20 @@ async function main(): Promise<void> {
     // ---- 17.11 自测（AI 出题）：题型/选项/正确答案/揭晓 ----
     await page.evaluate(() => (window as any).__host.callTool("start_quiz", { topic: "meridian" }));
     await page.waitForTimeout(900);
+    // 题型切换按钮（归经/穴类/定位）：点了要真的换题型，不只是画了三个按钮
+    const kinds = await frame.locator("[data-quiz-kind-btn]").evaluateAll((els) =>
+      els.map((e) => ({ kind: e.getAttribute("data-quiz-kind-btn"), on: e.getAttribute("data-on") })));
+    check("答题条有 3 个题型切换按钮（meridian/category/location）",
+      kinds.length === 3 && ["meridian", "category", "location"].every((k) => kinds.some((x) => x.kind === k)),
+      JSON.stringify(kinds));
+    check("当前题型按钮处于选中态", kinds.find((k) => k.kind === "meridian")?.on === "1", JSON.stringify(kinds));
+    await clickByBox('[data-quiz-kind-btn="location"]');
+    await page.waitForTimeout(700);
+    check("点「定位」→ 题型真的切到 location",
+      (await frame.locator("[data-quiz-kind]").getAttribute("data-quiz-kind").catch(() => null)) === "location");
+    // 切回来再取一道归经题：切题型会换题，后面点选项必须基于当前这道
+    await clickByBox('[data-quiz-kind-btn="meridian"]');
+    await page.waitForTimeout(900);
     const qKind = await frame.locator("[data-quiz-kind]").getAttribute("data-quiz-kind").catch(() => null);
     check("AI 出归经题 → 答题条题型 meridian", qKind === "meridian", String(qKind));
     const qTarget = await frame.locator("[data-quiz-target]").getAttribute("data-quiz-target").catch(() => null);
@@ -1862,6 +1912,36 @@ async function main(): Promise<void> {
     const catValues = await frame.locator("[data-quiz-option]").evaluateAll((els) => els.map((e) => e.getAttribute("data-quiz-option")));
     const catInDb = new Set(dbRows("SELECT DISTINCT category FROM point_categories").map((r) => String(r[0])));
     check("穴类题选项全部来自库内 category", catValues.every((c) => catInDb.has(String(c))), catValues.join("/"));
+    await clickByBox('[data-quiz-target] button:text-is("结束")');
+    await page.waitForTimeout(300);
+
+    // ---- 17.11b 本地自测（不走 AI）：三种题型都能出，答案与 DB 一致 ----
+    // 这一节专门验「自己点底栏也能出选择题」，且判分对得上库，避免只验 AI 通道
+    await clickByBox('[data-bar="quiz"]');
+    await frame.locator("[data-quiz-target]").first().waitFor({ timeout: 12000 }).catch(() => {});
+    await clickByBox('[data-quiz-kind-btn="meridian"]');
+    await page.waitForTimeout(500);
+    const lcTarget = await frame.locator("[data-quiz-target]").getAttribute("data-quiz-target");
+    const lcOpts = await frame.locator("[data-quiz-option]").evaluateAll((els) => els.map((e) => e.getAttribute("data-quiz-option")));
+    const lcMer = lcTarget ? String(dbOne(`SELECT meridian_id FROM points WHERE code='${lcTarget}'`) ?? "") : "";
+    check("本地归经题：正确经络在 4 个选项里",
+      !!lcMer && lcOpts.length === 4 && lcOpts.includes(lcMer),
+      `target=${lcTarget} want=${lcMer} opts=${lcOpts.join("/")}`);
+    await clickByBox(`[data-quiz-option="${lcMer}"]`);
+    await page.waitForTimeout(400);
+    check("本地归经题：选对 → 判为答对", (await bodyText(frame)).includes("答对了"));
+
+    await clickByBox('[data-quiz-kind-btn="category"]');
+    await page.waitForTimeout(500);
+    const lcTarget2 = await frame.locator("[data-quiz-target]").getAttribute("data-quiz-target");
+    const lcOpts2 = await frame.locator("[data-quiz-option]").evaluateAll((els) => els.map((e) => e.getAttribute("data-quiz-option")));
+    const lcCat = lcTarget2 ? String(dbOne(`SELECT category FROM point_categories WHERE point_code='${lcTarget2}'`) ?? "") : "";
+    const lcCatCnt = lcTarget2 ? Number(dbOne(`SELECT COUNT(*) FROM point_categories WHERE point_code='${lcTarget2}'`)) : 0;
+    check("本地穴类题：选项数 == 库内穴类种数", lcOpts2.length === catN, `库 ${catN} / 选项 ${lcOpts2.length}`);
+    check("本地穴类题：只抽单一穴类的穴（兼类穴会误判）", lcCatCnt === 1, `${lcTarget2} 有 ${lcCatCnt} 类`);
+    await clickByBox(`[data-quiz-option="${lcCat}"]`);
+    await page.waitForTimeout(400);
+    check("本地穴类题：选对 → 判为答对", (await bodyText(frame)).includes("答对了"));
     await clickByBox('[data-quiz-target] button:text-is("结束")');
     await page.waitForTimeout(300);
 

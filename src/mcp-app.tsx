@@ -24,7 +24,7 @@ import { BookDrawer, type BookMeta, type VolumeData } from "./book-drawer.tsx";
 import { BrowsePanel, type BrowseLens, type NavPoint } from "./browse-panel.tsx";
 import { GuidelineCard, type GuidelineItem } from "./guideline-card.tsx";
 import { MeridianScroll, meridianScrollHeight, meridianScrollWidth, type MeridianInfoData } from "./meridian-scroll.tsx";
-import { QuizBar, type QuizState } from "./quiz-bar.tsx";
+import { QuizBar, type QuizKind, type QuizState } from "./quiz-bar.tsx";
 import { PRESS_CSS } from "./press.tsx";
 import { NameTagLayer } from "./name-tag-layer.tsx";
 import type { NameTag } from "./teaching-overlay.tsx";
@@ -64,15 +64,21 @@ registerMarkdownMeridians(MERIDIAN_DATA.map((m) => [m.id, m.name]));
  */
 function shapeOfTool(args: Record<string, any>): string | undefined {
   const has = (k: string) => Object.prototype.hasOwnProperty.call(args, k);
+  // topic 是 start_quiz 独有的参数，必须最先判：出题也可能带 meridian_id（限池）或
+  // codes（限穴池），放在后面会被误判成 trace_meridian / highlight_points，
+  // 表现为「AI 说做题，界面先凭空播一遍循行动画」。
+  if (has("topic") || has("difficulty")) return "start_quiz";
   if (Array.isArray(args.codes)) return "highlight_points";
   if (Array.isArray(args.cards)) return "write_analysis_cards";
   if (Array.isArray(args.initial_points) || has("initial_view")) return "open_acupuncture_app";
   if (has("book_id") || has("classic_id") || has("anchor") || has("highlight_terms") || has("volume")) return "open_book";
-  // meridian_id 一个参数撑两个工具：带 present 的是「查询」，不带的才是「循行动画」
-  if (has("meridian_id")) return args.present === true ? "query_by_meridian" : "trace_meridian";
+  // 展示与查询是两把不同的钥匙：show_point 用 point_code，query_point 用 code。
+  // 参数名不同是有意的 —— tool-input 通知不带工具名，只能靠参数形状分辨。
+  if (typeof args.point_code === "string") return "show_point";
+  // meridian_id 只剩展示用途：查询那条经（query_by_meridian）不带 ui meta，不会再进到 App
+  if (has("meridian_id")) return "trace_meridian";
   if (typeof args.code === "string") return "query_point";
   if (has("answer")) return "answer_question";
-  if (has("topic") || has("difficulty")) return "start_quiz";
   return undefined;
 }
 
@@ -82,7 +88,7 @@ function resolveToolName(hint: string | undefined, args: Record<string, any>): s
   const shape = shapeOfTool(args);
   if (!hint) return shape;
   if (!shape || shape === hint) return hint;
-  // 循行与按经查询最终都落到「高亮这条经」，同族歧义无副作用，保留 hint
+  // 高亮这条经的两种叫法（循行动画 / 旧的按经查询）落在同一个动作上，同族歧义无副作用
   if (MERIDIAN_TOOLS.includes(hint) && MERIDIAN_TOOLS.includes(shape)) return hint;
   return shape;
 }
@@ -644,13 +650,65 @@ function TcmApp() {
     return pool.filter((c) => pointDetails.has(c));
   }, [highlightedMeridian, meridianInfo, highlightedPoints, scopeRegion, regions, pointDetails, QUIZ_POOL]);
   const quizPoolRef = useRef<string[] | null>(null);
+  /** 上一次用的题型：切题型 / 下一题 / 底栏再进都沿用它，别答到一半题型自己跳回去 */
+  const quizKindRef = useRef<QuizKind>("location");
 
-  const nextQuizTarget = useCallback((prevCode?: string) => {
+  /** 该穴能否出这种题：兼类穴不能出穴类题（另一个正确类别会被判错） */
+  const quizKindFits = useCallback((code: string, kind: QuizKind): boolean => {
+    const d = pointDetails.get(code);
+    if (!d) return false;
+    if (kind === "meridian") return !!d.meridianId && (meridianInfo?.meridians.length ?? 0) >= 4;
+    if (kind === "category") return (d.categories?.length ?? 0) === 1;
+    return true;
+  }, [pointDetails, meridianInfo]);
+
+  /**
+   * 本地生成选择题（归经 / 穴类）。
+   *
+   * 题型原本只由 AI 的 start_quiz 产生，学生自己进自测永远只有定位题 —— 这里补上
+   * 客户端出题能力：数据都在 pointDetails / meridianInfo 里，不必再问服务端。
+   * 返回 null = 数据不够（归经名缺失 / 该穴没有唯一穴类），调用方退回定位题。
+   */
+  const buildQuizChoice = useCallback((kind: "meridian" | "category", code: string, name: string) => {
+    if (kind === "meridian") {
+      const merId = pointDetails.get(code)?.meridianId;
+      const all = meridianInfo?.meridians ?? [];
+      const correct = all.find((m) => m.id === merId);
+      if (!merId || !correct || all.length < 4) return null;
+      const options = [
+        { code: merId, name: correct.name },
+        ...all.filter((m) => m.id !== merId).sort(() => Math.random() - 0.5).slice(0, 3)
+          .map((m) => ({ code: m.id, name: m.name })),
+      ].sort(() => Math.random() - 0.5);
+      return {
+        question: `穴位「${name}（${code}）」属于哪条经络？`,
+        answerCode: merId,
+        options,
+      };
+    }
+    // 穴类：选项取库内出现过的全部类别（与服务端 start_quiz 一致，别写死 7 类）
+    const cats = pointDetails.get(code)?.categories ?? [];
+    if (cats.length !== 1) return null;
+    const all = new Set<string>();
+    for (const d of pointDetails.values()) for (const c of d.categories ?? []) all.add(c);
+    if (all.size < 2) return null;
+    return {
+      question: `穴位「${name}（${code}）」属于哪个穴类？`,
+      answerCode: cats[0],
+      options: [...all].sort(() => Math.random() - 0.5).map((c) => ({ code: c, name: c })),
+    };
+  }, [pointDetails, meridianInfo]);
+
+  const nextQuizTarget = useCallback((prevCode?: string, kind?: QuizKind) => {
+    const wantKind = kind ?? quizKindRef.current;
     // 只出「屏幕内、看得见、点得到」的穴：否则用户得先转模型/缩放才能作答
     const pickable = new Set(pickableCodesRef.current?.() ?? []);
     const visible = new Set(visibleCodesRef.current?.() ?? []);
     const pool0 = quizPoolRef.current?.length ? quizPoolRef.current : QUIZ_POOL;
-    const base = pool0.filter((c) => pointDetails.has(c) && c !== prevCode);
+    const all = pool0.filter((c) => pointDetails.has(c) && c !== prevCode);
+    // 题型不合适的穴先剔掉；剔空了（如穴类只剩兼类穴）宁可退回定位题，也不出无解题
+    const fit = all.filter((c) => quizKindFits(c, wantKind));
+    const base = fit.length > 0 ? fit : all;
     const inView = base.filter((c) => pickable.has(c));
     const pool = inView.length > 0 ? inView
       : base.filter((c) => visible.has(c)).length > 0 ? base.filter((c) => visible.has(c))
@@ -661,18 +719,25 @@ function TcmApp() {
     const pool2 = verified.length > 0 ? verified : shuffled;
     const pick = pool2[Math.floor(Math.random() * pool2.length)] ?? "LI4";
     const d = pointDetails.get(pick);
+    const name = d?.name ?? pick;
+    const choice = wantKind === "location" || !fit.length ? null : buildQuizChoice(wantKind, pick, name);
+    quizKindRef.current = choice ? wantKind : "location";
     setQuiz((old) => ({
       targetCode: pick,
-      targetName: d?.name ?? pick,
+      targetName: name,
       asked: old?.asked ?? 0,
       correct: old?.correct ?? 0,
       last: null,
+      kind: quizKindRef.current,
+      question: choice?.question,
+      options: choice?.options,
+      answerCode: choice?.answerCode,
     }));
     // 出题时清掉一切高亮，避免「靠名字标签直接看答案」
     setCallouts([]);
     setHighlightedPoints([]);
     setHighlightedMeridian(null);
-  }, [pointDetails, QUIZ_POOL]);
+  }, [pointDetails, QUIZ_POOL, quizKindFits, buildQuizChoice]);
 
   // code 为空串 = 点到空白处（quiz 里也要给反馈，否则像卡住了）
   const answerQuiz = useCallback((code: string) => {
@@ -944,17 +1009,18 @@ function TcmApp() {
         }
         break;
       case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
-      case "query_point":
-        // 查询 ≠ 展示：AI 为了回答内部查 5 个穴时，界面不该闪 5 次。
-        // 只有显式 present=true（用户要求「打开看看」）才改 UI。
-        if (args.present === true) {
-          linkage.dispatch({ type: "point_selected", code: args.code, source: "ai" });
-        }
+      case "show_point":
+        // 展示专用工具：选中该穴 → 高亮标记 + 打开详情卡（mode 控制小卡/展开）
+        linkage.dispatch({
+          type: "point_selected",
+          code: args.point_code,
+          source: "ai",
+          mode: args.mode === "expanded" ? "expanded" : "compact",
+        });
         break;
-      case "query_by_meridian":
-        if (args.present === true) {
-          linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" });
-        }
+      case "query_point":
+        // 纯查询：定义里已经没有 ui meta，App 不该收到它的 tool-input。
+        // 真收到也什么都不做——查询绝不该改动画面（这正是「查一次弹一个窗口」的教训）。
         break;
       case "open_acupuncture_app": {
         if (args.initial_points) linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" });
@@ -1026,11 +1092,13 @@ function TcmApp() {
         setPanel(null);
         sendControl("reset");
         quizPoolRef.current = q.point_code ? [q.point_code] : null;
+        const qKind: QuizKind = q.type === "meridian" || q.type === "category" ? q.type : "location";
+        quizKindRef.current = qKind;
         setQuiz({
           targetCode: q.point_code ?? "",
           targetName: q.point_name ?? q.question ?? "",
           asked: 0, correct: 0, last: null,
-          kind: q.type === "meridian" || q.type === "category" ? q.type : "location",
+          kind: qKind,
           question: q.question,
           options: options.length ? options : undefined,
           answerCode: q.correct_answer,
@@ -1099,6 +1167,16 @@ function TcmApp() {
     bookOpen ? Math.round(viewport.width * bookWidth) : 0,
     meridianWidth ? meridianWidth + 12 : 0,
   );
+
+  /**
+   * 名牌去重：穴卡已经打开的那个穴不再出 hover 名牌。
+   *
+   * 3D 层只在「状态变化」时推名牌，点开卡的动作里 3D 状态先变、`suppressedTagCodes`
+   * 后到，于是悬停名牌会留在卡片旁边（"点击后名牌消失，只剩详情卡" 一直是红的）。
+   * 在渲染这里按当前卡片集合过滤，时序就不重要了。
+   */
+  const openCalloutCodes = new Set(callouts.map((c) => c.code));
+  const visibleNameTags = nameTags.filter((t) => !(t.kind === "hover" && t.code && openCalloutCodes.has(t.code)));
 
 
   useEffect(() => {
@@ -1558,7 +1636,7 @@ function TcmApp() {
           bottomInset 只让底部工具条：经卷在右侧，已由 rightInset 横向排除；
           把经卷高度也算进来会整屏抬升停靠位，底部的穴名牌被钳到 356px 外。 */}
       <NameTagLayer
-        tags={nameTags}
+        tags={visibleNameTags}
         camera={cameraRef.current}
         canvasWidth={viewport.width}
         canvasHeight={viewport.height}
@@ -1670,10 +1748,11 @@ function TcmApp() {
       {quiz && (
         <QuizBar
           quiz={quiz}
-          onNext={() => nextQuizTarget(quiz.targetCode)}
+          onNext={() => nextQuizTarget(quiz.targetCode, quiz.kind)}
           onExit={() => { setQuiz(null); quizPoolRef.current = null; }}
           onAnswerOption={(code) => answerQuiz(code)}
           onReveal={revealQuiz}
+          onKindChange={(kind) => nextQuizTarget(quiz.targetCode, kind)}
         />
       )}
 

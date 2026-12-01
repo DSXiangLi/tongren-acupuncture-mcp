@@ -55,8 +55,19 @@ function App() {
 
         // 端到端测试入口：像真实宿主一样再发起一次工具调用
         // （host-context 更新 toolInfo → tool-input 通知 → 等结果 → tool-result 通知）
+        // 挂载规则必须和真宿主一致：**只看工具定义有没有 ui resourceUri**，返回体有没有
+        // meta 不参与决策。不带 ui resourceUri 的工具（query_point 等纯查询）不会拿到
+        // tool-input —— 之前的本地宿主对任何工具都发 input，导致「查询也会点亮」的假绿。
         const runCall = async (name: string, args: Record<string, unknown>, updateToolInfo: boolean) => {
           const info = callTool(serverInfo, name, args);
+          if (!hasAppHtml(info)) {
+            const plain: any = await info.resultPromise;
+            return {
+              mounted: false,
+              content: plain?.content ?? [],
+              structuredContent: plain?.structuredContent ?? null,
+            };
+          }
           // updateToolInfo=false 模拟规范宿主：toolInfo 只描述「实例化 View 的工具」，
           // 后续调用不会更新它 —— 这条路径曾让 highlight_points 静默失效。
           if (updateToolInfo) appBridge.setHostContext({ toolInfo: { tool: info.tool } } as any);
@@ -67,7 +78,11 @@ function App() {
             structuredContent: result?.structuredContent,
             _meta: result?._meta,
           } as any);
-          return { content: result?.content ?? [], structuredContent: result?.structuredContent ?? null };
+          return {
+            mounted: true,
+            content: result?.content ?? [],
+            structuredContent: result?.structuredContent ?? null,
+          };
         };
         (window as any).__host = {
           ready: true,

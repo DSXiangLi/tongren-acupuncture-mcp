@@ -39,7 +39,7 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "合谷在哪" / "我想学合谷" / 身上某处不舒服 |
-| AI 行为 | `search_points` → `query_point(present=true)`（挂载视图 + 选中该穴）→ 口述定位+主治+刺灸 → 建议"看同经下一穴"或"测一下" |
+| AI 行为 | `search_points` → `query_point`（取数据）→ `show_point(point_code)`（挂载视图 + 选中该穴 + 开卡）→ 口述定位+主治+刺灸 → 建议"看同经下一穴"或"测一下" |
 | 收束标志 | 学生知道穴在哪、治什么、凭什么（古籍/国标） |
 
 ### 场景 B：学一条经
@@ -47,7 +47,7 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "我想学肺经" / "肺经怎么走" |
-| AI 行为 | `query_by_meridian(present=true)`（挂载视图 + 切到该经）→ `trace_meridian` → 口述循行+病候 → `start_quiz(topic="meridian", meridian_id="LU")` 出 3 题 → 答错揭晓 |
+| AI 行为 | `query_by_meridian`（取数据）→ `trace_meridian`（挂载视图 + 切到该经 + 循行动画）→ 口述循行+病候 → `start_quiz(topic="meridian", meridian_id="LU")` 出 3 题 → 答错揭晓 |
 | 收束标志 | 学生能按走向说出穴位序列、知道是动/所生病 |
 
 ### 场景 C：从病找穴
@@ -63,7 +63,7 @@ description: >-
 | | |
 |---|---|
 | 学生意图 | "考考我" / "复习一下" |
-| AI 行为 | 根据上下文选池 → `start_quiz(topic=..., meridian_id=当前经 / codes=刚看过的穴)` → 答错后 `query_point(present=true)` 揭晓+解释 → 口述"为什么是这个穴" |
+| AI 行为 | 根据上下文选池 → `start_quiz(topic=..., meridian_id=当前经 / codes=刚看过的穴)` → 答错后 `show_point(point_code=目标穴)` 揭晓+解释 → 口述"为什么是这个穴" |
 | 收束标志 | 答对率提升、错题被纠正 |
 
 详细交互设计见 `references/learning-scenarios.md`。
@@ -83,22 +83,26 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此�
 
 ## 工具调用规范（读与展示分离）
 
-规则：查询工具只读；需要给学生看的时候由 `present=true` 或展示型工具触发。
+规则：**查询与展示是两套工具，不许用参数混着来。**
 
-**`present=true` 的完整含义是「展示」**：宿主据此挂载 3D 视图（没开就开）并选中该穴/该经
-（已开则只切换选中）。它不只要求视图已存在——2026-11-30 之前只带 `_meta: {}` 时，
-`present=true` 只会派发一个无人接收的 `point_selected`，学生什么也看不到。
+原因（宿主机制，踩过两次）：工具定义里带 `_meta.ui.resourceUri`，宿主会为**每一次调用**
+新开一个 App 视图——不是「这次要不要显示」，而是「这个工具一调就开窗」。所以任何
+「查询 + `present` 可选展示」的设计，在真宿主上都会变成「查一次弹一个窗口」，
+且后弹的那个没选中任何穴位，学生看到的就是「AI 说指了，屏幕没反应」。
+（2026-12-01 用户实测：问「合谷在哪里」时弹出两个 3D 窗口，合谷没点亮。）
 
-- **查询型**（只读，返回数据给 AI 自己用，不碰界面）：`search_points`、`query_by_category`、
-  `query_by_region`、`get_classic_text`、`get_combination`、`query_guideline`
-- **查询 + 可选展示**：`query_point` / `query_by_meridian` 默认 `present=false`；
-  学生说"看看/打开/指给我看"时传 `present=true`
-- **展示型**（调用即挂载/驱动视图，不用传 present）：`open_acupuncture_app`、
+- **纯查询型**（返回数据给 AI 用，绝不碰界面）：`search_points`、`query_point`、
+  `query_by_meridian`、`query_by_category`、`query_by_region`、`get_classic_text`、
+  `get_combination`、`query_guideline`。**它们没有 `present` 参数**，别试着传。
+- **展示型**（调用即挂载/驱动视图）：`open_acupuncture_app`、`show_point`、
   `highlight_points`、`trace_meridian`、`open_book`、`answer_question`、`start_quiz`、
   `write_analysis_cards`
+- **`show_point(point_code, mode?)`**：指认单个穴位——选中 + 开详情卡；`mode="expanded"`
+  直接展开全卡（默认 `compact` 小卡）
 - `answer_question` 是 AI 回答回填工具，把结构化字段（points/meridians）联动到 3D
 - `start_quiz` 用 `topic`（meridian / category / location）选题型，用 `meridian_id` 或 `codes` 限定题池。
-  **「学完哪条经就测哪条经」必须传 `meridian_id`**；不传就是全库随机，不是当前上下文
+  **「学完哪条经就测哪条经」必须传 `meridian_id`**；不传就是全库随机，不是当前上下文。
+  学生也能在答题条上直接切定位 / 归经 / 穴类（本地出题，不经过 AI）——出题后别再假定只有定位题
 - `query_by_category` / `query_by_region`：按穴类 / 身体部位取穴（同类穴对比、只看某个部位）
 - `get_classic_text` / `open_book`：按穴取多书条文（只读）/ 打开整卷原文（拉出阅读器）
 - `open_acupuncture_app`：打开或聚焦 App 本体（学生说"打开模型"时用；其它展示型工具也能把它带出来）
