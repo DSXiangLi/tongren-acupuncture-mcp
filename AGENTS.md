@@ -128,9 +128,10 @@ tcm-acupuncture-app/
 │   ├── audit-facts.ts             # 数据事实核验（48 条断言：回源/交叉/一致/语义）
 │   ├── repair-facts.ts            # 按核验结论幂等修数据（--dry 预演）
 │   ├── audit-point-coords.ts      # 显示坐标 vs 参考坐标（覆盖/串侧/贴肤/偏移）
-│   └── audit-ui-binding.ts        # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
+│   ├── audit-ui-binding.ts        # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
+│   └── audit-skill.ts             # 技能层静态审计（工具名/拼写/引用文件/npm 脚本/frontmatter）
 │   ├── record-readme-gifs.ts      # README 演示 GIF 录制（真实 MCP + 真实点击；含小黄鸭遮挡层）
-│   ├── extract-duck-sprite.py     # 从成片 full_v5.mp4 抠遮挡贴图 → media/assets/duck-sprite.png
+│   ├── extract-duck-sprite.py     # 遮挡贴图：原图缩放到 512px；原图缺失时从成片反解 → media/assets/duck-sprite.png
 │   └── gen-duck-shorts.ts         # 遮挡贴图回退版（SVG → 透明 PNG media/assets/duck-shorts.png）
 ├── mcp-app.html                   # 构建产物（vite-plugin-singlefile）
 ├── vite.config.ts
@@ -148,6 +149,7 @@ npm run test:e2e     # 协议层端到端（工具/资源返回）
 npm run audit        # 数据完备度审计（覆盖率够不够）
 npm run audit:facts  # 数据事实核验（值对不对，must 失败即退出 1）
 npm run audit:ui     # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
+npm run audit:skill  # 技能层静态审计（工具名存在/拼写/引用文件/npm 脚本/frontmatter）
 npm run audit:coords # 显示坐标审计（库坐标 vs 参考 / 贴肤 / 左右不串侧）
 npm run audit:layout # 数据落位合规校验
 npm run snap:meridian # 经络路径 + 穴位/奇穴重投影到当前体表（改模型/坐标后先跑这个）

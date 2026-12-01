@@ -1,19 +1,21 @@
 #!/usr/bin/env python3
-"""extract-duck-sprite.py — 从宣传片成片里抠出「小黄鸭短裤」贴图
+"""extract-duck-sprite.py — 准备「小黄鸭短裤」遮挡贴图（media/assets/duck-sprite.png）
 
-背景：README 演示 GIF 需要遮挡骨盆。仓库里没有原始贴图（outputs/小铜人漫游身体/
-build_v5.py 引用的 assets/duck/front_clean.png、side_clean.png 从未入库），
-但**成片 video.mp4 里已经贴好了**（build_v5.py 的 live(..., duck_img, rect)），
-所以从成片里反推这一张图。
+两条来源，按优先级：
 
-做法：
-  1. ffmpeg 从成片取一帧（鸭子静止的段落）
-  2. 裁鸭子区域（1080×1920 竖屏，plate() 之前画面高 676，pad 到 1920 时下移 420px）
-  3. 按颜色判定前景：鸭身亮黄/橙，描边深黄；人体皮肤 r-b 只有 ~70，能分开
-  4. 腐蚀 1px 去掉与视频背景混合的一圈晕，再填掉内部小洞（眼睛等会被误判成背景）
-  5. 边界羽化 0.8px，输出透明 PNG
+1. 原图 `outputs/小铜人漫游身体/assets/duck/front_clean.png`（1961×1523 RGBA，透明底）。
+   这是宣传片 build_v5.py 直接 overlay 的那张，2026-12-01 起已入库（679fa37）。
+   这里只做**缩放**：GIF 里鸭子最大约 370 输出像素（07-disease 相机贴近那几秒），
+   缩到 640 宽留 1.7× 余量；原图 4.2MB，注入 base64 太重。
 
-用法：python scripts/extract-duck-sprite.py [--video path] [--t 54] [--box x0,y0,x1,y1]
+2. 回退：从成片 full_v5.mp4 反解（原图不在时用）。
+   ffmpeg 取鸭子静止的一帧 → 裁贴图区域（FRONT rect + plate 下移 420）→
+   按色相判前景（鸭身亮黄/橙，人体皮肤 r-b 只有 ~70）→ 腐蚀 1px 去混色晕 →
+   flood fill 补内部小洞 → 羽化。
+
+用法：
+  python scripts/extract-duck-sprite.py                  # 优先原图，缺失则反解成片
+  python scripts/extract-duck-sprite.py --from-video     # 强制从成片反解
 输出：media/assets/duck-sprite.png
 """
 from __future__ import annotations
@@ -30,10 +32,21 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
+ORIG = ROOT / "outputs" / "小铜人漫游身体" / "assets" / "duck" / "front_clean.png"
 DEFAULT_VIDEO = ROOT / "outputs" / "小铜人漫游身体" / "final" / "full_v5.mp4"
 OUT = ROOT / "media" / "assets" / "duck-sprite.png"
+TARGET_W = 512
 # 鸭子贴图在 1080×1920 成片里的位置：FRONT=(461,322,146,113) + plate 下移 420
 DEFAULT_BOX = (441, 722, 627, 875)
+
+
+def from_original(src: Path) -> Image.Image:
+    im = Image.open(src).convert("RGBA")
+    bbox = im.getbbox()
+    if bbox:
+        im = im.crop(bbox)
+    scale = TARGET_W / im.width
+    return im.resize((TARGET_W, max(1, round(im.height * scale))), Image.LANCZOS)
 
 
 def grab_frame(video: Path, t: float) -> Image.Image:
@@ -97,11 +110,20 @@ def main() -> int:
     ap.add_argument("--video", default=str(DEFAULT_VIDEO))
     ap.add_argument("--t", type=float, default=54.0)
     ap.add_argument("--box", default=",".join(str(v) for v in DEFAULT_BOX))
+    ap.add_argument("--from-video", action="store_true", help="跳过原图，强制从成片反解")
     args = ap.parse_args()
+
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+
+    if ORIG.exists() and not args.from_video:
+        out = from_original(ORIG)
+        out.save(OUT, optimize=True)
+        print(f"✓ {OUT}  {out.size}  {OUT.stat().st_size // 1024}KB  ← {ORIG.name}")
+        return 0
 
     video = Path(args.video)
     if not video.exists():
-        print(f"成片不存在：{video}", file=sys.stderr)
+        print(f"既没有原图 ({ORIG})，也没有成片 ({video})", file=sys.stderr)
         return 1
     x0, y0, x1, y1 = (int(v) for v in args.box.split(","))
 
@@ -126,9 +148,8 @@ def main() -> int:
     if bbox:
         out = out.crop(bbox)
 
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    out.save(OUT)
-    print(f"✓ {OUT}  {out.size}  {OUT.stat().st_size // 1024}KB")
+    out.save(OUT, optimize=True)
+    print(f"✓ {OUT}  {out.size}  {OUT.stat().st_size // 1024}KB  ← 成片反解")
     return 0
 
 

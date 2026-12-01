@@ -111,6 +111,19 @@ function duckScript(): string {
   const ID = '__rec_duck';
   let el = null;
   let last = null;
+  // 模型还在加载时（画面上是「加载中... N%」）贴在中间是多余的。
+  // 但不是等 100%：皮肤网格到 ~85% 就已经在画面上成型了，此时就该遮，否则
+  // 会出现「人体已经站在那、短裤还没穿」的 1 秒多空档（实测差 1.2s）。
+  // textContent 比 innerText 便宜（不触发重排），300ms 读一次足够。
+  let loading = true;
+  let loadingAt = 0;
+  const isLoading = () => {
+    if (Date.now() - loadingAt < 300) return loading;
+    loadingAt = Date.now();
+    const m = /加载中[^0-9]*(\\d+)%/.exec(document.body.textContent || '');
+    loading = !!m && Number(m[1]) < 45;
+    return loading;
+  };
   const pick = (t, code) => {
     for (const s of [1, -1, 0]) {
       const p = t.screenOfSide(code, s);
@@ -129,9 +142,11 @@ function duckScript(): string {
     if (el && !el.isConnected) { el = null; last = null; }
     const a = pick(t, 'CV2');   // 曲骨
     const b = pick(t, 'CV4');   // 关元
-    // 取不到就保持上一次的位置，不要隐藏：3D 重建的那一两百毫秒里 info 还是空的，
-    // 一 hide 再等下一次 tick 恢复，正好会被 screencast 录进一个「短裤消失」的瞬间。
-    if (!a || !b) return;
+    // 穴位表还没建好（demo 段模型先出画面、穴位投影要晚约 1.2s 才可用）。
+    // 这段时间人体已经在画面上裸着，所以在「模型已加载完」之后先用默认机位的
+    // 比例兜底：正视图实测中心在 0.549H、宽度 0.153H（1440×900 下 138px）。
+    const estimating = !a || !b;
+    if (estimating && isLoading()) { if (el) el.style.display = 'none'; return; }
     if (!el) {
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       el = document.createElement('img');
@@ -142,16 +157,39 @@ function duckScript(): string {
       host.appendChild(el);
     }
     const r = host.getBoundingClientRect();
-    const dx = b.x - a.x, dy = b.y - a.y;
-    const d = Math.hypot(dx, dy);
-    if (d < 2) return;
-    const w = d * 4.4;
-    const h = w * RATIO;
-    const cx = a.x + dx * 0.5 - r.left;
-    const cy = a.y + dy * 0.5 - r.top;
-    // 骨盆中心已经滑出画面（相机贴近手臂/小腿特写）：没有可遮的地方，
-    // 也不要留半条黄边在画面边上。要求中心必须落在画布里才显示。
-    const off = cx < 0 || cy < 0 || cx > r.width || cy > r.height;
+    const dx = estimating ? 0 : b.x - a.x, dy = estimating ? 0 : b.y - a.y;
+    const d = estimating ? 0 : Math.hypot(dx, dy);
+    if (!estimating && d < 2) return;
+    // 背面不遮：镜头绕到身后（cam.z 为负）就别贴了，那里只有臀部，贴一张正面短裤反而穿帮。
+    // 侧视（cam.z≈0）仍算正面——侧面照样看得见裆部。
+    const cam = t.snapshot().camera;
+    const facing = cam[2] / (Math.hypot(cam[0], cam[2]) || 1);
+    if (!estimating && facing < -0.25) {
+      if (el) el.style.display = 'none';
+      last = null;
+      window.__duckBox = { x: NaN, y: NaN, w: 0, h: 0, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: false, side: 'back', facing: +facing.toFixed(2), cam: cam, estimated: estimating };
+      return;
+    }
+    let w, h, cx, cy;
+    if (estimating) {
+      w = r.height * 0.153; h = w * RATIO;
+      cx = r.width * 0.5; cy = r.height * 0.549;
+    } else {
+      w = d * 4.4;
+      h = w * RATIO;
+      // 位置不用「曲骨-关元中点」：那样下沿只到会阴上方，大腿根会露一条。
+      // 改成以关元（脐下三寸，腰线）为锚，沿「关元→曲骨」方向下移 0.4h，
+      // 于是上沿在关元上方约 0.1h、下沿到曲骨下方约 0.3h（实测盖住会阴 CV1 与
+      // 大转子 GB30 那一条线）。
+      const ux = (a.x - b.x) / d, uy = (a.y - b.y) / d;
+      cx = b.x + ux * 0.4 * h - r.left;
+      cy = b.y + uy * 0.4 * h - r.top;
+    }
+    // 只有「整张短裤都出了画面」才不贴。按中心点判会漏：
+    // 08-read 结尾骨盆中心在画布上沿外 7px，但下沿还在画面内 220px 处——
+    // 那时按中心判就整条隐藏了，等于没遮。改成「bbox 与画布是否相交」。
+    const hw = w / 2, hh = h / 2;
+    const off = cx + hw < 0 || cx - hw > r.width || cy + hh < 0 || cy - hh > r.height;
     if (off) {
       if (el) el.style.display = 'none';
       last = null;
@@ -159,7 +197,7 @@ function duckScript(): string {
       return;
     }
     // 状态每 tick 都刷新（自检靠 at 判断「还活着」）
-    window.__duckBox = { x: cx, y: cy, w: w, h: h, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: true };
+    window.__duckBox = { x: cx, y: cy, w: w, h: h, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: true, facing: +facing.toFixed(2), cam: cam, estimated: estimating };
     // 但相机静止时不要每 100ms 重排一次：位移/缩放没变就不写样式（写样式会拖慢 3D 的 rAF）
     if (last && Math.abs(last.x - cx) < 0.6 && Math.abs(last.y - cy) < 0.6 && Math.abs(last.w - w) < 0.6) return;
     last = { x: cx, y: cy, w: w };
@@ -553,6 +591,7 @@ clip("03-point", "点穴认穴与卡片四 tab", 1200, async (page, frame) => {
   if (!duck) throw new Error("小黄鸭短裤遮挡层没生效（__duckBox 为空）");
   console.log(`  · 遮挡 ${duck.w.toFixed(0)}×${duck.h.toFixed(0)} @ ${duck.x.toFixed(0)},${duck.y.toFixed(0)} · canvas ${duck.canvasW}×${duck.canvasH}`);
   // 卡片是跟着穴位走的浮层：转一下再转回来，让观众看到它不是钉在屏幕上的固定窗口
+  // （转到背面时遮挡层会自行隐藏——那里没有需要遮的部位）
   await view(page, frame, "back");
   await page.waitForTimeout(500);
   await view(page, frame, "front");
@@ -952,7 +991,8 @@ async function main(): Promise<void> {
           // 只看「有没有值」不够：鸭子可能在最后几帧失联（3D 重建）却还留着旧值。
           // 要求最近 800ms 内真的更新过。
           const fresh = st && Date.now() - st.at < 800;
-          if (fresh) console.log(`  · 遮挡 ${st.w.toFixed(0)}×${st.h.toFixed(0)} @ ${st.x.toFixed(0)},${st.y.toFixed(0)} · ${st.visible ? "画面内" : "骨盆不在画面（无可遮）"}`);
+          const why = st.visible ? "画面内" : (st.side === "back" ? `背面视角 facing=${st.facing} cam=${JSON.stringify(st.cam)}` : "整张短裤在画面外（无可遮）");
+          if (fresh) console.log(`  · 遮挡 ${(st.w || 0).toFixed(0)}×${(st.h || 0).toFixed(0)} @ ${Number.isFinite(st.x) ? st.x.toFixed(0) : "-"},${Number.isFinite(st.y) ? st.y.toFixed(0) : "-"} · ${why}`);
           else console.log("  ⚠ 遮挡层失联（本段可能露出，别直接发布）");
         }
 
