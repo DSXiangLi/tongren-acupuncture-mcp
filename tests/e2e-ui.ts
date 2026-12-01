@@ -94,6 +94,8 @@ interface TcmSnapshot {
   hoverHandleMs: number;
   focusedMeridian: string | null;
   selected: string[];
+  /** AI 结果层（answer_question / highlight_points 的粉色一层），与 selected 分开 */
+  aiSelected: string[];
   scopeSize: number | null;
   flowPaths: number;
   particles: number;
@@ -428,6 +430,69 @@ async function main(): Promise<void> {
     await page.keyboard.press("Escape");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
+
+    // ---------- 3b. answer_question 回填（含「只推 tool-result」的宿主） ----------
+    // 2026-12-01 用户追问「为何没把这个问题提交给 App」：AI 把回答写在聊天框里，
+    // 学生看得见文字，所以「浮层没弹、穴位没亮」不会被察觉成故障。
+    // 这里把两条通道都真跑一遍：A 常规（tool-input + tool-result）、B 只发 tool-result。
+    console.log("\n[3b] answer_question 回填：浮层 + 穴位 + 切经（两条通道）");
+    {
+      const MK1 = "TCM-ANSWER-MARK-1";
+      const ansA = await page.evaluate((a) => (window as any).__host.callTool("answer_question", a), {
+        question: "为何胃疼用合谷",
+        answer: `${MK1} 合谷是大肠经原穴，手足阳明同名，两经都「下膈」……`,
+        points: ["LI4", "ST36", "CV12", "PC6"],
+        meridians: ["LI"],
+        principle: "四关穴",
+      });
+      await page.waitForTimeout(900);
+      const aSnap = await snap(frame);
+      check("answer_question 挂载视图（mounted=true）", ansA?.mounted === true, `mounted=${ansA?.mounted}`);
+      check("回填点亮 4 穴（aiSelected 层）",
+        ["LI4", "ST36", "CV12", "PC6"].every((c) => (aSnap?.aiSelected ?? []).includes(c)),
+        JSON.stringify(aSnap?.aiSelected));
+      check("回填切到该经（focusedMeridian=LI）", aSnap?.focusedMeridian === "LI", `focused=${aSnap?.focusedMeridian}`);
+      const aText = await bodyText(frame);
+      check("浮层显示答案正文", aText.includes(MK1));
+      check("结果条列出穴位名", aText.includes("合谷") && aText.includes("足三里"));
+      // 同一份答案若同时经 tool-input 与 tool-result 到达，只能回填一次（否则浮层重开/重复入列）
+      check("同一份答案只回填一次（去重生效）",
+        (aText.split(MK1).length - 1) === 1, `出现 ${aText.split(MK1).length - 1} 次`);
+
+      // —— B：只推 tool-result（tool-input 丢失）——
+      // Escape 是键盘事件，只会路由到「有焦点的文档」；上一步只做了 callTool，没有点击，
+      // 焦点还在外层页面上 → 按键进不了 App。先给 App 内一个元素焦点（等价于用户刚操作过界面）。
+      // 另：answer_question 会把对话浮层打开（panel="ask"），Esc 的层级是「面板 → AI 结果」，
+      // 所以清 AI 结果层需要按两次 —— 这是设计好的层级顺序，不是缺陷。
+      await frame.locator("button").first().focus().catch(() => {});
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(250);
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(300);
+      const clearedB = await snap(frame);
+      check("Esc 清掉 AI 结果层", (clearedB?.aiSelected ?? []).length === 0, JSON.stringify(clearedB?.aiSelected));
+      const MK2 = "TCM-ANSWER-MARK-2";
+      await page.evaluate((a) => (window as any).__host.callToolResultOnly("answer_question", a), {
+        question: "胃疼取穴次序",
+        answer: `${MK2} 正治是足三里、中脘、内关，合谷只作气滞型配穴。`,
+        points: ["ST36", "CV12"],
+        meridians: ["ST"],
+      });
+      await page.waitForTimeout(900);
+      const bSnap = await snap(frame);
+      check("只推 tool-result：仍然点亮穴位",
+        JSON.stringify((bSnap?.aiSelected ?? []).slice().sort()) === JSON.stringify(["CV12", "ST36"]),
+        JSON.stringify(bSnap?.aiSelected));
+      check("只推 tool-result：仍然切经（focusedMeridian=ST）", bSnap?.focusedMeridian === "ST", `focused=${bSnap?.focusedMeridian}`);
+      const bText = await bodyText(frame);
+      check("只推 tool-result：浮层仍然显示答案", bText.includes(MK2));
+
+      // 清态：别把 LI/ST 聚焦与 AI 结果层留给后面的机位/范围断言
+      await frame.locator("button").first().focus().catch(() => {});
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await page.waitForTimeout(400);
+    }
 
     // ---------- 2b. 双侧穴点击：点左/右不串侧（2026-11-29） ----------
     console.log("\n[2b] 双侧穴点击：点左/右不串侧");

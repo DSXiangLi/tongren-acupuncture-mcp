@@ -66,7 +66,7 @@ function App() {
         // 挂载规则必须和真宿主一致：**只看工具定义有没有 ui resourceUri**，返回体有没有
         // meta 不参与决策。不带 ui resourceUri 的工具（query_point 等纯查询）不会拿到
         // tool-input —— 之前的本地宿主对任何工具都发 input，导致「查询也会点亮」的假绿。
-        const runCall = async (name: string, args: Record<string, unknown>, updateToolInfo: boolean) => {
+        const runCall = async (name: string, args: Record<string, unknown>, updateToolInfo: boolean, skipInput = false) => {
           const info = callTool(serverInfo, name, args);
           if (!hasAppHtml(info)) {
             const plain: any = await info.resultPromise;
@@ -79,7 +79,10 @@ function App() {
           // updateToolInfo=false 模拟规范宿主：toolInfo 只描述「实例化 View 的工具」，
           // 后续调用不会更新它 —— 这条路径曾让 highlight_points 静默失效。
           if (updateToolInfo) appBridge.setHostContext({ toolInfo: { tool: info.tool } } as any);
-          await appBridge.sendToolInput({ arguments: args });
+          // skipInput=true 模拟「只推 tool-result 的宿主」：有的宿主只把结果推给
+          // 本次调用创建的视图，tool-input 丢在握手窗口里。这条路径此前无覆盖，
+          // 于是 answer_question 的回填缺陷（only tool-input 分支）一直没被发现。
+          if (!skipInput) await appBridge.sendToolInput({ arguments: args });
           const result: any = await info.resultPromise;
           await appBridge.sendToolResult({
             content: result?.content,
@@ -97,6 +100,8 @@ function App() {
           callTool: (name: string, args: Record<string, unknown>) => runCall(name, args, true),
           /** 规范宿主路径：不更新 toolInfo（WorkBuddy 等真实宿主的行为） */
           callToolSpec: (name: string, args: Record<string, unknown>) => runCall(name, args, false),
+          /** 只发 tool-result、不发 tool-input：模拟「丢掉握手通知」的宿主 */
+          callToolResultOnly: (name: string, args: Record<string, unknown>) => runCall(name, args, false, true),
         };
       } catch (e) {
         if (!cancelled) {

@@ -1013,6 +1013,15 @@ function TcmApp() {
   const shownByInputRef = useRef<string | null>(null);
   /** 同上，trace_meridian 的经络代码 */
   const shownMeridianByInputRef = useRef<string | null>(null);
+  /**
+   * 最近一次已回填的 answer_question 答案正文。
+   *
+   * 同一次调用可能同时经 tool-input（派发给创建视图）与 tool-result（兜底）到达，
+   * 也可能两条都落进 pending 队列后各补放一次 —— 只比答案文本就够了：
+   * 同一份答案重复回填没有意义（浮层重开、结果条重设）。代价是「原样再问一遍、
+   * 答案一字不差」时不会重开浮层，实际几乎不会发生。
+   */
+  const answeredByInputRef = useRef<string | null>(null);
 
   /**
    * 展示型工具能不能落地，取决于数据而不是「引擎存不存在」。
@@ -1085,6 +1094,10 @@ function TcmApp() {
       }
       case "answer_question": {
         // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍
+        const answerText = String(args.answer ?? "");
+        // 同一份答案经两条通道到达时只回填一次（详见 answeredByInputRef 注释）
+        if (answerText && answeredByInputRef.current === answerText) break;
+        answeredByInputRef.current = answerText;
         setAiAnswer({ question: args.question || "", answer: args.answer || "", points: args.points || [] });
         setDialogVisible(true);
         // AI 结果单独一层（粉色），与选中/症状高亮分开；结果条可一键清
@@ -1133,6 +1146,18 @@ function TcmApp() {
         // trace_meridian：structuredContent = { meridian_id, route }
         if (typeof sh?.meridian_id === "string" && Array.isArray(sh.route) && shownMeridianByInputRef.current !== sh.meridian_id) {
           applyToolInputRef.current("trace_meridian", { meridian_id: sh.meridian_id });
+        }
+        // answer_question：structuredContent = { question, answer, points, meridians, classic_id, principle }
+        // 与前三个同一个坑，只是更隐蔽：AI 的回答正文本来就写在聊天框里，学生看得见文字，
+        // 于是「浮层没弹、穴位没亮」不会被察觉成故障（2026-12-01 用户追问「为何没提交给 App」）。
+        // 判据只用必填字段 answer —— 它是这个工具独有的，不会和别的工具返回撞形状。
+        if (typeof sh?.answer === "string" && sh.answer) {
+          applyToolInputRef.current("answer_question", {
+            question: typeof sh.question === "string" ? sh.question : "",
+            answer: sh.answer,
+            points: Array.isArray(sh.points) ? sh.points : [],
+            meridians: Array.isArray(sh.meridians) ? sh.meridians : [],
+          });
         }
         // 出题的判据是 structuredContent.quiz，不依赖可能过期的 toolInfo
         const q = result?.structuredContent?.quiz;
