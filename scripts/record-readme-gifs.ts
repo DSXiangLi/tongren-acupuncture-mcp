@@ -283,14 +283,20 @@ type Clip = {
   width: 1200 | 960;
   /** app = 单 App 预览宿主（聚焦某功能）；demo = 对话演示宿主（能看到 AI 调工具） */
   host?: "app" | "demo";
+  /**
+   * 单次静止的停留上限（秒），默认 MAX_HOLD(0.9)。
+   * 只影响「这一帧画面要显示多久」，不新增帧，所以不涨体积。
+   * 用于需要读字的段落（卡片内容、tab 正文）。
+   */
+  maxHold?: number;
   /** 返回需要快进的区间（通常只有「模型加载」） */
   fn: (page: Page, frame: Frame) => Promise<FastRange[] | void>;
 };
 const clips: Clip[] = [];
 const clip = (
   id: string, title: string, width: Clip["width"],
-  fn: Clip["fn"], host: Clip["host"] = "app",
-) => clips.push({ id, title, width, host, fn });
+  fn: Clip["fn"], host: Clip["host"] = "app", maxHold?: number,
+) => clips.push({ id, title, width, host, maxHold, fn });
 
 /** 在演示宿主里真实打字提问（不是 fill，观众要看到字符一个个落下去） */
 async function askDemo(page: Page, q: string) {
@@ -406,19 +412,84 @@ clip("02-book", "古籍联动", 1200, async (page, frame) => {
   }
 });
 
-// ---- 3. 点穴认穴：足三里 → 卡 → 转背面 → 转回 → 详情 ----
-clip("03-point", "点穴认穴", 1200, async (page, frame) => {
+/**
+ * 卡片当前激活的 tab：tab 按钮没有 data 属性，只能按样式判断。
+ * 激活态：文字色 seal(#8b2500 → rgb(139, 37, 0)) + 底边 gold(#b8860b) 实线；
+ * 非激活态文字是 #6b5c44、底边 transparent。两个条件一起用，避免别的按钮误匹配。
+ */
+async function activeTabOf(frame: Frame, code: string): Promise<string | null> {
+  return frame.evaluate((c: string) => {
+    const card = document.querySelector(`[data-callout="${c}"]`);
+    if (!card) return null;
+    const names = new Set(["详情", "主治", "古籍", "关系"]);
+    const btns = [...card.querySelectorAll("button")].filter((b) => names.has((b.textContent ?? "").trim()));
+    const a = btns.find((b) => {
+      const s = getComputedStyle(b);
+      return s.color === "rgb(139, 37, 0)" && s.borderBottomStyle === "solid" && s.borderBottomWidth === "2px";
+    });
+    return a ? (a.textContent ?? "").trim() : null;
+  }, code).catch(() => null);
+}
+
+// ---- 3. 点穴认穴：足三里 → 卡浮出 → 展开 → 四个 tab 逐个切 ----
+// README 的「01 · 找到它」讲的就是「点开卡片，归经/穴类/主治/古籍/配穴都在里面」，
+// 旧版只录到展开就停了，观众看不到卡片里到底有什么。现在把 basic → 主治 → 古籍 → 关系
+// 四个 tab 的真实切换都录进去，每个 tab 都断言「激活态 + 内容关键字」，不是只点不验。
+clip("03-point", "点穴认穴与卡片四 tab", 1200, async (page, frame) => {
   if (!(await clickPoint(page, frame, "ST36"))) throw new Error("足三里 ST36 点不中");
   await page.waitForTimeout(800);
+
+  // 卡片是跟着穴位走的浮层：转一下再转回来，让观众看到它不是钉在屏幕上的固定窗口
   await view(page, frame, "back");
-  await page.waitForTimeout(600);
+  await page.waitForTimeout(500);
   await view(page, frame, "front");
   await page.waitForTimeout(500);
+
   await clickSel(page, frame, '[data-callout="ST36"] button:text-is("详情")');
   await page.waitForTimeout(900);
   const m = await frame.locator('[data-callout="ST36"]').getAttribute("data-callout-mode").catch(() => null);
-  if (m !== "expanded") throw new Error(`03 结束态不是展开卡（mode=${m}）`);
-});
+  if (m !== "expanded") throw new Error(`03 展开卡失败（mode=${m}）`);
+
+  const cardText = () => frame.evaluate(() => document.querySelector('[data-callout="ST36"]')?.textContent ?? "");
+  const assertTab = async (label: string, mustHave: string[], mustNot: string[] = []) => {
+    const at = await activeTabOf(frame, "ST36");
+    if (at !== label) throw new Error(`点「${label}」后卡片停在「${at}」`);
+    const t = await cardText();
+    for (const k of mustHave) if (!t.includes(k)) throw new Error(`「${label}」tab 内容里没有「${k}」`);
+    for (const k of mustNot) if (t.includes(k)) throw new Error(`「${label}」tab 里不该出现「${k}」`);
+  };
+
+  // basic（展开即默认页）：身份 + 定位
+  await assertTab("详情", ["身份", "定位", "足阳明胃经"]);
+  await page.waitForTimeout(1400);
+
+  // 主治：现代主治 + 古籍主治
+  await clickSel(page, frame, '[data-callout="ST36"] button:text-is("主治")');
+  await page.waitForTimeout(1500);
+  await assertTab("主治", ["现代主治", "古籍主治"], ["身份"]);
+
+  // 古籍：按书分组的多部条文（内容高于卡片，滚一下看到下一条）
+  await clickSel(page, frame, '[data-callout="ST36"] button:text-is("古籍")');
+  await page.waitForTimeout(1500);
+  await assertTab("古籍", ["《针灸大成》", "打开《针灸大成》原文"], ["现代主治"]);
+  const cb = await rectOf(frame, '[data-callout="ST36"]');
+  if (cb) {
+    await page.mouse.move(cb.x + cb.w / 2, cb.y + cb.h * 0.6);
+    await page.mouse.wheel(0, 190);
+    await page.waitForTimeout(900);
+  }
+
+  // 关系：配伍 / 主治 / 归经 / 原理
+  await clickSel(page, frame, '[data-callout="ST36"] button:text-is("关系")');
+  await page.waitForTimeout(1500);
+  await assertTab("关系", ["配伍", "归经"], ["现代主治"]);
+  // 关系页内容比卡片高，继续滚到「主治 / 原理」（真实滚轮）
+  if (cb) {
+    await page.mouse.move(cb.x + cb.w / 2, cb.y + cb.h * 0.6);
+    await page.mouse.wheel(0, 220);
+    await page.waitForTimeout(1100);
+  }
+}, "app", 2.0);
 
 // ---- 4. AI 对话：问足三里为什么治胃 → 足三里+中脘同时亮 ----
 clip("04-ask", "AI 对话驱动", 1200, async (page, frame) => {
@@ -591,7 +662,7 @@ clip("09-quiz", "自测模式", 1200, async (page, frame) => {
 /** 需要快进的区间（相对录制起点，毫秒）。只用于「模型加载」这类静止等待，并按 factor 明确记录 */
 type FastRange = { from: number; to: number; factor: number };
 
-function toGif(dir: string, times: number[], outGif: string, width: number, fast: FastRange[] = []): void {
+function toGif(dir: string, times: number[], outGif: string, width: number, fast: FastRange[] = [], maxHold = MAX_HOLD): void {
   const files = readdirSync(dir).filter((f) => f.endsWith(".jpg")).sort();
   if (!files.length) throw new Error("没有录到任何帧");
   const list = join(dir, "list.txt");
@@ -620,8 +691,8 @@ function toGif(dir: string, times: number[], outGif: string, width: number, fast
       ents.push({ file: fs2[i], dur: d });
     }
   }
-  // 限长：一次静止最多停 MAX_HOLD，动作段（< MAX_HOLD）原样
-  for (const e of ents) e.dur = Math.min(e.dur, MAX_HOLD);
+  // 限长：一次静止最多停 maxHold（默认 MAX_HOLD），动作段（< maxHold）原样
+  for (const e of ents) e.dur = Math.min(e.dur, maxHold);
 
   const lines: string[] = [];
   for (const e of ents) lines.push(`file '${pathOf(e.file)}'`, `duration ${e.dur.toFixed(3)}`);
@@ -750,7 +821,7 @@ async function main(): Promise<void> {
         }
 
         const gif = join(OUT_DIR, `${c.id}.gif`);
-        toGif(framesDir, times, gif, c.width, fast);
+        toGif(framesDir, times, gif, c.width, fast, c.maxHold ?? MAX_HOLD);
         const secs = times.length > 1 ? ((times[times.length - 1] - times[0]) / 1000).toFixed(1) : "0";
         done.push({ id: c.id, size: gifSize(gif), secs, frames: times.length });
         console.log(`  ✓ ${c.width}px · ${gifSize(gif)} · ${secs}s · ${times.length} 帧`);
