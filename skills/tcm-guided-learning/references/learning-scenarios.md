@@ -14,7 +14,7 @@
 
 1. 学生说"合谷在哪" / "手背疼"
 2. AI 调 `search_points(q="合谷")` → 拿到 code
-3. AI 调 `query_point(code="LI4", present=true)` → 挂载 3D 视图（没开就开）+ 打开卡片 + 聚焦
+3. AI 调 `query_point(code="LI4")` 取数据 → 再调 `show_point(point_code="LI4")` 挂载 3D 视图 + 选中该穴 + 打开卡片 + 聚焦
 4. AI 口述：
    - 定位（从 `location.clause` 或 `locationRelations`）
    - 主治（从 `indicationsModern` 或 `keyIndications`）
@@ -24,7 +24,8 @@
 
 ### 界面联动
 
-- `query_point(present=true)` → 返回体带 `_meta.ui.resourceUri`（宿主挂载视图）→ `ontoolinput` 的 `point_selected` → 卡片打开 + 3D 高亮 + 相机聚焦
+- `show_point(point_code)` → 只有它带 `_meta.ui.resourceUri`（宿主才会挂载视图）→ `ontoolinput` 派发 `point_selected` → 卡片打开 + 3D 高亮 + 相机聚焦
+- `query_point` 不带 meta，宿主不会给它开视图；纯查询绝不动画面
 - 如果古籍抽屉已打开，自动滚动到该穴条文
 
 ### 收束标志
@@ -44,19 +45,19 @@
 ### AI 行为序列
 
 1. 学生说"我想学肺经"
-2. AI 调 `query_by_meridian(meridian_id="LU", present=true)` → App 打开经络卡
-3. AI 调 `trace_meridian(meridian_id="LU")` → App 播放循行动画
+2. AI 调 `query_by_meridian(meridian_id="LU")` 取数据（不开视图）
+3. AI 调 `trace_meridian(meridian_id="LU")` → App 挂载视图 + 切到该经 + 播放循行动画
 4. AI 口述：
    - 循行走向（从 `course.text`，古文 + 白话解释关键段落）
    - 是动/所生病（从 `channel.text`）
    - 络脉（从 `luo`，如有）
 5. 动画结束后 AI 说："肺经 11 个穴，要测一下吗？"
 6. AI 调 `start_quiz(topic="meridian", meridian_id="LU")` → App 出题（题池锁定肺经）
-7. 学生答错 → AI 调 `query_point(code=target, present=true)` → App 揭晓 + AI 解释
+7. 学生答错 → AI 调 `show_point(point_code=target)` → App 揭晓 + AI 解释
 
 ### 界面联动
 
-- `query_by_meridian(present=true)` → 经络卡弹出
+- `trace_meridian` → 经络卡弹出 + 循行动画
 - `trace_meridian` → 循行动画（经线加粗 + 彗星推进）
 - `start_quiz` → 自测模式（`ontoolresult` 消费 `structuredContent.quiz`）
 
@@ -118,14 +119,14 @@
    - 如果刚看过几个穴 → 测这几个穴
    - 如果无上下文 → 随机出题
 3. AI 调 `start_quiz(topic=<题型>, meridian_id=<当前经> 或 codes=<刚看过的穴>)` → App 出题
-4. 学生答错 → AI 调 `query_point(code=target, present=true)` → App 揭晓
+4. 学生答错 → AI 调 `show_point(point_code=target)` → App 揭晓
 5. AI 解释："这个穴是 X 经第 N 穴，定位在…，主治…。为什么选这个穴：…"
 6. AI 说："继续下一题吗？"
 
 ### 界面联动
 
 - `start_quiz` → 自测模式
-- 答错后 `query_point(present=true)` → 揭晓卡片
+- 答错后 `show_point(point_code)` → 揭晓卡片
 - 自测池绑定上下文：AI 入口传 `meridian_id` / `codes`；UI 入口用 `buildQuizPool`
 
 ### 收束标志

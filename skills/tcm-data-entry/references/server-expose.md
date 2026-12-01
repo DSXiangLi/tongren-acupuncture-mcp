@@ -72,11 +72,15 @@ md += `## N. <数据类型名>\n- 量：${newCount} 条\n- 工具：\`<tool_name
 
 ## 读与展示分离
 
-工具分两类：
-- **查询工具**（`query_point`、`query_by_meridian`）：有 `present` 参数，默认 `false`（只读不碰 UI）
-- **UI 工具**（`highlight_points`、`trace_meridian`、`answer_question`）：直接改变界面
+工具分两类，**必须是两个工具，不能靠参数切换**：
+- **查询工具**（`query_point`、`query_by_meridian`、`get_*`）：定义里只写 `_meta: {}`，
+  不带 `ui.resourceUri`，也不要有 `present` 之类「可选展示」参数
+- **UI 工具**（`show_point`、`highlight_points`、`trace_meridian`、`answer_question`）：
+  定义与返回体都带 `UI_META`，直接改变界面
 
-新增工具时明确它是哪类。查询工具不要在 `ontoolinput` 里直接改 UI。
+为什么不能合：宿主按**工具定义**判断要不要开视图，且是「每次调用新开一个实例」——
+给查询工具挂 meta 做可选展示，结果是查一次弹一个窗口（详见 `docs/design/01-MCP-Server.md` 事故记录）。
+新增工具时先明确它是哪类；查询工具不要在 `ontoolinput` 里改 UI。
 
 ## 注意事项
 

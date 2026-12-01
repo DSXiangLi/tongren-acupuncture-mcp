@@ -33,14 +33,15 @@ View (App) ←PostMessage→ Host (AppBridge) ←MCP Client→ Server
 
 ## 工具清单
 
-### 面向 AI 的工具（模型可见，15 个）
+### 面向 AI 的工具（模型可见，16 个）
 
 | 工具 | 输入 | 输出 | 用途 / UI 行为 |
 |---|---|---|---|
 | `open_acupuncture_app` | initial_view, initial_points | app_ready | 打开 App（展示型） |
 | `search_points` | q, limit | matches[] | 按编码/穴名/别名/拼音查穴（繁简归一，歧义标注；只读） |
-| `query_point` | code, classic_limit, present | point 全维度 | 查穴详情；`present=true` 挂载视图并选中该穴 |
-| `query_by_meridian` | meridian_id, present | meridian + points + course + channel | 按经查穴/循行/病候；`present=true` 挂载视图并切到该经 |
+| `query_point` | code, classic_limit | point 全维度 | 查穴详情（纯查询，不碰界面；要看用 `show_point`） |
+| `query_by_meridian` | meridian_id | meridian + points + course + channel | 按经查穴/循行/病候（纯查询；要看用 `trace_meridian`） |
+| `show_point` | point_code, mode? | code + name | 选中该穴并打开详情卡（展示型） |
 | `query_by_category` | category | points[] | 按穴类查穴（只读） |
 | `query_by_region` | region | points[] + availableRegions | 按身体区域查穴（只读） |
 | `get_classic_text` | point_code, classic_id, limit | entries[] | 按穴取多书古籍条文（只读） |
@@ -53,46 +54,56 @@ View (App) ←PostMessage→ Host (AppBridge) ←MCP Client→ Server
 | `answer_question` | question, answer, points, meridians, classic_id, principle | 结构化回答 | AI 回答回填 + 3D 联动（展示型） |
 | `start_quiz` | topic（meridian/category/location）, difficulty, meridian_id?, codes? | quiz | 自测；可按经络或穴位池限定题池（展示型） |
 
-### 展示型 vs 查询型：谁带 `_meta.ui.resourceUri`
+### 查询型 vs 展示型：谁带 `_meta.ui.resourceUri`
 
-App 视图有**两级开关，缺一不可**：
+**规则只有一条，而且是一票否决**：工具定义里写了 `_meta.ui.resourceUri`，宿主就会为
+**每一次调用**新开一个 App 视图（按 `(sessionId, toolCallId)` 建实例）。返回体里带不带
+meta 不参与挂载决策。
 
-1. **tools/list 的工具定义带 `_meta.ui.resourceUri`** —— 宿主（WorkBuddy 桌面版）在拿到
-   工具列表时就 `classifyMcpTool()` 打标 `isApp`：只认工具定义里的这个字段。不带的工具
-   被当成纯数据工具，**返回体里的 ui meta 连进入渲染分支的机会都没有**。
-2. **CallToolResult 里的 `_meta.ui.resourceUri`** —— 决定这一次调用要不要真的挂/切视图。
-
-按这两条分三类：
+所以：
 
 | 类型 | 工具 | 定义（tools/list） | 返回体 |
 |---|---|---|---|
-| 展示型 | `open_acupuncture_app`、`highlight_points`、`trace_meridian`、`open_book`、`answer_question`、`start_quiz`、`write_analysis_cards` | 带 | 恒带 `_meta: UI_META` |
-| 查询 + 可选展示 | `query_point`、`query_by_meridian` | 带（否则宿主不认它「能」出界面） | 仅 `present=true` 时带 |
-| 纯查询型 | `search_points`、`query_by_category`、`query_by_region`、`get_classic_text`、`get_combination`、`query_guideline` | 不带 | 不带（纯数据，避免界面乱跳） |
+| 展示型 | `open_acupuncture_app`、`show_point`、`highlight_points`、`trace_meridian`、`open_book`、`answer_question`、`start_quiz`、`write_analysis_cards` | 带 `UI_META` | 恒带 `UI_META` |
+| 查询型 | `search_points`、`query_point`、`query_by_meridian`、`query_by_category`、`query_by_region`、`get_classic_text`、`get_combination`、`query_guideline` | 只写 `_meta: {}`（`registerAppTool` 要求该字段存在，但**不能**含 `ui.resourceUri`） | 不带 |
 
 `UI_META` 是 `server/server.ts` 里的单一常量（`{ ui: { resourceUri: APP_URI } }`），不要再手写对象字面量。
 
-**2026-11-30 事故**：`query_point` 只有 tools/list 的 `_meta: {}`、返回体也不带 ui meta，
-学生说「指给我看」时前端 `applyToolInput` 派发的 `point_selected` 无人接收，界面根本不出现——
-AI 却在回答里说「已打开」。当时只补了「返回体带 meta」，判据写成
-「能不能看到取决于返回体」——**这个结论只对了一半**。
+**判据（唯一）**：想让学生看见 → 调展示型工具；只想让 AI 拿到数据 → 调查询型工具。
+**查询型工具不允许有 `present` 参数**，也不允许为了「可选展示」在定义里挂 meta。
 
-**2026-12-01 修正（根因）**：再问「为何 3D 没打开」，去反编译宿主找证据：
+#### 事故记录
 
-```js
-function readMcpAppToolUiMetadata(e){ /* 读 e._meta.ui.resourceUri，兼容 e._meta["ui/resourceUri"] */ }
-function classifyMcpTool(e){ let t = readMcpAppToolUiMetadata(e) !== undefined; return {...e, isApp: t}; }
+**2026-11-30**：`query_point` 定义是 `_meta: {}`、返回体也不带 ui meta，
+学生说「指给我看」时前端派发的 `point_selected` 无人接收，界面根本不出现——
+AI 却在回答里说「已打开」。
+
+**2026-12-01 上午（第一次误判）**：反编译宿主看到
+`classifyMcpTool(e){ e.isApp = readMcpAppToolUiMetadata(e) !== undefined }`，
+入参是工具定义，于是给 `query_point` / `query_by_meridian` 的定义也挂上 `UI_META`，
+指望「定义带、返回体不带 → 宿主不挂」。同期 `test:ui` 全绿——因为本地预览宿主
+只要工具定义带 URI 就给 iframe 发 tool-input，测不出挂载差异。
+
+**2026-12-01 上午（用户实测打脸）**：「为何弹出两个 MCP App 窗口？合谷没点亮？」。
+宿主 diag 日志（`~/.workbuddy/logs/mcp-apps-diag.log`）逐条对得上：
+
+```
+00:25:18 rpc.openHostApp  toolInput={"code":"LI4","present":true,"classic_limit":6}
+00:25:21 openHostApp.created appInstanceId=e7603a57…        ← 窗口 1（选中合谷）
+00:25:22 rpc.openHostApp  toolInput={"code":"LI4","present":false,"classic_limit":3}
+00:25:25 openHostApp.created appInstanceId=44c11f34…        ← 窗口 2（什么都没选中）
 ```
 
-`classifyMcpTool` 的入参是**工具定义**，不是调用结果。`query_point` 定义里是 `_meta: {}`
-→ `isApp=false` → 11-30 那次修复在真宿主上等于没生效（本地预览宿主的挂载判据更宽松，
-`test:ui` 因此一路绿）。改法：`query_point` / `query_by_meridian` 的工具定义也挂 `UI_META`，
-返回体继续按 `present` 分流，才同时满足「只读不弹窗」和「present 真能挂载」。
+窗口 2 的 `orphanToolResult` 里 `metaKeys: []`——**没有 ui meta 也照样建实例**。
+真实机制是：`openHostApp` 在调用开始时按 appId 建实例，返回体 meta 只影响之后
+要不要把结果塞给它，不影响「要不要开」。于是「查询 + present 可选展示」在真宿主上
+必然表现为「查一次弹一个窗口」，而且后弹的那个没选中任何穴位、盖在前面，
+学生看到的就是「AI 说选中了，其实没点亮」。
 
-判据（修正后）：
-- **工具定义不带** → 永远看不到界面，`present=true` 也白搭；
-- **定义带、返回体不带** → 宿主知道它「能」渲染，但这次不挂（不弹窗）；
-- **定义带、返回体也带** → 挂载并切到目标穴位/经络。
+**修正**：查询与展示彻底分成两套工具——查询型去掉 `present`、定义里只留 `_meta: {}`；
+新增展示型 `show_point(point_code, mode?)`；按经展示继续走 `trace_meridian`。
+本地预览宿主同步成相同规则（`hasAppHtml(info)` 才发 tool-input 并返回 `mounted`），
+`test:ui` 因此能真的抓住「纯查询不挂视图」。
 
 ### App-only 工具
 

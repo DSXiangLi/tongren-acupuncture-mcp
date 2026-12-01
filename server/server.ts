@@ -36,24 +36,24 @@ const APP_BUILD_ID = existsSync(APP_HTML_PATH) ? String(Math.floor(statSync(APP_
 const APP_URI = `ui://tcm-acupuncture/mcp-app.html?v=${APP_BUILD_ID}`;
 
 /**
- * App 视图的两级开关（缺一不可）：
+ * 工具定义里的 `_meta.ui.resourceUri` 是**按调用计费**的：带它 = 每一次调用都新开一个视图。
  *
- *   ① tools/list 的工具定义带 `_meta.ui.resourceUri` → 宿主 classifyMcpTool() 把它标成
- *      isApp=true（「这个工具**能**渲染界面」）。不带 = 纯数据工具，返回体里的 UI 声明
- *      连进入渲染分支的机会都没有。
- *   ② CallToolResult._meta.ui.resourceUri → 这一次调用**要不要**挂界面。
+ * 2026-12-01 实证（用户问「为何弹了两个窗口、合谷没点亮」）：宿主 diag 日志里
+ *   - present=true 的调用 → `rpc.openHostApp` → `openHostApp.created`（实例 A）
+ *   - present=false 的调用 → 结果 `metaKeys: []`（没有 ui meta）→ **仍然** `openHostApp.created`（实例 B）
+ * 即：宿主只看工具定义里的 meta 打 isApp，`openHostApp` 按 (sessionId, toolCallId) 建实例，
+ * 与 CallToolResult 有没有 meta **无关**。于是「查询 + present 可选展示」这个设计在真宿主上
+ * 必然表现为「查一次弹一个窗口」，而且后弹的那个（present=false）没选中任何穴位，
+ * 盖在前面看起来就像「AI 说选中了但其实没点亮」。
  *
- * 2026-12-01 实证（用户问「为何 3D 没打开」）：宿主 app.asar 里
- *   `classifyMcpTool(e){ ... e.isApp = readMcpAppToolUiMetadata(e) !== undefined }`
- * 只看工具定义；query_point 当时是 `_meta: {}` → isApp=false → 11-30 加的「返回体带 meta」
- * 永远生效不了。所以查询型工具也得先在 tools/list 声明 URI，再靠返回体按 present 分流，
- * 才能做到「只读不弹窗、present 才挂载」。
- *
- * 用法分两类：
- *   展示型（open_acupuncture_app / highlight_points / trace_meridian / open_book /
- *          answer_question / start_quiz / write_analysis_cards）→ 定义带、返回体恒带；
- *   查询型（search_points / get_* / query_by_category / query_by_region）→ 定义与返回体都不带；
- *   「查询 + 可选展示」（query_point / query_by_meridian）→ 定义带，返回体仅 present=true 带。
+ * 结论（唯一可行形态）：
+ *   展示型（open_acupuncture_app / highlight_points / show_point / trace_meridian / open_book /
+ *          answer_question / start_quiz / write_analysis_cards）→ 定义带 UI_META，返回体也带；
+ *   查询型（search_points / query_point / query_by_meridian / get_* / query_by_category /
+ *          query_by_region / query_guideline / get_combination）→ 定义只写 `_meta: {}`
+ *          （registerAppTool 要求这个字段存在，但里面**不能**有 ui.resourceUri），返回体也不带。
+ *   查询型工具**不再有 present 参数**：想让学生看见，就单独调 show_point / trace_meridian。
+ *   别再给查询工具挂 meta 做「可选展示」——那等于每次查数据都弹窗。
  */
 const UI_META = { ui: { resourceUri: APP_URI } };
 const WIKI_ROOT = WIKI_DIR;
@@ -330,14 +330,14 @@ export function createServer(): McpServer {
   registerAppTool(server, "query_point", {
     title: "查询穴位",
     description:
-      "一次拿全一个穴位：别名/国标条款/定位与取穴步骤（体位注记 + 骨度关系）/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。默认只读、不碰界面；学生说「看看/打开/指给我看」时传 present=true——它会把 3D 视图挂载出来并选中该穴（视图已开则只切换选中）。",
+      "一次拿全一个穴位：别名/国标条款/定位与取穴步骤（体位注记 + 骨度关系）/穴类/现代主治(WHO)/古籍刺灸/多书古籍条文/八脉交会/络脉/本经病候/配穴。拿不到 code 时先用 search_points。**纯查询，不碰界面**——学生说「指给我看/打开」时另调 show_point。",
     inputSchema: z.object({
       code: z.string().describe("穴位代码，如 LI4、ST36"),
       classic_limit: z.number().int().min(1).max(30).optional().describe("古籍条文最多返回几条，默认 12"),
-      present: z.boolean().default(false).describe("true = 展示：挂载 3D 视图并选中该穴（没开就开，开着就切）；false = 只读查询，不碰界面"),
     }),
-    // 必须在 tools/list 声明：宿主据此判 isApp，否则 present=true 的返回体 meta 被忽略
-    _meta: UI_META,
+    // _meta 必须是空对象：registerAppTool 要读它，但**不能**含 ui.resourceUri
+    // —— 含它宿主就会为每一次查询新开一个视图（见文件头注释）
+    _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
     const point = queryOne(db, "SELECT * FROM points WHERE code = ?", [args.code]);
@@ -458,21 +458,19 @@ export function createServer(): McpServer {
     return {
       content: [{ type: "text", text: bits.join("；") }],
       structuredContent: result,
-      // 展示请求才挂载视图；只读查询保持 _meta 为空，避免「AI 内部查 5 个穴 → 界面闪 5 次」
-      ...(args.present === true ? { _meta: UI_META } : {}),
+      // 纯查询：不挂视图（带 ui meta 会让宿主为这次调用新开一个窗口）
     };
   });
 
   // === query_by_meridian ===
   registerAppTool(server, "query_by_meridian", {
     title: "按经络查询",
-    description: "查询某经的全部穴位 + 经络信息 + 循行原文（《灵枢·经脉》）+ 病候（是动/所生病）。默认只读、不碰界面；学生说「打开这条经」时传 present=true——会挂载 3D 视图并切到该经（已开则只切换）。",
+    description: "查询某经的全部穴位 + 经络信息 + 循行原文（《灵枢·经脉》）+ 病候（是动/所生病）。**纯查询，不碰界面**——学生说「打开/走一遍这条经」时另调 trace_meridian（播放循行并切到该经）。",
     inputSchema: z.object({
       meridian_id: z.string().describe("经络代码，如 LU、LI、ST"),
-      present: z.boolean().default(false).describe("true = 展示：挂载 3D 视图并切到该经；false = 只读查询"),
     }),
-    // 同 query_point：定义带 URI（让宿主判 isApp），返回体只在 present=true 时带
-    _meta: UI_META,
+    // 同 query_point：_meta 空对象，只查询不开视图；展示走 trace_meridian
+    _meta: {},
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
     const meridian = queryOne(db, "SELECT * FROM meridians WHERE id = ?", [args.meridian_id]);
@@ -497,7 +495,7 @@ export function createServer(): McpServer {
           : null,
         channel: channel ? { text: channel.text, book: channel.book, chapter: channel.chapter } : null,
       },
-      ...(args.present === true ? { _meta: UI_META } : {}),
+      // 纯查询：不挂视图
     };
   });
 
@@ -667,6 +665,33 @@ export function createServer(): McpServer {
     return {
       content: [{ type: "text", text: `未找到书目 ${bookId}；可用：${ids}` }],
       structuredContent: { book_id: bookId, error: "book_not_found", available: manifest.books.map((b: any) => ({ id: b.id, name: b.name })) },
+      _meta: UI_META,
+    };
+  });
+
+  // === show_point ===
+  // 「查询」与「展示」分成两个工具，是宿主机制决定的，不是风格问题：
+  // 工具定义带 ui meta 就代表「每次调用开一个视图」，所以展示必须是独立工具，
+  // 不能塞成 query_point 的一个 present 参数（那样查一次弹一个窗口）。
+  registerAppTool(server, "show_point", {
+    title: "指认穴位",
+    description:
+      "把某个穴位指给学生看：挂载/切到 3D 视图并选中该穴，打开它的详情卡（展示型）。只做展示，不返回定位/主治等数据——要这些先调 query_point。",
+    inputSchema: z.object({
+      point_code: z.string().describe("穴位代码，如 LI4、ST36"),
+      mode: z.enum(["compact", "expanded"]).optional().describe("详情卡初始形态：compact 小卡（默认）/ expanded 全展开"),
+    }),
+    _meta: UI_META,
+  }, async (args: any): Promise<CallToolResult> => {
+    const db = await getDB();
+    const p = queryOne(db, "SELECT code, name FROM points WHERE code = ?", [args.point_code]);
+    const name = p?.name ?? String(args.point_code);
+    return {
+      content: [{
+        type: "text",
+        text: p ? `已在 3D 模型上选中 ${p.code} ${p.name}` : `已请求选中 ${args.point_code}（库内无此代码，界面可能无反应）`,
+      }],
+      structuredContent: { code: args.point_code, name, mode: args.mode ?? "compact", found: !!p },
       _meta: UI_META,
     };
   });

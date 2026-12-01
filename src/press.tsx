@@ -24,6 +24,7 @@ export interface PressProps {
   dataBar?: string;
   dataReveal?: boolean;
   dataQuizOption?: string;
+  dataQuizKind?: string;
   dataAsk?: boolean;
   children: ReactNode;
   style?: CSSProperties;
@@ -98,6 +99,7 @@ export function Press(props: PressProps) {
       data-bar={props.dataBar}
       data-reveal={props.dataReveal ? "" : undefined}
       data-quiz-option={props.dataQuizOption}
+      data-quiz-kind-btn={props.dataQuizKind}
       data-ask={props.dataAsk ? "" : undefined}
       style={props.style}
     >

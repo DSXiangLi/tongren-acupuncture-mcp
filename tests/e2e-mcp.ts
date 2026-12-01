@@ -59,21 +59,23 @@ async function main(): Promise<void> {
     !!toolUri && UI_URI_RE.test(toolUri) && toolUri.includes("?v="), toolUri ?? "missing");
 
   // 展示型工具的 tools/list 声明也必须带（否则宿主不知道它「能」渲染 UI）
-  for (const t of ["highlight_points", "trace_meridian", "open_book", "answer_question", "start_quiz", "write_analysis_cards"]) {
+  for (const t of ["highlight_points", "show_point", "trace_meridian", "open_book", "answer_question", "start_quiz", "write_analysis_cards"]) {
     const def = tools.tools.find((x) => x.name === t) as any;
     check(`tool ${t} 声明 _meta.ui.resourceUri`, UI_URI_RE.test(String(def?._meta?.ui?.resourceUri ?? "")),
       def?._meta?.ui?.resourceUri ?? "missing");
   }
-  // 「查询 + 可选展示」型：定义必须带（宿主 tools/list 时判 isApp），见 2026-12-01 事故
+  // 查询型工具绝不该声明：定义带 meta = 宿主为每一次调用新开一个视图
+  // （2026-12-01 事故：query_point 曾带 meta 做「present 可选展示」→ 查一次弹一个窗口）
+  for (const t of ["search_points", "query_point", "query_by_meridian", "get_classic_text", "get_combination", "query_guideline", "query_by_category", "query_by_region"]) {
+    const def = tools.tools.find((x) => x.name === t) as any;
+    check(`tool ${t} 不声明 _meta.ui.resourceUri（查询不该开视图）`, !def?._meta?.ui?.resourceUri,
+      def?._meta?.ui?.resourceUri ?? "none");
+  }
+  // 查询工具不该再有 present 参数（展示走 show_point / trace_meridian）
   for (const t of ["query_point", "query_by_meridian"]) {
     const def = tools.tools.find((x) => x.name === t) as any;
-    check(`tool ${t} 声明 _meta.ui.resourceUri（否则宿主判成纯数据工具，present 无效）`,
-      UI_URI_RE.test(String(def?._meta?.ui?.resourceUri ?? "")), def?._meta?.ui?.resourceUri ?? "missing");
-  }
-  // 纯查询型工具不该声明（否则每次 AI 内部查数据都要挂界面）
-  for (const t of ["search_points", "get_classic_text", "get_combination", "query_guideline", "query_by_category", "query_by_region"]) {
-    const def = tools.tools.find((x) => x.name === t) as any;
-    check(`tool ${t} 不声明 _meta.ui.resourceUri`, !def?._meta?.ui?.resourceUri);
+    check(`tool ${t} 不再有 present 参数`, !("present" in (def?.inputSchema?.properties ?? {})),
+      Object.keys(def?.inputSchema?.properties ?? {}).join(","));
   }
 
   // 2. 资源注册
@@ -89,18 +91,21 @@ async function main(): Promise<void> {
   check("open_acupuncture_app CallToolResult carries _meta.ui.resourceUri",
     !!callUri && UI_URI_RE.test(callUri), callUri ?? "missing");
 
-  // 2c. 展示/查询分流（2026-11-30）：能不能看见界面，取决于返回体有没有 ui meta
-  const qpHidden = await client.callTool({ name: "query_point", arguments: { code: "LI4", present: false } }) as any;
-  check("query_point(present=false) 不带 ui meta（只读，不挂界面）",
-    !qpHidden?._meta?.ui?.resourceUri, qpHidden?._meta?.ui?.resourceUri ?? "none");
-  const qpShown = await client.callTool({ name: "query_point", arguments: { code: "LI4", present: true } }) as any;
-  check("query_point(present=true) 带 ui meta（挂载视图并选中该穴）",
-    UI_URI_RE.test(String(qpShown?._meta?.ui?.resourceUri ?? "")), qpShown?._meta?.ui?.resourceUri ?? "missing");
-  const qmHidden = await client.callTool({ name: "query_by_meridian", arguments: { meridian_id: "LU" } }) as any;
-  check("query_by_meridian(present=false) 不带 ui meta", !qmHidden?._meta?.ui?.resourceUri);
-  const qmShown = await client.callTool({ name: "query_by_meridian", arguments: { meridian_id: "LU", present: true } }) as any;
-  check("query_by_meridian(present=true) 带 ui meta",
-    UI_URI_RE.test(String(qmShown?._meta?.ui?.resourceUri ?? "")));
+  // 2c. 查询 / 展示分工具（2026-12-01 修正）：查询恒不带 meta，展示恒带
+  const qpPlain = await client.callTool({ name: "query_point", arguments: { code: "LI4" } }) as any;
+  check("query_point 不带 ui meta（查询不该开视图）", !qpPlain?._meta?.ui?.resourceUri,
+    qpPlain?._meta?.ui?.resourceUri ?? "none");
+  const qpLegacyPresent = await client.callTool({ name: "query_point", arguments: { code: "LI4", present: true } }) as any;
+  check("query_point 传 present=true 也不带 ui meta（参数已废，不会偷偷开视图）",
+    !qpLegacyPresent?._meta?.ui?.resourceUri, qpLegacyPresent?._meta?.ui?.resourceUri ?? "none");
+  const qmPlain = await client.callTool({ name: "query_by_meridian", arguments: { meridian_id: "LU" } }) as any;
+  check("query_by_meridian 不带 ui meta", !qmPlain?._meta?.ui?.resourceUri);
+  const show = await client.callTool({ name: "show_point", arguments: { point_code: "LI4" } }) as any;
+  check("show_point 返回体带 ui meta（展示型恒带）",
+    UI_URI_RE.test(String(show?._meta?.ui?.resourceUri ?? "")), show?._meta?.ui?.resourceUri ?? "missing");
+  check("show_point LI4 → 合谷",
+    (show?.structuredContent as any)?.name === "合谷" && (show?.structuredContent as any)?.found === true,
+    (show?.structuredContent as any)?.name ?? "missing");
   const hl = await client.callTool({ name: "highlight_points", arguments: { codes: ["LI4"] } }) as any;
   check("highlight_points 返回体带 ui meta（展示型恒带）",
     UI_URI_RE.test(String(hl?._meta?.ui?.resourceUri ?? "")));
