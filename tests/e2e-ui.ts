@@ -1977,6 +1977,33 @@ async function main(): Promise<void> {
     await clickByBox('[data-quiz-target] button:text-is("结束")');
     await page.waitForTimeout(300);
 
+    // ---- 17.11c AI 出题后的续题 / 切题型 ----
+    // 回归 2026-12-01 用户实测：AI 出的选择题只有 1 道，答对后「下一题」跳回 3D 定位题，
+    // 且目标穴变成 LI4（与 AI 出的题无关）。根因是 ontoolresult 把题池钉成 [point_code]，
+    // 下一题排除掉该穴后池为空 → 题型丢失 + 落到全库兜底。
+    await page.evaluate(() => (window as any).__host.callTool("start_quiz", { topic: "meridian" }));
+    await page.waitForTimeout(900);
+    const cTarget0 = await frame.locator("[data-quiz-target]").getAttribute("data-quiz-target");
+    const cMer0 = cTarget0 ? String(dbOne(`SELECT meridian_id FROM points WHERE code='${cTarget0}'`) ?? "") : "";
+    await clickByBox(`[data-quiz-option="${cMer0}"]`);
+    await page.waitForTimeout(400);
+    check("AI 归经题：选对 → 答对了", (await bodyText(frame)).includes("答对了"));
+    await frame.locator("button", { hasText: "下一题" }).first().click();
+    await page.waitForTimeout(700);
+    const cKind1 = await frame.locator("[data-quiz-kind]").getAttribute("data-quiz-kind");
+    const cOpts1 = await frame.locator("[data-quiz-option]").count();
+    const cTarget1 = await frame.locator("[data-quiz-target]").getAttribute("data-quiz-target");
+    check("AI 归经题答完 →「下一题」仍是归经题（不退回定位、不落到 LI4）",
+      cKind1 === "meridian" && cOpts1 === 4 && cTarget1 !== "LI4",
+      `kind=${cKind1} opts=${cOpts1} target=${cTarget1}`);
+
+    await clickByBox('[data-quiz-kind-btn="category"]');
+    await page.waitForTimeout(600);
+    const cKind2 = await frame.locator("[data-quiz-kind]").getAttribute("data-quiz-kind");
+    check("AI 出题中切「穴类」→ 真的出穴类题（不被空池吃掉）", cKind2 === "category", String(cKind2));
+    await clickByBox('[data-quiz-target] button:text-is("结束")');
+    await page.waitForTimeout(300);
+
     // ---- 17.12 AI 回答正文：穴名链接可点（data-code） ----
     await page.evaluate(() => (window as any).__host.callTool("answer_question", {
       question: "讲讲合谷", answer: "合谷（LI4）能疏风解表，常与太冲同用。", points: ["LI4"],

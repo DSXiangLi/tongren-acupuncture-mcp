@@ -650,6 +650,14 @@ function TcmApp() {
     return pool.filter((c) => pointDetails.has(c));
   }, [highlightedMeridian, meridianInfo, highlightedPoints, scopeRegion, regions, pointDetails, QUIZ_POOL]);
   const quizPoolRef = useRef<string[] | null>(null);
+  /**
+   * AI 出题时给的那一个穴。
+   *
+   * 以前这里直接把 quizPoolRef 钉成 [point_code]，结果「下一题」把该穴排除后池为空，
+   * 题型与题库一起失效 → 第 2 题永远退回 3D 定位题（2026-12-01 用户实测）。
+   * 现在只记下这个穴，出下一题时按它所属经络展开题池（语义：测这条经）。
+   */
+  const quizScopeRef = useRef<string | null>(null);
   /** 上一次用的题型：切题型 / 下一题 / 底栏再进都沿用它，别答到一半题型自己跳回去 */
   const quizKindRef = useRef<QuizKind>("location");
 
@@ -704,15 +712,24 @@ function TcmApp() {
     // 只出「屏幕内、看得见、点得到」的穴：否则用户得先转模型/缩放才能作答
     const pickable = new Set(pickableCodesRef.current?.() ?? []);
     const visible = new Set(visibleCodesRef.current?.() ?? []);
-    const pool0 = quizPoolRef.current?.length ? quizPoolRef.current : QUIZ_POOL;
-    const all = pool0.filter((c) => pointDetails.has(c) && c !== prevCode);
-    // 题型不合适的穴先剔掉；剔空了（如穴类只剩兼类穴）宁可退回定位题，也不出无解题
-    const fit = all.filter((c) => quizKindFits(c, wantKind));
-    const base = fit.length > 0 ? fit : all;
-    const inView = base.filter((c) => pickable.has(c));
-    const pool = inView.length > 0 ? inView
-      : base.filter((c) => visible.has(c)).length > 0 ? base.filter((c) => visible.has(c))
-      : (base.length ? base : QUIZ_POOL.filter((c) => pointDetails.has(c) && c !== prevCode));
+    // 题池：底栏入口的快照 > AI 出题时那个穴所属经络 > 全库
+    let pool0: string[] | null = quizPoolRef.current?.length ? quizPoolRef.current : null;
+    if (!pool0 && quizScopeRef.current) {
+      const mid = pointDetails.get(quizScopeRef.current)?.meridianId;
+      const pts = meridianInfo?.meridians.find((m) => m.id === mid)?.points.map((p) => p.code);
+      if (pts?.length) pool0 = pts;
+    }
+    if (!pool0) pool0 = QUIZ_POOL;
+    const usable = (c: string) => pointDetails.has(c) && c !== prevCode;
+    // 题型优先于题池：池里没有合适题型就扩到全库，而不是把题型降级成定位题
+    //（原来的 `!fit.length → 定位` 会让「AI 出的选择题答完第 1 题」直接跳回定位题）
+    let cand = pool0.filter((c) => usable(c) && quizKindFits(c, wantKind));
+    if (!cand.length) cand = QUIZ_POOL.filter((c) => usable(c) && quizKindFits(c, wantKind));
+    if (!cand.length) cand = pool0.filter(usable);
+    if (!cand.length) cand = QUIZ_POOL.filter(usable);
+    const inView = cand.filter((c) => pickable.has(c));
+    const inVis = cand.filter((c) => visible.has(c));
+    const pool = inView.length > 0 ? inView : inVis.length > 0 ? inVis : cand;
     // 洗牌后逐个做真实射线校验：少数穴位标记略在皮肤内侧，可见却点不中
     const shuffled = [...pool].sort(() => Math.random() - 0.5);
     const verified = shuffled.filter((c) => pickableCodeRef.current?.(c) ?? true).slice(0, 12);
@@ -720,7 +737,10 @@ function TcmApp() {
     const pick = pool2[Math.floor(Math.random() * pool2.length)] ?? "LI4";
     const d = pointDetails.get(pick);
     const name = d?.name ?? pick;
-    const choice = wantKind === "location" || !fit.length ? null : buildQuizChoice(wantKind, pick, name);
+    // 能不能出选择题看「抽中的这个穴」是否合适，不看池子里还剩几个
+    const choice = wantKind !== "location" && quizKindFits(pick, wantKind)
+      ? buildQuizChoice(wantKind, pick, name)
+      : null;
     quizKindRef.current = choice ? wantKind : "location";
     setQuiz((old) => ({
       targetCode: pick,
@@ -737,7 +757,7 @@ function TcmApp() {
     setCallouts([]);
     setHighlightedPoints([]);
     setHighlightedMeridian(null);
-  }, [pointDetails, QUIZ_POOL, quizKindFits, buildQuizChoice]);
+  }, [pointDetails, QUIZ_POOL, quizKindFits, buildQuizChoice, meridianInfo]);
 
   // code 为空串 = 点到空白处（quiz 里也要给反馈，否则像卡住了）
   const answerQuiz = useCallback((code: string) => {
@@ -1122,7 +1142,9 @@ function TcmApp() {
           typeof o === "string" ? { code: o, name: o } : { code: o.code, name: o.name ?? o.code });
         setPanel(null);
         sendControl("reset");
-        quizPoolRef.current = q.point_code ? [q.point_code] : null;
+        // 题池范围不在这里钉死：只记住这个穴，出下一题时按它所属经络展开（见 nextQuizTarget）
+        quizPoolRef.current = null;
+        quizScopeRef.current = q.point_code ?? null;
         const qKind: QuizKind = q.type === "meridian" || q.type === "category" ? q.type : "location";
         quizKindRef.current = qKind;
         setQuiz({
@@ -1784,7 +1806,7 @@ function TcmApp() {
         <QuizBar
           quiz={quiz}
           onNext={() => nextQuizTarget(quiz.targetCode, quiz.kind)}
-          onExit={() => { setQuiz(null); quizPoolRef.current = null; }}
+          onExit={() => { setQuiz(null); quizPoolRef.current = null; quizScopeRef.current = null; }}
           onAnswerOption={(code) => answerQuiz(code)}
           onReveal={revealQuiz}
           onKindChange={(kind) => nextQuizTarget(quiz.targetCode, kind)}
@@ -1806,10 +1828,11 @@ function TcmApp() {
       {!immersive && <BottomBar
         onBrowse={() => setPanel("browse")}
         onQuiz={() => {
-          if (quiz) { setQuiz(null); quizPoolRef.current = null; return; }
+          if (quiz) { setQuiz(null); quizPoolRef.current = null; quizScopeRef.current = null; return; }
           // 先按「当前在学什么」快照出题池，再复位相机：
           // nextQuizTarget 会清掉 highlightedMeridian，实时算池会让第 2 题退回全库
           quizPoolRef.current = buildQuizPool();
+          quizScopeRef.current = null;
           setPanel(null);
           sendControl("reset");
           window.setTimeout(() => nextQuizTarget(), 420);
