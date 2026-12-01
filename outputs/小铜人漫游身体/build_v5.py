@@ -18,6 +18,7 @@ MER = (466, 356, 118, 92)
 DIS = (628, 345, 120, 93)
 SIDE = (531, 381, 70, 59)
 MAIN = (526, 353, 80, 67)
+ASK_LEG = (450, 300, 120, 93)
 ROWS = json.load(open("assets/plate_rows.json"))["rows"]
 
 
@@ -143,8 +144,10 @@ def opening(out, dur=5.6):
 opening(f"{OUTDIR}/a.mp4")
 
 # ---- s1 问 AI（04-ask）
-live("footage10/04-ask.mp4", 0.0, 5.6, f"{OUTDIR}/s1a.mp4")
-live("footage10/04-ask.mp4", 16.2, 2.3, f"{OUTDIR}/s1b.mp4")
+live("footage10/04-ask.mp4", 0.0, 5.6, f"{OUTDIR}/s1a.mp4",
+     "assets/duck/front_clean.png", FRONT)
+live("footage10/04-ask.mp4", 16.2, 2.3, f"{OUTDIR}/s1b.mp4",
+     "assets/duck/front_clean.png", ASK_LEG, duck_tmax=1.0)
 concat([f"{OUTDIR}/s1a.mp4", f"{OUTDIR}/s1b.mp4"], f"{OUTDIR}/s1_raw.mp4")
 plate(f"{OUTDIR}/s1_raw.mp4", "assets/plate_p1.png", f"{OUTDIR}/s1.mp4", 7.9,
       [(0.1, 2.3), (2.3, 6.3), (6.3, 7.8)])
