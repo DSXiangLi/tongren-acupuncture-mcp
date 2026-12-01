@@ -158,10 +158,13 @@ plate(f"{OUTDIR}/s2_raw.mp4", "assets/plate_p2.png", f"{OUTDIR}/s2.mp4", 5.65,
 still("assets/title_river.jpg", f"{OUTDIR}/e.mp4", 1.8)
 
 # ---- s3 经络（05-meridian）
-live("footage10/05-meridian.mp4", 4.0, 9.4, f"{OUTDIR}/s3_raw.mp4",
+live("footage10/05-meridian.mp4", 0.0, 6.7, f"{OUTDIR}/s3a.mp4",
      "assets/duck/front_clean.png", MER)
+live("footage10/05-meridian.mp4", 11.6, 2.7, f"{OUTDIR}/s3b.mp4",
+     "assets/duck/front_clean.png", MER)
+concat([f"{OUTDIR}/s3a.mp4", f"{OUTDIR}/s3b.mp4"], f"{OUTDIR}/s3_raw.mp4")
 plate(f"{OUTDIR}/s3_raw.mp4", "assets/plate_p3.png", f"{OUTDIR}/s3.mp4", 9.4,
-      [(0.2, 4.0), (4.0, 6.9), (6.9, 9.3)])
+      [(0.1, 3.2), (3.2, 6.6), (6.7, 9.3)])
 still("assets/title_index.jpg", f"{OUTDIR}/g.mp4", 1.8)
 
 # ---- s4 病名（07-disease）
