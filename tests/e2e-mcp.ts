@@ -172,6 +172,65 @@ async function main(): Promise<void> {
   const allHaveLoc = Object.values(pc.byPoint ?? {}).flat().every((e: any) => e.bookId && typeof e.vol === "number");
   check("全部古籍条目都能定位到书+卷", allHaveLoc);
 
+  // 6c. start_quiz：三种题型 / 题池限定 / 兼类穴排除（协议层回归）
+  // 2026-12-01：原来这里只校验「工具存在 + 带 ui meta」，topic 三个分支没有常驻用例，
+  // 服务端改坏也不会红；现在逐分支钉住。
+  const quizOf = (r: any) => (r?.structuredContent as any)?.quiz;
+  const qMer = await client.callTool({ name: "start_quiz", arguments: { topic: "meridian" } }) as any;
+  const qMerQ = quizOf(qMer);
+  check("start_quiz(meridian) → type=meridian、4 个选项", qMerQ?.type === "meridian" && qMerQ?.options?.length === 4,
+    `type=${qMerQ?.type} opts=${qMerQ?.options?.length}`);
+  check("start_quiz(meridian) 返回体带 ui meta（展示型）",
+    UI_URI_RE.test(String(qMer?._meta?.ui?.resourceUri ?? "")), qMer?._meta?.ui?.resourceUri ?? "missing");
+  const qMerPoint = await client.callTool({ name: "query_point", arguments: { code: qMerQ?.point_code } }) as any;
+  const trueMerId = (qMerPoint.structuredContent as any)?.meridian?.id;
+  check("start_quiz(meridian) 正确归经在选项里（与 query_point 一致）",
+    !!trueMerId && (qMerQ?.options ?? []).some((o: any) => o.code === trueMerId) && qMerQ?.correct_answer === trueMerId,
+    `point=${qMerQ?.point_code} want=${trueMerId}`);
+  check("start_quiz(meridian) 干扰项互不重复", new Set((qMerQ?.options ?? []).map((o: any) => o.code)).size === 4);
+
+  let scopedOk = 0;
+  for (let i = 0; i < 6; i++) {
+    const r = await client.callTool({ name: "start_quiz", arguments: { topic: "meridian", meridian_id: "LU" } }) as any;
+    const q = quizOf(r);
+    const p = await client.callTool({ name: "query_point", arguments: { code: q?.point_code } }) as any;
+    if ((p.structuredContent as any)?.meridian?.id === "LU") scopedOk++;
+  }
+  check("start_quiz(meridian, meridian_id=LU) 题池锁定该经（6 次全 LU）", scopedOk === 6, `${scopedOk}/6`);
+
+  const qCodes = ["LI4", "LI11", "ST36"];
+  let codesOk = 0;
+  for (let i = 0; i < 5; i++) {
+    const r = await client.callTool({ name: "start_quiz", arguments: { topic: "location", codes: qCodes } }) as any;
+    if (qCodes.includes(quizOf(r)?.point_code)) codesOk++;
+  }
+  check("start_quiz(codes=[...]) 题池限定在这几个穴（5 次全中）", codesOk === 5, `${codesOk}/5`);
+
+  const qBad = await client.callTool({ name: "start_quiz", arguments: { topic: "location", codes: ["ZZ99"] } }) as any;
+  check("start_quiz 传无效 codes → 回退全库仍出题（不返回「无法生成题目」）",
+    !!quizOf(qBad)?.point_code && quizOf(qBad)?.point_code !== "ZZ99", quizOf(qBad)?.point_code ?? "missing");
+
+  let catOk = 0;
+  let catOptOk = 0;
+  for (let i = 0; i < 12; i++) {
+    const r = await client.callTool({ name: "start_quiz", arguments: { topic: "category" } }) as any;
+    const q = quizOf(r);
+    const p = await client.callTool({ name: "query_point", arguments: { code: q?.point_code } }) as any;
+    const cats: string[] = (p.structuredContent as any)?.categories ?? [];
+    // 兼类穴（如 LR3 同属原/输）会让另一个正确类别被判错 —— 必须只出单穴类穴
+    if (cats.length === 1 && q?.correct_answer === cats[0]) catOk++;
+    if ((q?.options ?? []).some((o: any) => o.code === q?.correct_answer)) catOptOk++;
+  }
+  check("start_quiz(category) 只抽单一穴类穴（12 次全中）", catOk === 12, `${catOk}/12`);
+  check("start_quiz(category) 正确类别在选项里（12 次全中）", catOptOk === 12, `${catOptOk}/12`);
+
+  const qLoc = await client.callTool({ name: "start_quiz", arguments: { topic: "location", difficulty: "medium" } }) as any;
+  check("start_quiz(location) → type=location 且无选项（3D 作答）",
+    quizOf(qLoc)?.type === "location" && (quizOf(qLoc)?.options ?? []).length === 0,
+    `type=${quizOf(qLoc)?.type} opts=${(quizOf(qLoc)?.options ?? []).length}`);
+  check("start_quiz 回传 difficulty", (qLoc.structuredContent as any)?.difficulty === "medium",
+    String((qLoc.structuredContent as any)?.difficulty));
+
   // 7. UI 资源读取（用工具实际下发的带指纹 URI）
   const rr = await client.readResource({ uri: callUri ?? "ui://tcm-acupuncture/mcp-app.html" });
   const content = rr.contents?.[0];

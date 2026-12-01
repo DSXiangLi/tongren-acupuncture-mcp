@@ -77,6 +77,11 @@
 - [ ] start_quiz(category) → 单选穴类（兼类穴不参与）
 - [ ] start_quiz(location) → 3D 定位题
 - [ ] start_quiz(codes=[LI4,LI11]) → 题目点限定在该池
+- [ ] start_quiz(meridian, meridian_id=LU) 连续 6 次 → 全部 LU（限池生效）
+- [ ] start_quiz(codes=[无效码]) → 回退全库仍出题，不返回「无法生成题目」
+- [ ] start_quiz(category) 连续 12 次 → 全部单一穴类穴，正确类别在选项里
+- [ ] start_quiz(location, difficulty=medium) → type=location、无选项、difficulty 回传
+- [ ] start_quiz 返回体带 `_meta.ui.resourceUri`（展示型）
 
 ### L2.4 App HTML 资源
 - [ ] resources/read(ui://tcm-acupuncture/mcp-app.html) 返回 HTML
@@ -151,3 +156,18 @@
 - [ ] 桌面分辨率（1920×1080）布局正确
 - [ ] 平板分辨率（768×1024）布局适配
 - [ ] 手机分辨率（375×667）布局适配
+
+## 六、L5 技能层静态审计（`npm run audit:skill`）
+
+- [ ] 每个 `skills/<name>/` 都有 SKILL.md
+- [ ] frontmatter 有 name / description，name == 目录名
+- [ ] description 长度 20–200 字
+- [ ] 技能里 `tool(...)` 形式的工具名都在 `server/server.ts` 注册表（当前 16 个）
+- [ ] 反引号里的工具名没有「差一个字母」的拼写错误（编辑距离 1）
+- [ ] 引用的 `references/*.md` 都存在
+- [ ] 技能里 `npm run x` 的脚本在 package.json 里存在
+- [ ] 技能文档不写绝对路径
+- [ ] 技能文档不含历史词（已修复 / 当前断点 / TODO）
+- [ ] 反向覆盖：每个注册工具至少被一个技能提到（信息项）
+- [ ] 负向自检：`SKILL_AUDIT_ROOT=<副本>` 注入违规后必须 FAIL（证明脚本不是空转）
+

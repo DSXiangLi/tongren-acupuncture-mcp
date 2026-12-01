@@ -21,6 +21,7 @@
     "audit:facts": "tsx scripts/audit-facts.ts",
     "audit:coords": "tsx scripts/audit-point-coords.ts",
     "audit:ui": "tsx scripts/audit-ui-binding.ts",
+    "audit:skill": "tsx scripts/audit-skill.ts",
     "snap:meridian": "tsx scripts/snap-meridian-surface.ts",
     "bridge:gaps": "tsx scripts/bridge-meridian-gaps.ts",
     "bridge:front": "tsx scripts/bridge-meridian-front.ts",
