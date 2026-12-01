@@ -50,6 +50,7 @@ media_social.png
 # 旧版本成片与中间源图
 final/*
 !/final/full_v5.mp4
+!/final/full_v5.gif
 assets/transitions/
 assets/.canvas_meta/
 assets/*_url.txt
