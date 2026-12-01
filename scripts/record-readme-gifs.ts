@@ -66,10 +66,26 @@ const GIF_FPS = 10;
 const MAX_HOLD = 0.9;
 
 /**
- * 演示遮挡贴图（小黄鸭短裤）。仓库里没有现成素材（outputs 的 build_v5.py 引用了
- * assets/duck/*.png，但那些文件从未入库），所以由 scripts/gen-duck-shorts.ts 生成。
+ * 演示遮挡贴图（小黄鸭短裤）。
+ *
+ * 首选 duck-sprite.png：从宣传片成片 outputs/小铜人漫游身体/final/full_v5.mp4 里抠出来的
+ * 那一张。build_v5.py 用 live(..., "assets/duck/front_clean.png", rect) 把它贴在裆部，
+ * 但原始 PNG 从未入库，只能从成片反推（scripts/extract-duck-sprite.py）。
+ * 用同一张图，README 的 GIF 和宣传片的观感才一致。
+ *
+ * 回退 duck-shorts.png：scripts/gen-duck-shorts.ts 手绘的 SVG 版（带鸭脸徽章），
+ * 成片不在仓库里时也能录。
  */
-const DUCK_PNG = join(ROOT, "media", "assets", "duck-shorts.png");
+const DUCK_PNG = (() => {
+  const shot = join(ROOT, "media", "assets", "duck-sprite.png");
+  return existsSync(shot) ? shot : join(ROOT, "media", "assets", "duck-shorts.png");
+})();
+
+/** PNG 尺寸直接读 IHDR（宽高在 16..24 字节），不为了一张图引图像库 */
+function pngSize(p: string): { w: number; h: number } {
+  const b = readFileSync(p);
+  return { w: b.readUInt32BE(16), h: b.readUInt32BE(20) };
+}
 
 /**
  * 把「小黄鸭短裤」贴在骨盆位置（录制专用注入层，不进产品代码）。
@@ -78,17 +94,20 @@ const DUCK_PNG = join(ROOT, "media", "assets", "duck-shorts.png");
  * 的投影接口 __tcm.screenOfSide()：
  *   · 位置：CV2 曲骨（骨盆下沿中点）→ CV4 关元（脐下三寸），取中点
  *   · 尺寸：曲骨→关元 = 3 寸，实测屏幕约 31px（人体身高约 750px）。短裤要盖住约 34cm 的
- *     胯宽 = 13.6 寸 ≈ 4.4 × 这段距离；高度按贴图原始比例（600×430）
+ *     胯宽 = 13.6 寸 ≈ 4.4 × 这段距离；高度按贴图自身比例（不拉伸）
  *   · 全部基于「同一张屏幕上的投影」，所以镜位/远近变化时自动跟着缩放
  * 层叠：插进 3D 容器内、canvas 之后，所以压住人体、不压卡片/名牌。
  */
 function duckScript(): string {
-  if (!existsSync(DUCK_PNG)) throw new Error(`缺少遮挡贴图：${DUCK_PNG}（先跑 npx tsx scripts/gen-duck-shorts.ts）`);
+  if (!existsSync(DUCK_PNG)) throw new Error(`缺少遮挡贴图：${DUCK_PNG}（先跑 scripts/extract-duck-sprite.py 或 npx tsx scripts/gen-duck-shorts.ts）`);
   const b64 = readFileSync(DUCK_PNG).toString("base64");
+  const { w: spriteW, h: spriteH } = pngSize(DUCK_PNG);
+  const ratio = +(spriteH / spriteW).toFixed(4);
   return `(() => {
   if (window.__rec_duck_init) return;
   window.__rec_duck_init = 1;
   const SRC = 'data:image/png;base64,${b64}';
+  const RATIO = ${ratio};   // 贴图高/宽，按原比例缩放，不拉伸
   const ID = '__rec_duck';
   let el = null;
   let last = null;
@@ -127,7 +146,7 @@ function duckScript(): string {
     const d = Math.hypot(dx, dy);
     if (d < 2) return;
     const w = d * 4.4;
-    const h = w * (430 / 600);
+    const h = w * RATIO;
     const cx = a.x + dx * 0.5 - r.left;
     const cy = a.y + dy * 0.5 - r.top;
     // 骨盆中心已经滑出画面（相机贴近手臂/小腿特写）：没有可遮的地方，
