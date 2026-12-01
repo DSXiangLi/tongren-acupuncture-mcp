@@ -152,7 +152,7 @@ function duckScript(): string {
     if (facing < -0.25) {
       if (el) el.style.display = 'none';
       last = null;
-      window.__duckBox = { x: NaN, y: NaN, w: 0, h: 0, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: false, side: 'back' };
+      window.__duckBox = { x: NaN, y: NaN, w: 0, h: 0, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: false, side: 'back', facing: +facing.toFixed(2), cam: cam };
       return;
     }
     const w = d * 4.4;
@@ -164,9 +164,11 @@ function duckScript(): string {
     const ux = (a.x - b.x) / d, uy = (a.y - b.y) / d;
     const cx = b.x + ux * 0.4 * h - r.left;
     const cy = b.y + uy * 0.4 * h - r.top;
-    // 骨盆中心已经滑出画面（相机贴近手臂/小腿特写）：没有可遮的地方，
-    // 也不要留半条黄边在画面边上。要求中心必须落在画布里才显示。
-    const off = cx < 0 || cy < 0 || cx > r.width || cy > r.height;
+    // 只有「整张短裤都出了画面」才不贴。按中心点判会漏：
+    // 08-read 结尾骨盆中心在画布上沿外 7px，但下沿还在画面内 220px 处——
+    // 那时按中心判就整条隐藏了，等于没遮。改成「bbox 与画布是否相交」。
+    const hw = w / 2, hh = h / 2;
+    const off = cx + hw < 0 || cx - hw > r.width || cy + hh < 0 || cy - hh > r.height;
     if (off) {
       if (el) el.style.display = 'none';
       last = null;
@@ -174,7 +176,7 @@ function duckScript(): string {
       return;
     }
     // 状态每 tick 都刷新（自检靠 at 判断「还活着」）
-    window.__duckBox = { x: cx, y: cy, w: w, h: h, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: true };
+    window.__duckBox = { x: cx, y: cy, w: w, h: h, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: true, facing: +facing.toFixed(2), cam: cam };
     // 但相机静止时不要每 100ms 重排一次：位移/缩放没变就不写样式（写样式会拖慢 3D 的 rAF）
     if (last && Math.abs(last.x - cx) < 0.6 && Math.abs(last.y - cy) < 0.6 && Math.abs(last.w - w) < 0.6) return;
     last = { x: cx, y: cy, w: w };
@@ -968,7 +970,7 @@ async function main(): Promise<void> {
           // 只看「有没有值」不够：鸭子可能在最后几帧失联（3D 重建）却还留着旧值。
           // 要求最近 800ms 内真的更新过。
           const fresh = st && Date.now() - st.at < 800;
-          const why = st.visible ? "画面内" : (st.side === "back" ? "背面视角（按设计不遮）" : "骨盆不在画面（无可遮）");
+          const why = st.visible ? "画面内" : (st.side === "back" ? `背面视角 facing=${st.facing} cam=${JSON.stringify(st.cam)}` : "整张短裤在画面外（无可遮）");
           if (fresh) console.log(`  · 遮挡 ${(st.w || 0).toFixed(0)}×${(st.h || 0).toFixed(0)} @ ${Number.isFinite(st.x) ? st.x.toFixed(0) : "-"},${Number.isFinite(st.y) ? st.y.toFixed(0) : "-"} · ${why}`);
           else console.log("  ⚠ 遮挡层失联（本段可能露出，别直接发布）");
         }
