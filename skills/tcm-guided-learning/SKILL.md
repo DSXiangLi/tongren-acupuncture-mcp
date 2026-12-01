@@ -97,6 +97,10 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此�
 - **展示型**（调用即挂载/驱动视图）：`open_acupuncture_app`、`show_point`、
   `highlight_points`、`trace_meridian`、`open_book`、`answer_question`、`start_quiz`、
   `write_analysis_cards`
+  每个展示型工具都同时接了两条投递通道（tool-input 与 tool-result）。这是项目内部实现，
+  对学生不可见，但意味着：**「我已经调了工具」不等于「学生屏幕上有变化」**。口述前先确认
+  工具真的把数据带上了（`points` / `meridian_id` / `book_id` 等结构化字段别省），
+  空参调用等于让 App 无从联动。
 - **`show_point(point_code, mode?)`**：指认单个穴位——选中 + 开详情卡；`mode="expanded"`
   直接展开全卡（默认 `compact` 小卡）
 - `answer_question` 是 AI 回答回填工具，把结构化字段（points/meridians）联动到 3D

@@ -29,6 +29,7 @@ import { PRESS_CSS } from "./press.tsx";
 import { NameTagLayer } from "./name-tag-layer.tsx";
 import type { NameTag } from "./teaching-overlay.tsx";
 import type { RelationsData } from "./relations.ts";
+import { RESULT_REPLAY, resolveToolName } from "./tool-shape.ts";
 
 // 构建标记：确认宿主加载的是否为最新前端代码（界面右下角小字显示）
 const BUILD_TAG = typeof __BUILD_TAG__ !== "undefined" ? __BUILD_TAG__ : "dev";
@@ -52,46 +53,6 @@ const MERIDIAN_DATA: MeridianData[] = [  { id: "LU", name: "手太阴肺经", co
 const MERIDIAN_NAMES: Record<string, string> = Object.fromEntries(MERIDIAN_DATA.map((m) => [m.id, m.name]));
 // Markdown linkify 的经络表（模块级注册一次）
 registerMarkdownMeridians(MERIDIAN_DATA.map((m) => [m.id, m.name]));
-
-/**
- * 参数签名 → 工具名。
- *
- * 为什么不能只信 hostContext.toolInfo：规范里它描述的是「实例化这个 View 的工具」，
- * 宿主不会为后续工具调用更新它。App 由 open_acupuncture_app 打开后，再调
- * highlight_points，toolInfo 里仍然是 open_acupuncture_app —— switch 全部不命中，
- * 表现就是「AI 说点亮了，屏幕没反应」（2026-11-27 用户实测）。
- * 参数是每次调用真实带来的，所以以参数形状为准，toolInfo 只作兜底。
- */
-function shapeOfTool(args: Record<string, any>): string | undefined {
-  const has = (k: string) => Object.prototype.hasOwnProperty.call(args, k);
-  // topic 是 start_quiz 独有的参数，必须最先判：出题也可能带 meridian_id（限池）或
-  // codes（限穴池），放在后面会被误判成 trace_meridian / highlight_points，
-  // 表现为「AI 说做题，界面先凭空播一遍循行动画」。
-  if (has("topic") || has("difficulty")) return "start_quiz";
-  if (Array.isArray(args.codes)) return "highlight_points";
-  if (Array.isArray(args.cards)) return "write_analysis_cards";
-  if (Array.isArray(args.initial_points) || has("initial_view")) return "open_acupuncture_app";
-  if (has("book_id") || has("classic_id") || has("anchor") || has("highlight_terms") || has("volume")) return "open_book";
-  // 展示与查询是两把不同的钥匙：show_point 用 point_code，query_point 用 code。
-  // 参数名不同是有意的 —— tool-input 通知不带工具名，只能靠参数形状分辨。
-  if (typeof args.point_code === "string") return "show_point";
-  // meridian_id 只剩展示用途：查询那条经（query_by_meridian）不带 ui meta，不会再进到 App
-  if (has("meridian_id")) return "trace_meridian";
-  if (typeof args.code === "string") return "query_point";
-  if (has("answer")) return "answer_question";
-  return undefined;
-}
-
-const MERIDIAN_TOOLS = ["trace_meridian", "query_by_meridian"];
-
-function resolveToolName(hint: string | undefined, args: Record<string, any>): string | undefined {
-  const shape = shapeOfTool(args);
-  if (!hint) return shape;
-  if (!shape || shape === hint) return hint;
-  // 高亮这条经的两种叫法（循行动画 / 旧的按经查询）落在同一个动作上，同族歧义无副作用
-  if (MERIDIAN_TOOLS.includes(hint) && MERIDIAN_TOOLS.includes(shape)) return hint;
-  return shape;
-}
 
 function TcmApp() {
   if (typeof window !== "undefined") {
@@ -660,6 +621,13 @@ function TcmApp() {
   const quizScopeRef = useRef<string | null>(null);
   /** 上一次用的题型：切题型 / 下一题 / 底栏再进都沿用它，别答到一半题型自己跳回去 */
   const quizKindRef = useRef<QuizKind>("location");
+  /**
+   * 最近一次已落地的那道题（type|point_code|question）。
+   *
+   * 出题同样可能经 tool-input 与 tool-result 各到一次；不去重就会把 asked/correct 计数清零，
+   * 学生刚答完一题、结果被同一次调用的另一半通道「重置」成 0 题 —— 看起来像答了个寂寞。
+   */
+  const quizKeyRef = useRef<string | null>(null);
 
   /** 该穴能否出这种题：兼类穴不能出穴类题（另一个正确类别会被判错） */
   const quizKindFits = useCallback((code: string, kind: QuizKind): boolean => {
@@ -900,7 +868,10 @@ function TcmApp() {
         return;
       }
       const isJing = MERIDIAN_DATA.some((m) => m.id === id);
-      if (source === "browse" && highlightedMeridian === id) {
+      // 必须读 ref 而不是闭包里的 highlightedMeridian：LinkageEngine 只在少数依赖变化时重建，
+      // 抓到的是旧闭包 → 「再点同一行取消筛选」用的是过期状态，表现为点某条经毫无反应
+      // 或点了别的经却把当前经取消掉（2026-12-01 工具面扫描时由测试暴露）。
+      if (source === "browse" && highlightedMeridianRef.current === id) {
         // 再点同一行 = 取消筛选
         setHighlightedMeridian(null);
         setSoloMeridian(false);
@@ -1009,19 +980,19 @@ function TcmApp() {
   /** 最近一次已点亮的集合：tool-result 兜底路径靠它判断「是否已经亮过」 */
   const highlightedPointsRef = useRef<string[]>(highlightedPoints);
   highlightedPointsRef.current = highlightedPoints;
-  /** 最近一次由 tool-input 通道处理过的 show_point 穴码：tool-result 兜底据此去重 */
-  const shownByInputRef = useRef<string | null>(null);
-  /** 同上，trace_meridian 的经络代码 */
-  const shownMeridianByInputRef = useRef<string | null>(null);
+  /** 当前聚焦经络的实时值：callbacks 闭包可能比一次渲染活得久（见 highlightMeridian 注释） */
+  const highlightedMeridianRef = useRef<string | null>(highlightedMeridian);
+  highlightedMeridianRef.current = highlightedMeridian;
   /**
-   * 最近一次已回填的 answer_question 答案正文。
+   * 每个展示型工具最近一次「已落地」的参数签名（tool → 签名 + 时刻）。
    *
-   * 同一次调用可能同时经 tool-input（派发给创建视图）与 tool-result（兜底）到达，
-   * 也可能两条都落进 pending 队列后各补放一次 —— 只比答案文本就够了：
-   * 同一份答案重复回填没有意义（浮层重开、结果条重设）。代价是「原样再问一遍、
-   * 答案一字不差」时不会重开浮层，实际几乎不会发生。
+   * 同一次调用可能经 tool-input（派发给创建视图）与 tool-result（兜底）先后到达，
+   * 两条都放行就会重复：show_point 重复聚焦相机、trace_meridian 重启动画、浮层重开。
+   * 但**不能只比签名**：学生对同一个穴说两遍「指给我看」是合法重复（2026-12-01 实测
+   * show_point 第二次被判重、卡片不弹）。所以只把「短时间内的同签名」视为同一次调用 ——
+   * 两条通道的间隔是毫秒级，用户重问至少是秒级。
    */
-  const answeredByInputRef = useRef<string | null>(null);
+  const replayedRef = useRef<Map<string, { sig: string; at: number }>>(new Map());
 
   /**
    * 展示型工具能不能落地，取决于数据而不是「引擎存不存在」。
@@ -1045,6 +1016,8 @@ function TcmApp() {
       return;
     }
     const name = resolveToolName(hintName, args);
+    // 唯一的落地入口：记下签名与时刻，供 ontoolresult 的兜底路径判重
+    if (name) replayedRef.current.set(name, { sig: JSON.stringify(args), at: Date.now() });
     switch (name) {
       case "highlight_points":
         linkage.dispatch({ type: "points_selected", codes: args.codes || [], source: "ai" });
@@ -1055,10 +1028,9 @@ function TcmApp() {
           setAiResult({ question: "", codes: args.codes });
         }
         break;
-      case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); shownMeridianByInputRef.current = args.meridian_id; break;
+      case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
       case "show_point":
         // 展示专用工具：选中该穴 → 高亮标记 + 打开详情卡（mode 控制小卡/展开）
-        shownByInputRef.current = args.point_code;
         linkage.dispatch({
           type: "point_selected",
           code: args.point_code,
@@ -1071,7 +1043,10 @@ function TcmApp() {
         // 真收到也什么都不做——查询绝不该改动画面（这正是「查一次弹一个窗口」的教训）。
         break;
       case "open_acupuncture_app": {
-        if (args.initial_points) linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" });
+        // 只在真的给了穴时才点亮：`[]` 是 truthy，之前的写法会把已有高亮清空
+        if (args.initial_points?.length) {
+          linkage.dispatch({ type: "points_selected", codes: args.initial_points, source: "ai" });
+        }
         // initial_view 之前被忽略：AI 说「看背面」而画面停在正面，等于工具参数无效
         const v = args.initial_view;
         if (v === "back" || v === "side" || v === "front") {
@@ -1093,11 +1068,9 @@ function TcmApp() {
         break;
       }
       case "answer_question": {
-        // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍
-        const answerText = String(args.answer ?? "");
-        // 同一份答案经两条通道到达时只回填一次（详见 answeredByInputRef 注释）
-        if (answerText && answeredByInputRef.current === answerText) break;
-        answeredByInputRef.current = answerText;
+        // AI 回答学生提问：浮层显示回答 + 点亮涉及穴位 + 定位古籍。
+        // 重复投递由 ontoolresult 的「签名 + 时间窗」去重挡住；这里不再做文本去重
+        // —— 那会把「同一问题再问一遍、答案一字不差」也一起挡掉（浮层不重开，像坏了）。
         setAiAnswer({ question: args.question || "", answer: args.answer || "", points: args.points || [] });
         setDialogVisible(true);
         // AI 结果单独一层（粉色），与选中/症状高亮分开；结果条可一键清
@@ -1127,41 +1100,36 @@ function TcmApp() {
       // 之前 ontoolinput 没有 case、ontoolresult 是空实现 → AI 说「做个小测验」，界面不动。
       app.ontoolresult = async (result: any) => {
         // 兜底：规范只保证「创建 View 的那次调用」把 tool-input 推给 App。若宿主对
-        // 后续调用只推 tool-result，点亮就会永远不生效 —— 用 structuredContent 补一次。
-        // 已经亮过的集合不重复应用（避免重复 toast 与多余渲染）。
+        // 后续调用只推 tool-result，展示就永远不生效 —— 用 structuredContent 反推参数补一次。
+        //
+        // 这里**不再手写 if**：所有展示型工具的「返回值 → 等价参数」都在 RESULT_REPLAY 表里，
+        // 少一格就是一次静默失效。表漏了工具，`npm run audit:tools` 与 e2e [3c] 都会红。
         const sh: any = result?.structuredContent;
-        if (Array.isArray(sh?.highlighted)) {
-          const cur = highlightedPointsRef.current;
-          const same = cur.length === sh.highlighted.length && sh.highlighted.every((c: string) => cur.includes(c));
-          if (!same) applyToolInputRef.current("highlight_points", { codes: sh.highlighted, colors: sh.colors });
-        }
-        // show_point 同理：structuredContent = { code, name, mode, found }。
-        // 有的宿主只把 tool-result 推给「本次调用创建的视图」，tool-input 反而丢在
-        // 握手窗口里 —— 没有这条兜底，展示型工具就静默失效（与 highlight_points 同一个坑）。
-        if (typeof sh?.code === "string" && sh.found !== false && typeof sh.mode === "string") {
-          if (shownByInputRef.current !== sh.code) {
-            applyToolInputRef.current("show_point", { point_code: sh.code, mode: sh.mode });
+        for (const [tool, build] of Object.entries(RESULT_REPLAY)) {
+          const args = build(sh);
+          if (!args) continue;
+          // highlight_points 比实时集合而不是比签名：用户可能刚点过别的穴，
+          // 此时同一份 codes 必须能重新点亮。
+          if (tool === "highlight_points") {
+            const cur = highlightedPointsRef.current;
+            const same = cur.length === args.codes.length && args.codes.every((c: string) => cur.includes(c));
+            if (!same) applyToolInputRef.current(tool, args);
+            continue;
           }
-        }
-        // trace_meridian：structuredContent = { meridian_id, route }
-        if (typeof sh?.meridian_id === "string" && Array.isArray(sh.route) && shownMeridianByInputRef.current !== sh.meridian_id) {
-          applyToolInputRef.current("trace_meridian", { meridian_id: sh.meridian_id });
-        }
-        // answer_question：structuredContent = { question, answer, points, meridians, classic_id, principle }
-        // 与前三个同一个坑，只是更隐蔽：AI 的回答正文本来就写在聊天框里，学生看得见文字，
-        // 于是「浮层没弹、穴位没亮」不会被察觉成故障（2026-12-01 用户追问「为何没提交给 App」）。
-        // 判据只用必填字段 answer —— 它是这个工具独有的，不会和别的工具返回撞形状。
-        if (typeof sh?.answer === "string" && sh.answer) {
-          applyToolInputRef.current("answer_question", {
-            question: typeof sh.question === "string" ? sh.question : "",
-            answer: sh.answer,
-            points: Array.isArray(sh.points) ? sh.points : [],
-            meridians: Array.isArray(sh.meridians) ? sh.meridians : [],
-          });
+          // 其余按「签名 + 短时间窗」去重：同一份参数的两条通道只落地一次，
+          // 但用户隔几秒重问同一个穴仍然有效（见 replayedRef 注释）
+          const sig = JSON.stringify(args);
+          const prev = replayedRef.current.get(tool);
+          if (prev && prev.sig === sig && Date.now() - prev.at < 1500) continue;
+          applyToolInputRef.current(tool, args);
         }
         // 出题的判据是 structuredContent.quiz，不依赖可能过期的 toolInfo
         const q = result?.structuredContent?.quiz;
         if (!q) return;
+        // 同一道题只落地一次（两条通道），否则 asked/correct 会被重置
+        const qKey = `${q.type ?? ""}|${q.point_code ?? ""}|${q.question ?? ""}`;
+        if (quizKeyRef.current === qKey) return;
+        quizKeyRef.current = qKey;
         // 选项形状归一化：meridian 是 [{code,name}]，category 是 string[]
         const options: Array<{ code: string; name: string }> = (Array.isArray(q.options) ? q.options : []).map((o: any) =>
           typeof o === "string" ? { code: o, name: o } : { code: o.code, name: o.name ?? o.code });

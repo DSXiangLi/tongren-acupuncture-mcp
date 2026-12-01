@@ -880,7 +880,9 @@ export function createServer(): McpServer {
   }, async (args: any): Promise<CallToolResult> => {
     return {
       content: [{ type: "text", text: `写入 ${args.cards.length} 张分析卡片` }],
-      structuredContent: { written: true, count: args.cards.length },
+      // cards / analysis_type 必须回传：宿主若只推 tool-result，App 只能靠这份 structuredContent
+      // 反推参数补一次落地（见 src/mcp-app.tsx 的 RESULT_REPLAY）。只回 count 等于无法回放。
+      structuredContent: { written: true, count: args.cards.length, analysis_type: args.analysis_type, cards: args.cards },
       _meta: UI_META,
     };
   });

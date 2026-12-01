@@ -151,6 +151,7 @@ npm run test:e2e     # 协议层端到端（工具/资源返回）
 npm run audit        # 数据完备度审计（覆盖率够不够）
 npm run audit:facts  # 数据事实核验（值对不对，must 失败即退出 1）
 npm run audit:ui     # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
+npm run audit:tools  # 工具接线审计（展示型/查询型 meta、tool-result 回放表、参数形状判据）
 npm run audit:skill  # 技能层静态审计（工具名存在/拼写/引用文件/npm 脚本/frontmatter）
 npm run audit:coords # 显示坐标审计（库坐标 vs 参考 / 贴肤 / 左右不串侧）
 npm run audit:layout # 数据落位合规校验
@@ -227,6 +228,9 @@ npm run wiki         # 从数据库生成 wiki 页面 + lint
 - 不引入向量数据库、不引入 ORM、不引入 Redux
 - **每轮改动必须跑 `npm run test:ui`**（真实 MCP 协议 + 真鼠标 + 3D 内部快照断言），失败先修实现
 - **改 UI 数据通路必须跑 `npm run audit:ui`**（10 条静态断言：资源↔类型↔赋值闭合、硬编码副本、计数一致）
+- **新增/改名任何工具必须跑 `npm run audit:tools`**：展示型工具必须同时有
+  ①`src/tool-shape.ts` 的 `RESULT_REPLAY` 一格 ②`applyToolInput` 一个 case，缺一条就是
+  「宿主只推 tool-result 时静默失效」。它还自检参数形状判据（宽判据顺序错了会把 A 认成 B）
 - **改数据必须跑 `npm run audit:facts`**（48 条事实断言，must 失败即非零退出）；
   它查的是「值对不对」，与 `npm run audit`（覆盖率够不够）分工不同
 - **改模型或穴位/经络坐标必须跑 `npm run snap:meridian` + `npm run audit:coords`**：

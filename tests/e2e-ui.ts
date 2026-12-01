@@ -494,6 +494,67 @@ async function main(): Promise<void> {
       await page.waitForTimeout(400);
     }
 
+    // ---------- 3c. 八个展示型工具 × 只推 tool-result：全矩阵 ----------
+    // 这一节是「工具接线」的回归网：任何工具少一支 tool-result 兜底，这里必红。
+    // 与 npm run audit:tools 配对（静态查表 + 这里查行为）。
+    console.log("\n[3c] 展示型工具全矩阵：只推 tool-result 也要落地");
+    {
+      const ro = (name: string, args: Record<string, unknown>) =>
+        page.evaluate(([n, a]) => (window as any).__host.callToolResultOnly(n, a), [name, args] as [string, any]);
+
+      await ro("highlight_points", { codes: ["LI4", "ST36"] });
+      await page.waitForTimeout(700);
+      let s3 = await snap(frame);
+      check("highlight_points 只推 result → 点亮 2 穴",
+        JSON.stringify((s3?.aiSelected ?? []).slice().sort()) === JSON.stringify(["LI4", "ST36"]),
+        JSON.stringify(s3?.aiSelected));
+
+      await ro("show_point", { point_code: "LI4", mode: "compact" });
+      await page.waitForTimeout(800);
+      check("show_point 只推 result → 弹出合谷卡", (await cardText(frame)).includes("合谷"), (await cardText(frame)).slice(0, 30));
+
+      await ro("trace_meridian", { meridian_id: "LU" });
+      await page.waitForTimeout(900);
+      s3 = await snap(frame);
+      check("trace_meridian 只推 result → 聚焦肺经", s3?.focusedMeridian === "LU", `focused=${s3?.focusedMeridian}`);
+
+      await ro("open_acupuncture_app", { initial_view: "back", initial_points: ["LI4"] });
+      await page.waitForTimeout(900);
+      s3 = await snap(frame);
+      check("open_acupuncture_app 只推 result → 切到背面机位", (s3?.camera?.[2] ?? 1) < 0, `camera=${JSON.stringify(s3?.camera)}`);
+      check("open_acupuncture_app 只推 result → 点亮 initial_points",
+        (s3?.aiSelected ?? []).includes("LI4"), JSON.stringify(s3?.aiSelected));
+
+      await ro("open_book", { book_id: "zhenjiu_dacheng", volume: 6 });
+      await page.waitForTimeout(900);
+      check("open_book 只推 result → 古籍抽屉打开", (await frame.locator("[data-book-drawer]").count()) === 1);
+      await ro("write_analysis_cards", { analysis_type: "annotation", cards: [{ title: "注", content: "TCM-CARD-MARK" }] });
+      await page.waitForTimeout(700);
+      check("write_analysis_cards 只推 result → 注释写进抽屉", (await bodyText(frame)).includes("TCM-CARD-MARK"));
+      await frame.locator('[data-book-drawer] button[aria-label="关闭典籍"]').click().catch(() => {});
+      await page.waitForTimeout(500);
+
+      await ro("start_quiz", { topic: "location", difficulty: "easy", meridian_id: "LU" });
+      await page.waitForTimeout(1000);
+      const qTarget = await frame.locator("[data-quiz-target]").first().getAttribute("data-quiz-target").catch(() => null);
+      check("start_quiz 只推 result → 出题条出现且题落在肺经池", !!qTarget && qTarget.startsWith("LU"), `target=${qTarget}`);
+
+      // 清态：退自测 → 停循行 → 清结果层 → 清选中/经络聚焦（Esc 层级逐层剥，
+      // 一次 Esc 只处理一层；trace 在 aiResult 之前，所以要比层数多按一次）
+      await clickByBox('[data-quiz-target] button:text-is("结束")').catch(() => {});
+      await page.waitForTimeout(300);
+      await frame.locator("button").first().focus().catch(() => {});
+      for (let i = 0; i < 4; i++) {
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(200);
+      }
+      const cleared3 = await snap(frame);
+      check("3c 收尾：结果层 / 选中 / 经络聚焦都清干净",
+        (cleared3?.aiSelected ?? []).length === 0 && (cleared3?.selected ?? []).length === 0
+          && !cleared3?.focusedMeridian,
+        `ai=${JSON.stringify(cleared3?.aiSelected)} sel=${JSON.stringify(cleared3?.selected)} mer=${cleared3?.focusedMeridian}`);
+    }
+
     // ---------- 2b. 双侧穴点击：点左/右不串侧（2026-11-29） ----------
     console.log("\n[2b] 双侧穴点击：点左/右不串侧");
     const sideState = () => frame.evaluate(() => {
