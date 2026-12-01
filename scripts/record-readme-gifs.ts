@@ -145,10 +145,25 @@ function duckScript(): string {
     const dx = b.x - a.x, dy = b.y - a.y;
     const d = Math.hypot(dx, dy);
     if (d < 2) return;
+    // 背面不遮：镜头绕到身后（cam.z 为负）就别贴了，那里只有臀部，贴一张正面短裤反而穿帮。
+    // 侧视（cam.z≈0）仍算正面——侧面照样看得见裆部。
+    const cam = t.snapshot().camera;
+    const facing = cam[2] / (Math.hypot(cam[0], cam[2]) || 1);
+    if (facing < -0.25) {
+      if (el) el.style.display = 'none';
+      last = null;
+      window.__duckBox = { x: NaN, y: NaN, w: 0, h: 0, canvasW: r.width, canvasH: r.height, d: d, at: Date.now(), visible: false, side: 'back' };
+      return;
+    }
     const w = d * 4.4;
     const h = w * RATIO;
-    const cx = a.x + dx * 0.5 - r.left;
-    const cy = a.y + dy * 0.5 - r.top;
+    // 位置不用「曲骨-关元中点」：那样下沿只到会阴上方，大腿根会露一条。
+    // 改成以关元（脐下三寸，腰线）为锚，沿「关元→曲骨」方向下移 0.4h，
+    // 于是上沿在关元上方约 0.1h、下沿到曲骨下方约 0.3h（实测盖住会阴 CV1 与
+    // 大转子 GB30 那一条线）。
+    const ux = (a.x - b.x) / d, uy = (a.y - b.y) / d;
+    const cx = b.x + ux * 0.4 * h - r.left;
+    const cy = b.y + uy * 0.4 * h - r.top;
     // 骨盆中心已经滑出画面（相机贴近手臂/小腿特写）：没有可遮的地方，
     // 也不要留半条黄边在画面边上。要求中心必须落在画布里才显示。
     const off = cx < 0 || cy < 0 || cx > r.width || cy > r.height;
@@ -553,6 +568,7 @@ clip("03-point", "点穴认穴与卡片四 tab", 1200, async (page, frame) => {
   if (!duck) throw new Error("小黄鸭短裤遮挡层没生效（__duckBox 为空）");
   console.log(`  · 遮挡 ${duck.w.toFixed(0)}×${duck.h.toFixed(0)} @ ${duck.x.toFixed(0)},${duck.y.toFixed(0)} · canvas ${duck.canvasW}×${duck.canvasH}`);
   // 卡片是跟着穴位走的浮层：转一下再转回来，让观众看到它不是钉在屏幕上的固定窗口
+  // （转到背面时遮挡层会自行隐藏——那里没有需要遮的部位）
   await view(page, frame, "back");
   await page.waitForTimeout(500);
   await view(page, frame, "front");
@@ -952,7 +968,8 @@ async function main(): Promise<void> {
           // 只看「有没有值」不够：鸭子可能在最后几帧失联（3D 重建）却还留着旧值。
           // 要求最近 800ms 内真的更新过。
           const fresh = st && Date.now() - st.at < 800;
-          if (fresh) console.log(`  · 遮挡 ${st.w.toFixed(0)}×${st.h.toFixed(0)} @ ${st.x.toFixed(0)},${st.y.toFixed(0)} · ${st.visible ? "画面内" : "骨盆不在画面（无可遮）"}`);
+          const why = st.visible ? "画面内" : (st.side === "back" ? "背面视角（按设计不遮）" : "骨盆不在画面（无可遮）");
+          if (fresh) console.log(`  · 遮挡 ${(st.w || 0).toFixed(0)}×${(st.h || 0).toFixed(0)} @ ${Number.isFinite(st.x) ? st.x.toFixed(0) : "-"},${Number.isFinite(st.y) ? st.y.toFixed(0) : "-"} · ${why}`);
           else console.log("  ⚠ 遮挡层失联（本段可能露出，别直接发布）");
         }
 
