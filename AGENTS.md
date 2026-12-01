@@ -129,6 +129,8 @@ tcm-acupuncture-app/
 │   ├── repair-facts.ts            # 按核验结论幂等修数据（--dry 预演）
 │   ├── audit-point-coords.ts      # 显示坐标 vs 参考坐标（覆盖/串侧/贴肤/偏移）
 │   └── audit-ui-binding.ts        # UI↔数据联动静态审计（字段闭合/硬编码/计数一致）
+│   ├── record-readme-gifs.ts      # README 演示 GIF 录制（真实 MCP + 真实点击；含小黄鸭遮挡层）
+│   └── gen-duck-shorts.ts         # 生成遮挡贴图 media/assets/duck-shorts.png（SVG → 透明 PNG）
 ├── mcp-app.html                   # 构建产物（vite-plugin-singlefile）
 ├── vite.config.ts
 ├── package.json
