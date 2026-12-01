@@ -101,7 +101,8 @@ App 前端通过 `app.updateModelContext` 向 AI 推送当前状态，AI 据此�
   直接展开全卡（默认 `compact` 小卡）
 - `answer_question` 是 AI 回答回填工具，把结构化字段（points/meridians）联动到 3D
 - `start_quiz` 用 `topic`（meridian / category / location）选题型，用 `meridian_id` 或 `codes` 限定题池。
-  **「学完哪条经就测哪条经」必须传 `meridian_id`**；不传就是全库随机，不是当前上下文
+  **「学完哪条经就测哪条经」必须传 `meridian_id`**；不传就是全库随机，不是当前上下文。
+  学生也能在答题条上直接切定位 / 归经 / 穴类（本地出题，不经过 AI）——出题后别再假定只有定位题
 - `query_by_category` / `query_by_region`：按穴类 / 身体部位取穴（同类穴对比、只看某个部位）
 - `get_classic_text` / `open_book`：按穴取多书条文（只读）/ 打开整卷原文（拉出阅读器）
 - `open_acupuncture_app`：打开或聚焦 App 本体（学生说"打开模型"时用；其它展示型工具也能把它带出来）
