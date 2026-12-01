@@ -44,6 +44,8 @@ tcm-acupuncture-app/
 │   └── tcm-guided-learning/       # 教学行为：四场景 + 可选客户端提示词
 ├── host/                          # 本机预览宿主（客户端不支持 MCP App 时用）
 │   ├── index.html                 # 单 App 渲染器：进页面即开 App，只铺 3D 界面
+│   │                              #   ?tool=show_point&args={"point_code":"LI4"} 可指定挂载工具
+│   │                              #   （复现「视图由展示工具自己创建」的真宿主时序，测试 [0] 用它）
 │   ├── demo.html                  # 对话演示宿主：左对话 / 右 App 在被调用时才挂载
 │   └── src/demo-script.ts         # 演示会话脚本（台词回放，工具调用是真协议）
 ├── media/                         # README 演示 GIF（scripts/record-readme-gifs.ts 生成）+ 项目 logo 与封面

@@ -35,7 +35,15 @@ function App() {
           .then((c) => c.sandboxUrl)
           .catch(() => undefined);
         const serverInfo = await connectToServer(serverUrl);
-        const toolCallInfo = callTool(serverInfo, "open_acupuncture_app", {});
+        // 挂载用的工具可由 URL 指定：`?tool=show_point&args={"point_code":"LI4"}`。
+        // 真宿主里视图往往是被展示型工具自己创建的（show_point 直接弹出一个新视图），
+        // 那条时序下 tool-input 会早于 3D 数据到达 —— 预览宿主必须能复现它，
+        // 否则「冷启动直调展示工具」这条路径永远是本地假绿。
+        const qs = new URLSearchParams(location.search);
+        const initialTool = qs.get("tool") ?? "open_acupuncture_app";
+        let initialArgs: Record<string, unknown> = {};
+        try { initialArgs = JSON.parse(qs.get("args") ?? "{}"); } catch { initialArgs = {}; }
+        const toolCallInfo = callTool(serverInfo, initialTool, initialArgs);
         if (!hasAppHtml(toolCallInfo)) throw new Error("工具无 UI 资源");
 
         const iframe = iframeRef.current!;

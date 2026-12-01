@@ -218,6 +218,38 @@ async function main(): Promise<void> {
 
     await page.goto(`http://localhost:${HOST_PORT}/`, { waitUntil: "domcontentloaded" });
 
+    // ---------- 0. 冷启动直调展示工具（真宿主时序） ----------
+    // 2026-12-01 事故：视图是被 show_point 自己创建的，tool-input 在 3D 数据读完之前
+    // 到达 → pointDetails 还是空表 → 不弹卡、相机不动、用户在正面视角里也看不到手背的高亮。
+    // 这条路径此前没有覆盖（测试总是先等 App 就绪再调工具），所以一直是假绿。
+    console.log("\n[0] 冷启动直调 show_point（视图由它自己创建）");
+    {
+      const cold = await browser.newPage({ viewport: { width: 1280, height: 820 } });
+      try {
+        const args = encodeURIComponent(JSON.stringify({ point_code: "LI4" }));
+        await cold.goto(`http://localhost:${HOST_PORT}/?tool=show_point&args=${args}`, { waitUntil: "domcontentloaded" });
+        const cframe = await findAppFrame(cold);
+        check("冷启动：找到 App iframe", !!cframe);
+        if (cframe) {
+          const coldReady = await waitAppReady(cframe);
+          check("冷启动：3D 数据加载完成", coldReady);
+          await cold.waitForTimeout(1200);
+          const coldCards = await cardCount(cframe);
+          const coldText = await cardText(cframe);
+          check("冷启动 show_point → 数据就绪后补弹出合谷卡", coldCards === 1 && coldText.includes("合谷"), `cards=${coldCards}`);
+          const coldSnap = await snap(cframe);
+          check("冷启动 show_point → 3D 选中 LI4", (coldSnap?.selected ?? []).includes("LI4"), JSON.stringify(coldSnap?.selected));
+          // 相机必须被拉到手上（合谷在手背，正面全身视角里看不见 → 用户会以为「没点亮」）
+          // 只断言「相机已经在穴位附近」，不锁死具体距离：focus 的推近量不该成为断言目标
+          const cam = coldSnap?.camera ?? [0, 1, 2.2];
+          const nearHand = Math.hypot(cam[0] - 0.286, cam[1] - 0.831) < 0.3 && Math.abs(cam[2] - 0.014) < 1.2;
+          check("冷启动 show_point → 相机聚焦到合谷（不再停在全身默认视角）", nearHand, `camera=${JSON.stringify(cam)}`);
+        }
+      } finally {
+        await cold.close();
+      }
+    }
+
     // ---------- 1. 启动 ----------
     console.log("\n[1] 启动与首屏");
     const frame = await findAppFrame(page);

@@ -989,11 +989,29 @@ function TcmApp() {
   /** 最近一次已点亮的集合：tool-result 兜底路径靠它判断「是否已经亮过」 */
   const highlightedPointsRef = useRef<string[]>(highlightedPoints);
   highlightedPointsRef.current = highlightedPoints;
+  /** 最近一次由 tool-input 通道处理过的 show_point 穴码：tool-result 兜底据此去重 */
+  const shownByInputRef = useRef<string | null>(null);
+  /** 同上，trace_meridian 的经络代码 */
+  const shownMeridianByInputRef = useRef<string | null>(null);
+
+  /**
+   * 展示型工具能不能落地，取决于数据而不是「引擎存不存在」。
+   *
+   * 2026-12-01 实证（用户：AI 说选中了合谷，屏幕上既没亮也没有卡）：
+   * 视图由 show_point 自己创建时，tool-input 在 3D 数据读完之前就到达 —— 此时引擎早就
+   * 建好了（首个 commit 就建），于是立刻 dispatch：`pointDetails.get("LI4")` 是空的
+   * → 不弹卡；`focusCamera` 拿不到坐标 → 相机不动；合谷在手背，用户在正面视角里
+   * 根本看不到那点高亮。更糟的是队列只在 `!linkage` 时才用，之后数据到了也不会补放，
+   * 于是一次调用永久失效。判据必须是「穴位/经络/关系数据已就绪」。
+   */
+  const dataReady = points.length > 0 && pointDetails.size > 0 && !!meridianSurface && !!relations;
+  const dataReadyRef = useRef(dataReady);
+  dataReadyRef.current = dataReady;
 
   const applyToolInput = (hintName: string | undefined, args: Record<string, any>): void => {
     const linkage = linkageRef.current;
-    if (!linkage) {
-      // 引擎还没建好：先存着，别丢（首屏点亮走的就是这条路）
+    if (!linkage || !dataReadyRef.current) {
+      // 引擎或数据还没就绪：先存着，别丢（首屏点亮、冷启动直调展示工具都走这条路）
       pendingToolInputsRef.current.push({ name: hintName, args });
       return;
     }
@@ -1008,9 +1026,10 @@ function TcmApp() {
           setAiResult({ question: "", codes: args.codes });
         }
         break;
-      case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); break;
+      case "trace_meridian": linkage.dispatch({ type: "meridian_selected", id: args.meridian_id, source: "ai" }); shownMeridianByInputRef.current = args.meridian_id; break;
       case "show_point":
         // 展示专用工具：选中该穴 → 高亮标记 + 打开详情卡（mode 控制小卡/展开）
+        shownByInputRef.current = args.point_code;
         linkage.dispatch({
           type: "point_selected",
           code: args.point_code,
@@ -1083,6 +1102,18 @@ function TcmApp() {
           const same = cur.length === sh.highlighted.length && sh.highlighted.every((c: string) => cur.includes(c));
           if (!same) applyToolInputRef.current("highlight_points", { codes: sh.highlighted, colors: sh.colors });
         }
+        // show_point 同理：structuredContent = { code, name, mode, found }。
+        // 有的宿主只把 tool-result 推给「本次调用创建的视图」，tool-input 反而丢在
+        // 握手窗口里 —— 没有这条兜底，展示型工具就静默失效（与 highlight_points 同一个坑）。
+        if (typeof sh?.code === "string" && sh.found !== false && typeof sh.mode === "string") {
+          if (shownByInputRef.current !== sh.code) {
+            applyToolInputRef.current("show_point", { point_code: sh.code, mode: sh.mode });
+          }
+        }
+        // trace_meridian：structuredContent = { meridian_id, route }
+        if (typeof sh?.meridian_id === "string" && Array.isArray(sh.route) && shownMeridianByInputRef.current !== sh.meridian_id) {
+          applyToolInputRef.current("trace_meridian", { meridian_id: sh.meridian_id });
+        }
         // 出题的判据是 structuredContent.quiz，不依赖可能过期的 toolInfo
         const q = result?.structuredContent?.quiz;
         if (!q) return;
@@ -1115,16 +1146,20 @@ function TcmApp() {
     },
   });
 
+  // 引擎随数据重建：LinkageEngine 构造时就抓住了 pointDetails，不重建会拿到空表
   useEffect(() => {
     linkageRef.current = new LinkageEngine(app, callbacks, pointDetailsWithClassics);
-    // 补放：App 刚被创建时到达的 tool-input（引擎/3D 还没就绪）。
-    // 必须等 bodyData 就绪再放，否则 initial_view 的相机指令发出去也没人接。
-    if (bodyData && pendingToolInputsRef.current.length) {
-      const queued = pendingToolInputsRef.current;
-      pendingToolInputsRef.current = [];
-      queued.forEach((q) => applyToolInputRef.current(q.name, q.args));
-    }
   }, [app, bookOpen, relations, pointDetailsWithClassics, bodyData]);
+
+  // 补放：数据就绪之前到达的 tool-input（冷启动直调 show_point / highlight_points 走这条）
+  // 必须在「引擎 effect 之后」声明，才能保证 dispatch 用的是刚建好的引擎。
+  useEffect(() => {
+    if (!dataReady || !linkageRef.current) return;
+    if (!pendingToolInputsRef.current.length) return;
+    const queued = pendingToolInputsRef.current;
+    pendingToolInputsRef.current = [];
+    queued.forEach((q) => applyToolInputRef.current(q.name, q.args));
+  }, [dataReady]);
 
   // 响应式：窗口 resize 时更新浮层尺寸
   useEffect(() => {
