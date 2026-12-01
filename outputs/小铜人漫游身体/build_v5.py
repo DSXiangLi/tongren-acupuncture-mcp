@@ -143,9 +143,11 @@ def opening(out, dur=5.6):
 opening(f"{OUTDIR}/a.mp4")
 
 # ---- s1 问 AI（04-ask）
-live("footage10/04-ask.mp4", 2.0, 12.0, f"{OUTDIR}/s1_raw.mp4")
-plate(f"{OUTDIR}/s1_raw.mp4", "assets/plate_p1.png", f"{OUTDIR}/s1.mp4", 12.0,
-      [(0.1, 5.8), (5.8, 9.2), (9.2, 11.9)])
+live("footage10/04-ask.mp4", 0.0, 5.6, f"{OUTDIR}/s1a.mp4")
+live("footage10/04-ask.mp4", 16.2, 2.3, f"{OUTDIR}/s1b.mp4")
+concat([f"{OUTDIR}/s1a.mp4", f"{OUTDIR}/s1b.mp4"], f"{OUTDIR}/s1_raw.mp4")
+plate(f"{OUTDIR}/s1_raw.mp4", "assets/plate_p1.png", f"{OUTDIR}/s1.mp4", 7.9,
+      [(0.1, 2.3), (2.3, 6.3), (6.3, 7.8)])
 still("assets/title_hand.jpg", f"{OUTDIR}/c.mp4", 1.8)
 
 # ---- s2 找穴（03-point）
