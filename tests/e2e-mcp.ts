@@ -64,8 +64,14 @@ async function main(): Promise<void> {
     check(`tool ${t} 声明 _meta.ui.resourceUri`, UI_URI_RE.test(String(def?._meta?.ui?.resourceUri ?? "")),
       def?._meta?.ui?.resourceUri ?? "missing");
   }
-  // 查询型工具不该声明（否则每次 AI 内部查数据都要挂界面）
-  for (const t of ["search_points", "get_classic_text", "get_combination", "query_guideline"]) {
+  // 「查询 + 可选展示」型：定义必须带（宿主 tools/list 时判 isApp），见 2026-12-01 事故
+  for (const t of ["query_point", "query_by_meridian"]) {
+    const def = tools.tools.find((x) => x.name === t) as any;
+    check(`tool ${t} 声明 _meta.ui.resourceUri（否则宿主判成纯数据工具，present 无效）`,
+      UI_URI_RE.test(String(def?._meta?.ui?.resourceUri ?? "")), def?._meta?.ui?.resourceUri ?? "missing");
+  }
+  // 纯查询型工具不该声明（否则每次 AI 内部查数据都要挂界面）
+  for (const t of ["search_points", "get_classic_text", "get_combination", "query_guideline", "query_by_category", "query_by_region"]) {
     const def = tools.tools.find((x) => x.name === t) as any;
     check(`tool ${t} 不声明 _meta.ui.resourceUri`, !def?._meta?.ui?.resourceUri);
   }

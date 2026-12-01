@@ -55,20 +55,44 @@ View (App) ←PostMessage→ Host (AppBridge) ←MCP Client→ Server
 
 ### 展示型 vs 查询型：谁带 `_meta.ui.resourceUri`
 
-宿主只按 **CallToolResult 里的 `_meta.ui.resourceUri`** 决定「这次调用要不要挂 App 视图」；
-tools/list 里声明同一个 `_meta` 只是必要条件，不充分（2026-11-30 实测确认）。因此分两类：
+App 视图有**两级开关，缺一不可**：
 
-| 类型 | 工具 | 返回体 |
-|---|---|---|
-| 展示型 | `open_acupuncture_app`、`highlight_points`、`trace_meridian`、`open_book`、`answer_question`、`start_quiz`、`write_analysis_cards` | 恒带 `_meta: UI_META` |
-| 查询型 | `search_points`、`query_by_category`、`query_by_region`、`get_classic_text`、`get_combination`、`query_guideline` | 不带（纯数据，避免界面乱跳） |
-| 查询 + 可选展示 | `query_point`、`query_by_meridian` | 仅 `present=true` 时带 |
+1. **tools/list 的工具定义带 `_meta.ui.resourceUri`** —— 宿主（WorkBuddy 桌面版）在拿到
+   工具列表时就 `classifyMcpTool()` 打标 `isApp`：只认工具定义里的这个字段。不带的工具
+   被当成纯数据工具，**返回体里的 ui meta 连进入渲染分支的机会都没有**。
+2. **CallToolResult 里的 `_meta.ui.resourceUri`** —— 决定这一次调用要不要真的挂/切视图。
+
+按这两条分三类：
+
+| 类型 | 工具 | 定义（tools/list） | 返回体 |
+|---|---|---|---|
+| 展示型 | `open_acupuncture_app`、`highlight_points`、`trace_meridian`、`open_book`、`answer_question`、`start_quiz`、`write_analysis_cards` | 带 | 恒带 `_meta: UI_META` |
+| 查询 + 可选展示 | `query_point`、`query_by_meridian` | 带（否则宿主不认它「能」出界面） | 仅 `present=true` 时带 |
+| 纯查询型 | `search_points`、`query_by_category`、`query_by_region`、`get_classic_text`、`get_combination`、`query_guideline` | 不带 | 不带（纯数据，避免界面乱跳） |
 
 `UI_META` 是 `server/server.ts` 里的单一常量（`{ ui: { resourceUri: APP_URI } }`），不要再手写对象字面量。
 
-**2026-11-30 事故记录**：`query_point` 之前只有 tools/list 的 `_meta: {}`，返回体也不带 ui meta，
+**2026-11-30 事故**：`query_point` 只有 tools/list 的 `_meta: {}`、返回体也不带 ui meta，
 学生说「指给我看」时前端 `applyToolInput` 派发的 `point_selected` 无人接收，界面根本不出现——
-AI 却在回答里说「已打开」。判据：**能不能看到，取决于返回体有没有 ui meta，不取决于参数里有没有 present**。
+AI 却在回答里说「已打开」。当时只补了「返回体带 meta」，判据写成
+「能不能看到取决于返回体」——**这个结论只对了一半**。
+
+**2026-12-01 修正（根因）**：再问「为何 3D 没打开」，去反编译宿主找证据：
+
+```js
+function readMcpAppToolUiMetadata(e){ /* 读 e._meta.ui.resourceUri，兼容 e._meta["ui/resourceUri"] */ }
+function classifyMcpTool(e){ let t = readMcpAppToolUiMetadata(e) !== undefined; return {...e, isApp: t}; }
+```
+
+`classifyMcpTool` 的入参是**工具定义**，不是调用结果。`query_point` 定义里是 `_meta: {}`
+→ `isApp=false` → 11-30 那次修复在真宿主上等于没生效（本地预览宿主的挂载判据更宽松，
+`test:ui` 因此一路绿）。改法：`query_point` / `query_by_meridian` 的工具定义也挂 `UI_META`，
+返回体继续按 `present` 分流，才同时满足「只读不弹窗」和「present 真能挂载」。
+
+判据（修正后）：
+- **工具定义不带** → 永远看不到界面，`present=true` 也白搭；
+- **定义带、返回体不带** → 宿主知道它「能」渲染，但这次不挂（不弹窗）；
+- **定义带、返回体也带** → 挂载并切到目标穴位/经络。
 
 ### App-only 工具
 

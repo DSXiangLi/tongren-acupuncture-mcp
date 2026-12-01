@@ -36,16 +36,24 @@ const APP_BUILD_ID = existsSync(APP_HTML_PATH) ? String(Math.floor(statSync(APP_
 const APP_URI = `ui://tcm-acupuncture/mcp-app.html?v=${APP_BUILD_ID}`;
 
 /**
- * 宿主挂载 App 视图的唯一开关：CallToolResult._meta.ui.resourceUri。
+ * App 视图的两级开关（缺一不可）：
  *
- * 2026-11-30 实测（合谷提问）：只给 tools/list 的 meta 不够，宿主仍按普通数据工具处理；
- * 而 query_point(present=true) 当时只有 tools/list 的 `_meta: {}`、返回体也没带 ui meta，
- * 于是前端 applyToolInput 的 point_selected 派发无人接收——界面不会出现，学生什么也看不到。
+ *   ① tools/list 的工具定义带 `_meta.ui.resourceUri` → 宿主 classifyMcpTool() 把它标成
+ *      isApp=true（「这个工具**能**渲染界面」）。不带 = 纯数据工具，返回体里的 UI 声明
+ *      连进入渲染分支的机会都没有。
+ *   ② CallToolResult._meta.ui.resourceUri → 这一次调用**要不要**挂界面。
+ *
+ * 2026-12-01 实证（用户问「为何 3D 没打开」）：宿主 app.asar 里
+ *   `classifyMcpTool(e){ ... e.isApp = readMcpAppToolUiMetadata(e) !== undefined }`
+ * 只看工具定义；query_point 当时是 `_meta: {}` → isApp=false → 11-30 加的「返回体带 meta」
+ * 永远生效不了。所以查询型工具也得先在 tools/list 声明 URI，再靠返回体按 present 分流，
+ * 才能做到「只读不弹窗、present 才挂载」。
  *
  * 用法分两类：
  *   展示型（open_acupuncture_app / highlight_points / trace_meridian / open_book /
- *          answer_question / start_quiz / write_analysis_cards）→ 返回体恒带；
- *   查询型（search_points / query_* / get_*）→ 默认不带，只有 present=true 时带。
+ *          answer_question / start_quiz / write_analysis_cards）→ 定义带、返回体恒带；
+ *   查询型（search_points / get_* / query_by_category / query_by_region）→ 定义与返回体都不带；
+ *   「查询 + 可选展示」（query_point / query_by_meridian）→ 定义带，返回体仅 present=true 带。
  */
 const UI_META = { ui: { resourceUri: APP_URI } };
 const WIKI_ROOT = WIKI_DIR;
@@ -328,7 +336,8 @@ export function createServer(): McpServer {
       classic_limit: z.number().int().min(1).max(30).optional().describe("古籍条文最多返回几条，默认 12"),
       present: z.boolean().default(false).describe("true = 展示：挂载 3D 视图并选中该穴（没开就开，开着就切）；false = 只读查询，不碰界面"),
     }),
-    _meta: {},
+    // 必须在 tools/list 声明：宿主据此判 isApp，否则 present=true 的返回体 meta 被忽略
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
     const point = queryOne(db, "SELECT * FROM points WHERE code = ?", [args.code]);
@@ -462,7 +471,8 @@ export function createServer(): McpServer {
       meridian_id: z.string().describe("经络代码，如 LU、LI、ST"),
       present: z.boolean().default(false).describe("true = 展示：挂载 3D 视图并切到该经；false = 只读查询"),
     }),
-    _meta: {},
+    // 同 query_point：定义带 URI（让宿主判 isApp），返回体只在 present=true 时带
+    _meta: UI_META,
   }, async (args: any): Promise<CallToolResult> => {
     const db = await getDB();
     const meridian = queryOne(db, "SELECT * FROM meridians WHERE id = ?", [args.meridian_id]);
