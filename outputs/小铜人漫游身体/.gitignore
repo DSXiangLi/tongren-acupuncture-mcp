@@ -10,7 +10,9 @@ assets/opening/
 assets/voices/
 assets/title/
 assets/character/
-assets/duck/
+assets/duck/*
+!assets/duck/front_clean.png
+!assets/duck/side_clean.png
 assets/guide/
 assets/bottom_bg.png
 assets/brand_open.png

@@ -11,6 +11,7 @@
 | `assets/plate_p1…p6.png` | 六个站点的展签页（1080×1920，中间挖空放实景） |
 | `assets/title_*.jpg` | 五个章节卡插画（手掌山 / 经络河 / 病名索引 / 书山 / 自测） |
 | `assets/end_card.jpg` | 尾页：数据表 + WorkBuddy |
+| `assets/duck/front_clean.png`、`side_clean.png` | 小黄鸭短裤（透明底，正面/侧面两版，按帧叠在骨盆位置） |
 
 ## 结构（64.4s）
 
